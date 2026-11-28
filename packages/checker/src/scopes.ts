@@ -19,6 +19,19 @@ const BEFORE_TYPE = new Set([
 const ENUM_HEADER = /^enum( class| struct)?( \[ \[.*\] \])?( (:: )?\w+( :: \w+)*)?( : [\w: ]+)?$/;
 const CLOSER = new Map(Object.entries({ '(': ')', '[': ']', '{': '}' }));
 
+/** The index after any attributes (`[[maybe_unused]]`) that start at `k`. */
+export function afterAttributes(tokens: Token[], k: number): number {
+  while (tokens[k]?.text === '[' && tokens[k + 1]?.text === '[') {
+    let depth = 0;
+    do {
+      if (tokens[k]!.text === '[') depth++;
+      else if (tokens[k]!.text === ']') depth--;
+      k++;
+    } while (k < tokens.length && depth > 0);
+  }
+  return k;
+}
+
 /** Can a declaration of `tokens[i]` be seen from there? Null when the brackets do not balance. */
 export function visibleNames(tokens: Token[]): ((i: number) => boolean) | null {
   const code = tokens.filter((t) => !t.inDirective);
@@ -96,6 +109,8 @@ export function visibleNames(tokens: Token[]): ((i: number) => boolean) | null {
     const [prev, next, bracket] = [text(p), text(i + 1), text(around[i]!)];
     const inFor = text(around[i]! - 1) === 'for';
     if (DECLARES_NEXT_NAME.has(prev)) return text(p - 1) !== 'using';
+    // `using sort = int;` and `using sort [[maybe_unused]] = int;`, not `using std::sort;`
+    if (prev === 'using') return text(afterAttributes(code, i + 1)) === '=';
     // `[max = 3]` and `auto [a, max]`
     if (bracket === '[') return next === '=' || /^(auto|&&?)$/.test(text(around[i]! - 1));
     if (prev === '(' && p < i - 1 && next === ')')
