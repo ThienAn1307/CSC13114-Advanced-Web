@@ -50,6 +50,7 @@ services:
     environment:
       DATABASE_URL: *database-url
       JWT_SECRET: ${JWT_SECRET:?}
+      TRUST_PROXY_IP: 172.31.251.2
     networks: [db, front]
     mem_limit: 512m
     depends_on:
@@ -111,14 +112,21 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:?}
     ports: ['80:80', '443:443']
     volumes: ['caddy-data:/data', 'caddy-config:/config']
-    networks: [front, public]
+    networks:
+      front: { ipv4_address: 172.31.251.2 }
+      public: {}
     mem_limit: 128m
     depends_on:
       api: { condition: service_healthy }
 
 networks:
   db: { internal: true }
-  front: { internal: true }
+  front:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.251.0/24
+          ip_range: 172.31.251.128/25
   public: {}
   egress: {}
 

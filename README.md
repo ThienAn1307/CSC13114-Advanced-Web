@@ -66,6 +66,8 @@ Without `MODEL_OFF=1` the check worker needs `GEMINI_API_KEY`; `GEMINI_MODEL` an
 
 One VM with Docker and the compose plugin (decisions.md D16). [`deploy/compose.prod.yml`](deploy/compose.prod.yml) runs Caddy (the web app, and `/v1` to the API), the API, both workers and PostgreSQL; only ports 80 and 443 are published. The VM needs no Node.
 
+The internal `front` network reserves `172.31.251.0/24`: Caddy uses `172.31.251.2`, and Docker assigns other addresses from `172.31.251.128/25`. The API must include the trusted-proxy login change from #22 and trusts only Caddy's address. Before deployment, check that this subnet does not overlap the VM, VPN or another Docker network; if it does, change the subnet, dynamic range and proxy address consistently in Compose, the Compose check and its tests. If another proxy sits in front of Caddy, configure its trusted client IP handling separately and verify it end to end.
+
 On the VM, in a clone of this repository, write `deploy/.env` (git ignores it) and give it `chmod 600`:
 
 | Variable                                               | Value                                                                             |

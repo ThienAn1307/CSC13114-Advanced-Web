@@ -18,7 +18,7 @@ const SERVICES = {
     mounts: ['volume pgdata /var/lib/postgresql/data'],
   },
   migrate: { env: ['DATABASE_URL'], networks: ['db'] },
-  api: { env: ['DATABASE_URL', 'JWT_SECRET'], networks: ['db', 'front'] },
+  api: { env: ['DATABASE_URL', 'JWT_SECRET', 'TRUST_PROXY_IP'], networks: ['db', 'front'] },
   judge: {
     env: ['DATABASE_URL', 'JUDGE_IMAGE'],
     networks: ['db'],
@@ -81,6 +81,25 @@ export function composeProblems(config) {
       same(Object.keys(service.networks ?? {}), allowed.networks),
       `${name} must be on the networks ${allowed.networks} only`,
     );
+    if (name === 'api')
+      must(
+        service.environment?.TRUST_PROXY_IP === '172.31.251.2',
+        'api: unexpected trusted proxy IP',
+      );
+    for (const [network, options] of Object.entries(service.networks ?? {})) {
+      if (name === 'web' && network === 'front') {
+        must(
+          options?.ipv4_address === '172.31.251.2' &&
+            extra(options, new Set(['ipv4_address'])).length === 0,
+          'web: unexpected proxy IP',
+        );
+      } else {
+        must(
+          Object.keys(options ?? {}).length === 0,
+          `${name}: unexpected options on network ${network}`,
+        );
+      }
+    }
     const ports = (service.ports ?? []).map((port) => String(port.published));
     must(same(ports, allowed.ports ?? []), `${name} publishes the ports ${ports}`);
 
@@ -127,6 +146,15 @@ export function composeProblems(config) {
       (network?.internal === true) === (NETWORKS[name] === true),
       `the network ${name} must ${NETWORKS[name] ? '' : 'not '}be internal`,
     );
+    if (name === 'front') {
+      const ipam = network?.ipam;
+      must(
+        ipam?.config?.length === 1 &&
+          ipam.config[0].subnet === '172.31.251.0/24' &&
+          ipam.config[0].ip_range === '172.31.251.128/25',
+        'front: unexpected IP allocation',
+      );
+    }
   }
   // A named volume with driver options can be a host path under another name.
   for (const [name, volume] of Object.entries(config?.volumes ?? {})) {
