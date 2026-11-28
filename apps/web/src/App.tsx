@@ -423,7 +423,12 @@ export function App() {
                     <form className="stack" onSubmit={submit}>
                       <label>
                         Lab
-                        <select name="labId" required defaultValue="">
+                        <select
+                          name="labId"
+                          required
+                          defaultValue=""
+                          onChange={() => setSubmissionKey(crypto.randomUUID())}
+                        >
                           <option value="" disabled>
                             Choose a lab
                           </option>
