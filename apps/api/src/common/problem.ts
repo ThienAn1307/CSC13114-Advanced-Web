@@ -10,6 +10,7 @@ const problems = {
   unauthenticated: [401, 'Authentication required'],
   'forbidden-role': [403, 'Role not allowed'],
   'lab-not-found': [404, 'Lab not found'],
+  'class-not-found': [404, 'Class not found'],
   'not-found': [404, 'Not found'],
   'submission-not-found': [404, 'Submission not found'],
   'lab-not-open': [409, 'Lab not open yet'],
