@@ -2,6 +2,7 @@
 // MODEL_OFF=1: hard rules only; no model client is created and no connection is opened.
 // Otherwise GEMINI_API_KEY (and optionally GEMINI_MODEL) come from the environment, never from a file
 // this command reads. Runs on plain Node 24 (it strips the types), so the image needs no build step.
+// MODEL_OFF is 1, empty or unset: any other value stops the command with exit code 2.
 
 import { parseArgs } from 'node:util';
 import type { CheckOptions } from './check.ts';
@@ -29,8 +30,14 @@ try {
 if (!values.data) fail('--data is missing');
 if (!values.out) fail('--out is missing');
 
+// Only 1 turns the model off. Any other value (true, yes, 0) stops here, before a client exists,
+// so a value that looks like "off" never sends the code to the model.
+const modelOff = process.env.MODEL_OFF ?? '';
+if (modelOff !== '' && modelOff !== '1')
+  fail(`MODEL_OFF must be 1 (model off) or unset (model on), not ${JSON.stringify(modelOff)}`);
+
 let options: CheckOptions;
-if (process.env.MODEL_OFF === '1') {
+if (modelOff === '1') {
   options = { modelOff: true };
 } else {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
