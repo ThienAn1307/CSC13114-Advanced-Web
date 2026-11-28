@@ -84,6 +84,11 @@ async function status(id: string) {
   return { status: row!.status, cause: row!.failureCause };
 }
 
+async function attempts(id: string) {
+  const [row] = await database.db.select().from(submissions).where(eq(submissions.id, id));
+  return row!.attempts;
+}
+
 async function expireLease(id: string) {
   await database.db
     .update(submissions)
@@ -186,16 +191,56 @@ describe('judgeNext', () => {
     expect(await database.db.select().from(judgeResults)).toEqual([]);
   });
 
-  it('never runs a submission of a lab with no tests as Accepted', async () => {
+  it('fails a submission of a lab with no tests at once: no later try can find tests', async () => {
     const id = await submit(SEED.labs.closed);
     const judge = vi.fn();
-    expect(await judgeNext(worker(judge))).toBe('retry');
+    expect(await judgeNext(worker(judge))).toBe('failed');
     expect(judge).not.toHaveBeenCalled();
-    for (let i = 0; i < 2; i++) {
-      await expireLease(id);
-      await judgeNext(worker(judge));
-    }
     expect(await status(id)).toEqual({ status: 'failed', cause: 'lab-has-no-tests' });
+    expect(await attempts(id)).toBe(1);
+    expect(await judgeNext(worker(judge))).toBe('idle');
+  });
+
+  it('gives the row back for a later try when the task cannot be read', async () => {
+    const id = await submit();
+    const judge = vi.fn();
+    const unreadable = Object.create(queue) as JudgeQueue;
+    unreadable.task = () => Promise.reject(new Error(`cannot read ${SOURCE}`));
+    const lines: string[] = [];
+    const step = await judgeNext(
+      worker(judge, { queue: unreadable, log: (line) => lines.push(line) }),
+    );
+    expect(step).toBe('retry');
+    expect(judge).not.toHaveBeenCalled();
+    // The claim is over now, not when the 60 s lease runs out.
+    const [row] = await database.db.select().from(submissions).where(eq(submissions.id, id));
+    expect(row).toMatchObject({ status: 'judging', claimToken: null });
+    expect(lines.join('\n')).toContain('task-error');
+    expect(lines.join('\n')).not.toContain(SOURCE);
+  });
+
+  it('stops renewing, and says so once, when another worker holds the row', async () => {
+    const id = await submit();
+    let wake: ((value: JudgeResult) => void) | undefined;
+    const renew = vi.spyOn(queue, 'renew');
+    const lines: string[] = [];
+    const stalled = judgeNext(
+      worker(() => new Promise((resolve) => (wake = resolve)), {
+        heartbeatMs: 20,
+        log: (line) => lines.push(line),
+      }),
+    );
+    await vi.waitFor(() => expect(wake).toBeDefined());
+    await expireLease(id);
+    await queue.claim(60_000);
+    await vi.waitFor(() => expect(lines.join('\n')).toContain('lease lost'));
+    const refused = renew.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(renew.mock.calls.length).toBe(refused);
+    wake?.(result('AC', 'AC'));
+    expect(await stalled).toBe('lost');
+    expect(lines.filter((line) => line.includes('lease lost'))).toHaveLength(1);
+    renew.mockRestore();
   });
 
   it('logs neither the source nor the error text, which may quote it', async () => {

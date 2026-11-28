@@ -24,6 +24,43 @@ describe('checkConfig', () => {
     expect(() => checkConfig({ ...ENV, GEMINI_API_KEY: '' })).toThrow('GEMINI_API_KEY');
   });
 
+  // fetch repeats a header value it cannot send in its error text, and the call log keeps that text.
+  it.each(['fake key', 'fake\nkey', 'fake\tkey', 'fake\u0000key', 'kh\u00f3a', 'fake\u007fkey'])(
+    'refuses a key that cannot be sent as a header, without repeating it: %j',
+    (apiKey) => {
+      let message = '';
+      try {
+        checkConfig({ ...ENV, GEMINI_API_KEY: apiKey });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toContain('GEMINI_API_KEY');
+      expect(message).not.toContain(apiKey);
+      expect(message).not.toContain('fake');
+    },
+  );
+
+  it('takes a key with spaces around it, as a copied key often has', () => {
+    expect(checkConfig({ ...ENV, GEMINI_API_KEY: ' fake-key\n' }).gemini?.apiKey).toBe('fake-key');
+  });
+
+  it('turns the model on when MODEL_OFF is not set or is empty, as compose passes it', () => {
+    expect(checkConfig({ ...ENV, MODEL_OFF: '' }).gemini).not.toBeNull();
+    expect(checkConfig(ENV).gemini).not.toBeNull();
+  });
+
+  // `MODEL_OFF=true` must not quietly run with the model on.
+  it.each(['0', 'true', 'yes', 'off', ' 1', '11'])('refuses MODEL_OFF=%j', (value) => {
+    expect(() => checkConfig({ ...ENV, MODEL_OFF: value })).toThrow('MODEL_OFF');
+    expect(() => checkConfig({ DATABASE_URL: ENV.DATABASE_URL, MODEL_OFF: value })).toThrow(
+      'MODEL_OFF',
+    );
+  });
+
+  it.each(['gemini 3', 'a/b', '../x', 'm?key=1'])('refuses the model name %j', (model) => {
+    expect(() => checkConfig({ ...ENV, GEMINI_MODEL: model })).toThrow('GEMINI_MODEL');
+  });
+
   // D12: the process that holds the key has no access to Docker.
   it('refuses to start with DOCKER_HOST set', () => {
     expect(() => checkConfig({ ...ENV, DOCKER_HOST: 'unix:///x' })).toThrow('DOCKER_HOST');

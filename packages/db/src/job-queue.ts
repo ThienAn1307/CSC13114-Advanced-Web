@@ -178,6 +178,16 @@ export class JudgeQueue {
     return last ? 'failed' : 'retry';
   }
 
+  /** No later try can do better (a lab with no tests): fail the row now, whatever the attempt. */
+  async fail(claim: Claim, cause: string): Promise<'failed' | 'lost'> {
+    const rows = await this.db
+      .update(submissions)
+      .set({ status: 'failed', failureCause: cause, ...FREE })
+      .where(this.held(claim))
+      .returning({ id: submissions.id });
+    return rows.length === 0 ? 'lost' : 'failed';
+  }
+
   private held(claim: Claim) {
     return and(eq(submissions.id, claim.submissionId), eq(submissions.claimToken, claim.token));
   }

@@ -1,11 +1,14 @@
 // The judge worker (D12): claims submissions, judges them in the sandbox, stores the results.
 // It can start containers and refuses to start with a model key in its environment.
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createDb } from '../../../packages/db/src/client.js';
 import { JudgeQueue } from '../../../packages/db/src/job-queue.js';
 import { judge } from '../../../packages/judge/src/index.js';
 import { judgeConfig } from './judge-config.js';
 import { judgeNext } from './judge-worker.js';
 import { runLoop } from './run-loop.js';
+import { removeLeftoverSandboxes } from './sandbox-cleanup.js';
 
 const config = judgeConfig(process.env);
 const handle = createDb(config.databaseUrl);
@@ -15,7 +18,14 @@ const log = (line: string) => console.log(`${new Date().toISOString()} judge ${l
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
 
-log('started');
+// Before the first claim: a judge that was killed leaves its sandbox running (D19).
+const run = promisify(execFile);
+const removed = await removeLeftoverSandboxes(async (args) => {
+  const { PATH, HOME, DOCKER_HOST } = process.env;
+  const env = { PATH, HOME, DOCKER_HOST };
+  return (await run('docker', args, { env, timeout: 60_000, maxBuffer: 1024 * 1024 })).stdout;
+});
+log(`started, removed ${removed} leftover sandbox(es)`);
 await runLoop(
   () =>
     judgeNext({

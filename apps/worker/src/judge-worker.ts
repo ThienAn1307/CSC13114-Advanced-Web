@@ -1,4 +1,9 @@
-import type { Claim, JudgeOutcome, JudgeQueue } from '../../../packages/db/src/job-queue.js';
+import type {
+  Claim,
+  JudgeOutcome,
+  JudgeQueue,
+  JudgeTask,
+} from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
 
 export interface JudgeWorkerOptions {
@@ -31,12 +36,32 @@ export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep>
   const claim = await queue.claim(options.leaseMs);
   if (!claim) return 'idle';
 
-  const task = await queue.task(claim.submissionId);
-  if (task.cases.length === 0) return giveUp(options, claim, 'lab-has-no-tests');
+  let task: JudgeTask;
+  try {
+    task = await queue.task(claim.submissionId);
+  } catch {
+    // Give the row back now; otherwise it waits out the whole lease.
+    return await giveUp(options, claim, 'task-error');
+  }
+  if (task.cases.length === 0) {
+    const result = await queue.fail(claim, 'lab-has-no-tests');
+    log(`${claim.submissionId} lab-has-no-tests: ${result}`);
+    return result;
+  }
 
   // Judging can take minutes (50 tests), longer than any lease that also finds a dead worker soon.
+  let lost = false;
   const heartbeat = setInterval(() => {
-    queue.renew(claim, options.leaseMs).catch(() => log(`${claim.submissionId} renew failed`));
+    queue
+      .renew(claim, options.leaseMs)
+      .then((held) => {
+        if (held || lost) return;
+        // Another worker judges it now. This run cannot be stopped, but it can write nothing.
+        lost = true;
+        clearInterval(heartbeat);
+        log(`${claim.submissionId} lease lost`);
+      })
+      .catch(() => log(`${claim.submissionId} renew failed`));
   }, options.heartbeatMs);
   let outcome: JudgeOutcome;
   try {
