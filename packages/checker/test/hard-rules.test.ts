@@ -934,7 +934,8 @@ describe('decideBanList: enumerators are declarations, labels are not uses', () 
 
 // Found by testing our own checker as an attacker would (2026-11-26).
 describe('decideBanList: alias declarations and token pasting', () => {
-  // [what, ban list, code after the two STD lines]
+  // [what, ban list, code after `#include <bits/stdc++.h>`]. No `using namespace std;`: with it,
+  // a global alias named `sort` makes every use of `sort` ambiguous, and the code does not compile.
   const passing: [string, string, string[]][] = [
     [
       'an alias declaration that takes the banned name',
@@ -951,7 +952,8 @@ describe('decideBanList: alias declarations and token pasting', () => {
     ],
   ];
   it.each(passing)('passes %s', (_what, ban, body) => {
-    expect(decideBanList(ban, code(...STD, ...body))).toEqual({ verdict: 'pass', evidence: [] });
+    const source = code('#include <bits/stdc++.h>', ...body);
+    expect(decideBanList(ban, source)).toEqual({ verdict: 'pass', evidence: [] });
   });
 
   // [what, ban list, code after the two STD lines, lines of the violations]
