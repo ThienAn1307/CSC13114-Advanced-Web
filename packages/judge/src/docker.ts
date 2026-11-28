@@ -125,6 +125,13 @@ export async function runContainer(request: ContainerRequest): Promise<Container
       request.image,
       '-i',
       'PATH=/usr/bin:/bin',
+      // If the judge dies, PID 1 still ends the container and its descendants.
+      // The host watchdog normally fires first; this is the independent fallback.
+      '/usr/bin/timeout',
+      '--foreground',
+      '-s',
+      'KILL',
+      `${Math.ceil(request.wallMs / 1000) + 10}s`,
       '/bin/sh',
       '-c',
       request.script,
@@ -173,13 +180,15 @@ export async function runContainer(request: ContainerRequest): Promise<Container
       /* A failed compilation or stopped container can close stdin early. */
     });
     child.stdin.end(request.input);
+    // Allow a fixed amount for docker start before counting the program as late.
+    const startupMarginMs = 3000;
     const timer = setTimeout(() => {
       if (!outputExceeded) {
         wallTimedOut = true;
         stop();
       }
-    }, request.wallMs);
-    const watchdog = setTimeout(() => child.kill(), request.wallMs + 20000);
+    }, request.wallMs + startupMarginMs);
+    const watchdog = setTimeout(() => child.kill(), request.wallMs + startupMarginMs + 20000);
     try {
       await new Promise<void>((resolve, reject) => {
         child.once('error', reject);

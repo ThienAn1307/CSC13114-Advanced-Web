@@ -119,6 +119,35 @@ describe('tokenize', () => {
       ['header-name', '"my_sort.h"'],
     ]);
   });
+
+  it('reads the digraph `%:` as `#` and `%:%:` as `##`, also at the start of a directive', () => {
+    const tokens = tokenize(code('%:include <vector>', '%:define J(a, b) a %:%: b'));
+    expect(kinds(tokens)).toEqual([
+      ['punct', '#'],
+      ['identifier', 'include'],
+      ['header-name', '<vector>'],
+      ['punct', '#'],
+      ['identifier', 'define'],
+      ['identifier', 'J'],
+      ['punct', '('],
+      ['identifier', 'a'],
+      ['punct', ','],
+      ['identifier', 'b'],
+      ['punct', ')'],
+      ['identifier', 'a'],
+      ['punct', '##'],
+      ['identifier', 'b'],
+    ]);
+    expect(tokens.every((t) => t.inDirective)).toBe(true);
+  });
+
+  it('reads `<% %>` as braces and `<: :>` as brackets, but `<::` as `<` and `::`', () => {
+    const texts = (source: string) => codeTexts(source).join(' ');
+    expect(texts('f() <% a<:0:> = 1; %>')).toBe('f ( ) { a [ 0 ] = 1 ; }');
+    // C++ [lex.pptoken]: `<::` is `<` and `::` unless a `:` or a `>` follows.
+    expect(texts('vector<::std::string> v;')).toBe('vector < :: std :: string > v ;');
+    expect(texts('a<:::b:>; c<::>;')).toBe('a [ :: b ] ; c [ ] ;');
+  });
 });
 
 // A backslash right before a newline joins two lines before anything else is read (a line splice).

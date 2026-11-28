@@ -39,6 +39,23 @@ jobs:
       - run: npm run check
       - run: npm audit --audit-level=high
 
+  sandbox:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: docker build --tag judge-cpp:ci sandbox/image
+      - name: Run sandbox attacks
+        run: |
+          image="$(docker image inspect --format '{{.Id}}' judge-cpp:ci)"
+          JUDGE_IMAGE="$image" npm run test:sandbox
+
   # PA#3 criterion 6: the checker image runs with the model off and no network, eval.mjs accepts its
   # output (exit 0 or 1, never 2) with exactly the counts pinned below, and our own cases are Accepted.
   checker-model-off:
@@ -89,20 +106,3 @@ jobs:
               }
             "
           done
-
-  sandbox:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: docker build --tag judge-cpp:ci sandbox/image
-      - name: Run sandbox attacks
-        run: |
-          image="$(docker image inspect --format '{{.Id}}' judge-cpp:ci)"
-          JUDGE_IMAGE="$image" npm run test:sandbox
