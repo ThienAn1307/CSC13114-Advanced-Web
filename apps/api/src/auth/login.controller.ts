@@ -30,7 +30,10 @@ export class LoginController {
     const email = typeof value.email === 'string' ? value.email.trim().toLowerCase() : '';
     const password =
       typeof value.password === 'string' && value.password.length <= 1024 ? value.password : '';
-    const release = this.limiter.reserve(email, request.socket.remoteAddress ?? 'unknown');
+    const release = this.limiter.reserve(
+      email,
+      request.ip ?? request.socket.remoteAddress ?? 'unknown',
+    );
     if (!release)
       throw new Problem('login-rate-limited', 'Too many login attempts. Try again later.');
     let account: Awaited<ReturnType<Accounts['findByEmail']>>;

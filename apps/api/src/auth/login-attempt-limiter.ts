@@ -15,7 +15,7 @@ export class LoginAttemptLimiter {
   reserve(email: string, peer: string): (() => void) | null {
     const now = Date.now();
     const digest = (value: string): string => createHash('sha256').update(value).digest('hex');
-    const keys = [`email:${digest(email)}`, `peer:${digest(peer)}`];
+    const keys = [`email-peer:${digest(JSON.stringify([email, peer]))}`, `peer:${digest(peer)}`];
     const limits = [5, 100];
 
     for (const key of keys) {
