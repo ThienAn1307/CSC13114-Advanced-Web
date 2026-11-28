@@ -37,6 +37,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # Needs `docker compose`, so it is not in `npm run check`, which also runs with no Docker.
+      - run: npm run test:deploy
       - run: npm audit --audit-level=high
 
   sandbox:
