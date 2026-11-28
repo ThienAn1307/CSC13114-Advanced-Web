@@ -3,11 +3,13 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
   uuid,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 // Timestamps keep milliseconds only: the contract truncates receivedAt to ms and
@@ -20,6 +22,7 @@ export const users = pgTable(
     id: uuid('id').primaryKey(),
     email: text('email').notNull().unique(),
     displayName: text('display_name').notNull(),
+    passwordHash: text('password_hash'),
     role: text('role', { enum: ['student', 'ta', 'admin'] }).notNull(),
     createdAt: timestamp('created_at', ms).notNull().defaultNow(),
   },
@@ -57,13 +60,51 @@ export const labs = pgTable(
       .notNull()
       .references(() => classes.id),
     title: text('title').notNull(),
+    statement: text('statement').notNull().default(''),
+    cpuLimitSeconds: integer('cpu_limit_seconds').notNull().default(1),
+    memoryLimitMb: integer('memory_limit_mb').notNull().default(256),
     opensAt: timestamp('opens_at', ms).notNull(),
     deadlineAt: timestamp('deadline_at', ms).notNull(),
   },
   (t) => [
     check('labs_window_check', sql`${t.deadlineAt} > ${t.opensAt}`),
+    check('labs_cpu_limit_check', sql`${t.cpuLimitSeconds} between 1 and 5`),
+    check('labs_memory_limit_check', sql`${t.memoryLimitMb} between 64 and 512`),
     index('labs_class_idx').on(t.classId),
   ],
+);
+
+/** Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06 */
+export const labConstraints = pgTable(
+  'lab_constraints',
+  {
+    id: uuid('id').primaryKey(),
+    labId: uuid('lab_id')
+      .notNull()
+      .references(() => labs.id),
+    text: text('text').notNull(),
+    deductionHundredths: integer('deduction_hundredths').notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    check('lab_constraints_deduction_check', sql`${t.deductionHundredths} between 0 and 1000`),
+    index('lab_constraints_lab_idx').on(t.labId, t.position),
+  ],
+);
+
+/** Hidden test data must never be returned to students (FAQ-02). */
+export const labTestCases = pgTable(
+  'lab_test_cases',
+  {
+    id: uuid('id').primaryKey(),
+    labId: uuid('lab_id')
+      .notNull()
+      .references(() => labs.id),
+    input: text('input').notNull(),
+    expectedOutput: text('expected_output').notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [index('lab_test_cases_lab_idx').on(t.labId, t.position)],
 );
 
 export const submissions = pgTable(
@@ -78,21 +119,160 @@ export const submissions = pgTable(
       .references(() => users.id),
     source: text('source').notNull(),
     sizeBytes: integer('size_bytes').notNull(),
-    // Only 'queued' exists in PA#2; judging states arrive with the worker in PA#3.
-    status: text('status', { enum: ['queued'] })
+    // The judge status (D11). The verdict itself (AC, WA, ...) is in judge_results.
+    status: text('status', { enum: ['queued', 'judging', 'judged', 'failed'] })
       .notNull()
       .default('queued'),
     receivedAt: timestamp('received_at', ms).notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    /** While judging: when another worker may claim the row again. */
+    leaseUntil: timestamp('lease_until', ms),
+    /** The worker that holds the row; null when it gave up and the row waits for a retry. */
+    claimToken: uuid('claim_token'),
+    /** For the TA only: why the row could not be judged. */
+    failureCause: text('failure_cause'),
   },
   (t) => [
     check('submissions_size_check', sql`${t.sizeBytes} between 1 and 65536`),
-    check('submissions_status_check', sql`${t.status} in ('queued')`),
+    check(
+      'submissions_status_check',
+      sql`${t.status} in ('queued', 'judging', 'judged', 'failed')`,
+    ),
+    check(
+      'submissions_lease_check',
+      sql`(${t.status} = 'judging') = (${t.leaseUntil} is not null)`,
+    ),
+    check('submissions_token_check', sql`${t.claimToken} is null or ${t.status} = 'judging'`),
+    check(
+      'submissions_failure_check',
+      sql`(${t.status} = 'failed') = (${t.failureCause} is not null)`,
+    ),
     index('submissions_lab_student_idx').on(t.labId, t.studentId, t.receivedAt),
-    // The outbox sweep reads queued rows in (receivedAt, id) order.
-    index('submissions_queued_idx')
+    // The claim (D11) reads unfinished rows, oldest first. Finished rows are not in the index.
+    index('submissions_claimable_idx')
       .on(t.receivedAt, t.id)
-      .where(sql`${t.status} = 'queued'`),
+      .where(sql`${t.status} in ('queued', 'judging')`),
   ],
+);
+
+/** The judge records the overall result before the checker is allowed to propose verdicts. */
+export const judgeResults = pgTable(
+  'judge_results',
+  {
+    submissionId: uuid('submission_id')
+      .primaryKey()
+      .references(() => submissions.id),
+    status: text('status', { enum: ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE'] }).notNull(),
+    finishedAt: timestamp('finished_at', ms).notNull(),
+  },
+  (t) => [
+    check('judge_results_status_check', sql`${t.status} in ('AC', 'WA', 'TLE', 'MLE', 'RE', 'CE')`),
+  ],
+);
+
+/** Only the verdict is exposed to the student; inputs and outputs remain in lab_test_cases. */
+export const judgeTestResults = pgTable(
+  'judge_test_results',
+  {
+    submissionId: uuid('submission_id')
+      .notNull()
+      .references(() => judgeResults.submissionId),
+    position: integer('position').notNull(),
+    status: text('status', { enum: ['AC', 'WA', 'TLE', 'MLE', 'RE'] }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.submissionId, t.position] }),
+    check('judge_test_results_position_check', sql`${t.position} > 0`),
+    check('judge_test_results_status_check', sql`${t.status} in ('AC', 'WA', 'TLE', 'MLE', 'RE')`),
+  ],
+);
+
+/** One row per Accepted submission, claimed by the check worker (D12). Never shown to the student. */
+export const checkJobs = pgTable(
+  'check_jobs',
+  {
+    submissionId: uuid('submission_id')
+      .primaryKey()
+      .references(() => submissions.id),
+    status: text('status', { enum: ['queued', 'checking', 'done', 'failed'] })
+      .notNull()
+      .default('queued'),
+    createdAt: timestamp('created_at', ms).notNull().defaultNow(),
+    attempts: integer('attempts').notNull().default(0),
+    leaseUntil: timestamp('lease_until', ms),
+    claimToken: uuid('claim_token'),
+    failureCause: text('failure_cause'),
+  },
+  (t) => [
+    check('check_jobs_status_check', sql`${t.status} in ('queued', 'checking', 'done', 'failed')`),
+    check(
+      'check_jobs_lease_check',
+      sql`(${t.status} = 'checking') = (${t.leaseUntil} is not null)`,
+    ),
+    check('check_jobs_token_check', sql`${t.claimToken} is null or ${t.status} = 'checking'`),
+    check(
+      'check_jobs_failure_check',
+      sql`(${t.status} = 'failed') = (${t.failureCause} is not null)`,
+    ),
+    index('check_jobs_claimable_idx')
+      .on(t.createdAt, t.submissionId)
+      .where(sql`${t.status} in ('queued', 'checking')`),
+  ],
+);
+
+export const reviewProposals = pgTable(
+  'review_proposals',
+  {
+    id: uuid('id').primaryKey(),
+    submissionId: uuid('submission_id')
+      .notNull()
+      .references(() => submissions.id),
+    constraintId: uuid('constraint_id')
+      .notNull()
+      .references(() => labConstraints.id),
+    verdict: text('verdict', { enum: ['pass', 'violation', 'unsure'] }).notNull(),
+    evidence: jsonb('evidence').$type<{ line: number; text: string }[]>().notNull(),
+    reason: text('reason'),
+    decidedBy: text('decided_by', { enum: ['hard-rule', 'model', 'guardrail'] }).notNull(),
+    unsureCause: text('unsure_cause'),
+    decision: text('decision', { enum: ['pass', 'violation'] }),
+    revision: integer('revision').notNull().default(0),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    reviewedAt: timestamp('reviewed_at', ms),
+    reviewEvidence: jsonb('review_evidence').$type<{ line: number; text: string }[]>(),
+  },
+  (t) => [
+    uniqueIndex('review_proposals_submission_constraint_idx').on(t.submissionId, t.constraintId),
+    check('review_proposals_verdict_check', sql`${t.verdict} in ('pass', 'violation', 'unsure')`),
+    check(
+      'review_proposals_decision_check',
+      sql`${t.decision} is null or ${t.decision} in ('pass', 'violation')`,
+    ),
+    check(
+      'review_proposals_decided_by_check',
+      sql`${t.decidedBy} in ('hard-rule', 'model', 'guardrail')`,
+    ),
+  ],
+);
+
+/** Theo FAQ-10: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10 */
+export const reviewDecisionEvents = pgTable(
+  'review_decision_events',
+  {
+    id: uuid('id').primaryKey(),
+    proposalId: uuid('proposal_id')
+      .notNull()
+      .references(() => reviewProposals.id),
+    reviewerId: uuid('reviewer_id')
+      .notNull()
+      .references(() => users.id),
+    previousDecision: text('previous_decision', { enum: ['pass', 'violation'] }),
+    decision: text('decision', { enum: ['pass', 'violation'] }).notNull(),
+    revision: integer('revision').notNull(),
+    evidence: jsonb('evidence').$type<{ line: number; text: string }[]>().notNull(),
+    recordedAt: timestamp('recorded_at', ms).notNull(),
+  },
+  (t) => [uniqueIndex('review_decision_events_revision_idx').on(t.proposalId, t.revision)],
 );
 
 /**
