@@ -1,4 +1,4 @@
-﻿import { randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -75,6 +75,13 @@ describe('login rate limiting', () => {
     expect((await login('student@example.test', 'correct horse')).status).toBe(200);
   });
 
+  it('limits a peer even when every email is different', async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 101 }, (_, attempt) => login(`missing-${attempt}@example.test`)),
+    );
+    expect(responses.filter((response) => response.status === 401)).toHaveLength(100);
+    expect(responses.filter((response) => response.status === 429)).toHaveLength(1);
+  }, 30_000);
   it('does not count successful attempts as failures', async () => {
     for (let attempt = 0; attempt < 6; attempt++) {
       expect((await login('student@example.test', 'correct horse')).status).toBe(200);
