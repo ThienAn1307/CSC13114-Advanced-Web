@@ -11,6 +11,8 @@ export interface CheckWorkerOptions {
   model: Model | null;
   timeoutMs: number;
   maxCallsPerLab: number;
+  /** For the whole deployment, in any 24 hours (D8). */
+  maxCallsPerDay: number;
   leaseMs: number;
   /** How often the lease is renewed while checking; well below `leaseMs`. */
   heartbeatMs: number;
@@ -27,7 +29,7 @@ function identityOf({ name, email }: CheckTask['student']) {
   return { name, email, ...(studentId ? { studentId } : {}) };
 }
 
-/** One constraint: the hard rules, else one model call, logged and counted against the lab's cap. */
+/** One constraint: the hard rules, else one model call, logged and counted against both caps. */
 async function checkOne(
   options: CheckWorkerOptions,
   claim: Claim,
@@ -58,10 +60,11 @@ async function checkOne(
           prompt: request.prompt,
         },
         options.maxCallsPerLab,
+        options.maxCallsPerDay,
       );
       if (callId === null) {
         overCap = true;
-        throw new Error('The lab has used its model calls.');
+        throw new Error('The lab or the deployment has used its model calls.');
       }
       return model.complete(request);
     },

@@ -26,7 +26,14 @@ const SERVICES = {
     groupAdd: true,
   },
   check: {
-    env: ['DATABASE_URL', 'GEMINI_API_KEY', 'GEMINI_MODEL', 'MAX_MODEL_CALLS_PER_LAB', 'MODEL_OFF'],
+    env: [
+      'DATABASE_URL',
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'MAX_MODEL_CALLS_PER_LAB',
+      'MAX_MODEL_CALLS_PER_DAY',
+      'MODEL_OFF',
+    ],
     networks: ['db', 'egress'],
   },
   web: {
