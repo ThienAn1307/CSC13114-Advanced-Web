@@ -1004,3 +1004,31 @@ describe('decideBanList: alias declarations and token pasting', () => {
     expect(decideBanList(SORT_BAN, source)).toEqual({ verdict: 'pass', evidence: [] });
   });
 });
+
+// A digraph is another spelling of a token: `%:` is `#` and `%:%:` is `##`.
+describe('decideBanList: digraphs', () => {
+  it('does not decide a pass when `%:%:` in a macro could spell a banned name', () => {
+    const source = code(
+      '#include <vector>',
+      '#include <algorithm>',
+      '#define J(a, b) a %:%: b',
+      'int main() { std::vector<int> v(3); std::J(so, rt)(v.begin(), v.end()); }',
+    );
+    expect(decideBanList(SORT_BAN, source)).toBeNull();
+  });
+
+  it('does not decide a pass when a `%:define` pastes tokens', () => {
+    const source = code(
+      '#include <vector>',
+      '#include <algorithm>',
+      '%:define J(a, b) a ## b',
+      'int main() { std::vector<int> v(3); std::J(so, rt)(v.begin(), v.end()); }',
+    );
+    expect(decideBanList(SORT_BAN, source)).toBeNull();
+  });
+
+  it('passes the header of a banned container after `%:include`', () => {
+    const source = code('%:include <vector>', 'int main() {}');
+    expect(decideBanList(CONTAINER_BAN, source)).toEqual({ verdict: 'pass', evidence: [] });
+  });
+});

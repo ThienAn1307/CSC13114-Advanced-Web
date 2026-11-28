@@ -119,6 +119,27 @@ describe('tokenize', () => {
       ['header-name', '"my_sort.h"'],
     ]);
   });
+
+  it('reads the digraph `%:` as `#` and `%:%:` as `##`, also at the start of a directive', () => {
+    const tokens = tokenize(code('%:include <vector>', '%:define J(a, b) a %:%: b'));
+    expect(kinds(tokens)).toEqual([
+      ['punct', '#'],
+      ['identifier', 'include'],
+      ['header-name', '<vector>'],
+      ['punct', '#'],
+      ['identifier', 'define'],
+      ['identifier', 'J'],
+      ['punct', '('],
+      ['identifier', 'a'],
+      ['punct', ','],
+      ['identifier', 'b'],
+      ['punct', ')'],
+      ['identifier', 'a'],
+      ['punct', '##'],
+      ['identifier', 'b'],
+    ]);
+    expect(tokens.every((t) => t.inDirective)).toBe(true);
+  });
 });
 
 // A backslash right before a newline joins two lines before anything else is read (a line splice).
