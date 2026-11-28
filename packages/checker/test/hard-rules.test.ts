@@ -950,6 +950,11 @@ describe('decideBanList: alias declarations and token pasting', () => {
         'int main() { using max = sort<int>; max x = 1; return x; }',
       ],
     ],
+    [
+      'an alias declaration with an attribute before `=`',
+      SORT_BAN,
+      ['using sort [[maybe_unused]] = int;', 'int main() { sort x = 3; return x; }'],
+    ],
   ];
   it.each(passing)('passes %s', (_what, ban, body) => {
     const source = code('#include <bits/stdc++.h>', ...body);
