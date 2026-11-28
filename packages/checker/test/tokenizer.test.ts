@@ -140,6 +140,14 @@ describe('tokenize', () => {
     ]);
     expect(tokens.every((t) => t.inDirective)).toBe(true);
   });
+
+  it('reads `<% %>` as braces and `<: :>` as brackets, but `<::` as `<` and `::`', () => {
+    const texts = (source: string) => codeTexts(source).join(' ');
+    expect(texts('f() <% a<:0:> = 1; %>')).toBe('f ( ) { a [ 0 ] = 1 ; }');
+    // C++ [lex.pptoken]: `<::` is `<` and `::` unless a `:` or a `>` follows.
+    expect(texts('vector<::std::string> v;')).toBe('vector < :: std :: string > v ;');
+    expect(texts('a<:::b:>; c<::>;')).toBe('a [ :: b ] ; c [ ] ;');
+  });
 });
 
 // A backslash right before a newline joins two lines before anything else is read (a line splice).

@@ -1005,7 +1005,8 @@ describe('decideBanList: alias declarations and token pasting', () => {
   });
 });
 
-// A digraph is another spelling of a token: `%:` is `#` and `%:%:` is `##`.
+// A digraph is another spelling of a token: `%:` is `#`, `%:%:` is `##`, `<% %>` are braces and
+// `<: :>` are square brackets.
 describe('decideBanList: digraphs', () => {
   it('does not decide a pass when `%:%:` in a macro could spell a banned name', () => {
     const source = code(
@@ -1030,5 +1031,19 @@ describe('decideBanList: digraphs', () => {
   it('passes the header of a banned container after `%:include`', () => {
     const source = code('%:include <vector>', 'int main() {}');
     expect(decideBanList(CONTAINER_BAN, source)).toEqual({ verdict: 'pass', evidence: [] });
+  });
+
+  it('catches the library call outside a block written with `<%` and `%>`', () => {
+    const source = code(
+      ...STD,
+      'void f() <% int sort = 0; (void)sort; %>',
+      'int main() { vector<int> v(3); sort(v.begin(), v.end()); }',
+    );
+    expect(lines(SORT_BAN, source)).toEqual([4]);
+  });
+
+  it("passes the student's own array written with `<:` and `:>`", () => {
+    const source = code(...STD, 'int main() { int sort<:3:> = {3, 2, 1}; return sort<:0:>; }');
+    expect(decideBanList(SORT_BAN, source)).toEqual({ verdict: 'pass', evidence: [] });
   });
 });
