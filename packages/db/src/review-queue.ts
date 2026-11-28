@@ -29,6 +29,8 @@ export interface ReviewPrincipal {
   role: 'student' | 'ta' | 'admin';
 }
 
+const MAX_EVIDENCE_ITEMS = 100;
+
 function matchesSource(evidence: Evidence[], source: string): boolean {
   const lines = source.split('\n');
   return evidence.every(
@@ -38,6 +40,7 @@ function matchesSource(evidence: Evidence[], source: string): boolean {
       Number.isInteger(item.line) &&
       item.line > 0 &&
       typeof item.text === 'string' &&
+      item.text.trim().length > 0 &&
       lines[item.line - 1]?.replace(/\r$/, '').trim() === item.text.trim(),
   );
 }
@@ -73,6 +76,7 @@ export class PostgresReviewQueue {
           !['pass', 'violation', 'unsure'].includes(proposal.verdict) ||
           !['hard-rule', 'model', 'guardrail'].includes(proposal.decidedBy) ||
           !Array.isArray(proposal.evidence) ||
+          proposal.evidence.length > MAX_EVIDENCE_ITEMS ||
           (proposal.verdict === 'unsure' &&
             (typeof proposal.unsureCause !== 'string' || !proposal.unsureCause.trim())) ||
           (proposal.verdict === 'violation' && proposal.evidence.length === 0) ||
@@ -89,7 +93,7 @@ export class PostgresReviewQueue {
             submissionId,
             constraintId: item.constraintId,
             verdict: item.verdict,
-            evidence: item.evidence,
+            evidence: item.evidence.map(({ line, text }) => ({ line, text })),
             reason: item.reason ?? null,
             decidedBy: item.decidedBy,
             unsureCause: item.unsureCause ?? null,
@@ -220,15 +224,23 @@ export class PostgresReviewQueue {
       if (!proposal) return 'unavailable';
       if (
         !Array.isArray(evidence) ||
+        evidence.length > MAX_EVIDENCE_ITEMS ||
         (decision === 'violation' && evidence.length === 0) ||
         !matchesSource(evidence, proposal.source)
       )
         return 'invalid';
       const reviewedAt = new Date();
       const revision = proposal.revision + 1;
+      const cleanEvidence = evidence.map(({ line, text }) => ({ line, text }));
       await tx
         .update(reviewProposals)
-        .set({ decision, revision, reviewEvidence: evidence, reviewedBy: principal.id, reviewedAt })
+        .set({
+          decision,
+          revision,
+          reviewEvidence: cleanEvidence,
+          reviewedBy: principal.id,
+          reviewedAt,
+        })
         .where(eq(reviewProposals.id, proposal.id));
       await tx.insert(reviewDecisionEvents).values({
         id: randomUUID(),
@@ -237,7 +249,7 @@ export class PostgresReviewQueue {
         previousDecision: proposal.previousDecision,
         decision,
         revision,
-        evidence,
+        evidence: cleanEvidence,
         recordedAt: reviewedAt,
       });
       return { decision };
