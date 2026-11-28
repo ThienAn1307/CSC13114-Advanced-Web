@@ -1,4 +1,4 @@
-﻿import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_KEYS = 10_000;
