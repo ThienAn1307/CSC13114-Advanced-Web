@@ -441,15 +441,21 @@ export function App() {
                   <ul className="labs">
                     {submissions.map((submission) => (
                       <li key={submission.id}>
-                        <strong>{submission.status}</strong>
+                        <strong>
+                          {submission.status === 'failed'
+                            ? 'Could not be judged'
+                            : submission.status}
+                        </strong>
                         <span>
                           {new Date(submission.receivedAt).toLocaleString()} · {submission.id}
                         </span>
-                        <SubmissionResults
-                          submissionId={submission.id}
-                          token={session.token}
-                          status={submission.status}
-                        />
+                        {submission.status !== 'failed' && (
+                          <SubmissionResults
+                            submissionId={submission.id}
+                            token={session.token}
+                            status={submission.status}
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>
