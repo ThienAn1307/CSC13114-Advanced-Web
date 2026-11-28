@@ -85,7 +85,7 @@ read -rs -p 'Admin password: ' p && printf '%s\n' "$p" | docker exec -i leetkob-
 docker logs leetkob-prod-judge-1   # or -check-1, -api-1
 ```
 
-`up.sh` stops unless every service has only what [`deploy/check-compose.mjs`](deploy/check-compose.mjs) names for it: its variables, mounts, networks, ports and capabilities. So only `check` has the model key, only `judge` has the Docker socket, only `web` publishes ports, and an option the list does not name (`privileged`, `pid`, `devices`, `secrets`, `volumes_from`, a build argument, ...) is refused whatever it is. `npm test` runs the same check on the compose file and on the file with one change at a time, and needs `docker compose` for it. Other `docker compose` commands need `--file deploy/compose.prod.yml` and the variables `JUDGE_IMAGE` and `DOCKER_GID`, which `up.sh` sets.
+`up.sh` stops unless every service has only what [`deploy/check-compose.mjs`](deploy/check-compose.mjs) names for it: its variables, mounts, networks, ports and capabilities. So only `check` has the model key, only `judge` has the Docker socket, only `web` publishes ports, and an option the list does not name (`privileged`, `pid`, `devices`, `secrets`, `volumes_from`, a build argument, ...) is refused whatever it is. `npm run test:deploy` runs the same check on the compose file and on the file with one change at a time. It needs `docker compose`, so it is its own command and not part of `npm test`; CI runs it in the job `gates`. Other `docker compose` commands need `--file deploy/compose.prod.yml` and the variables `JUDGE_IMAGE` and `DOCKER_GID`, which `up.sh` sets.
 
 ## Initial administrator and web app
 

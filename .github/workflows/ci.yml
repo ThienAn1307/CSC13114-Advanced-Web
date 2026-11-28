@@ -37,6 +37,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # Needs `docker compose`, so it is not in `npm run check`, which also runs with no Docker.
+      - run: npm run test:deploy
       - run: npm audit --audit-level=high
 
   # PA#3 criterion 6: the checker image runs with the model off and no network, eval.mjs accepts its
