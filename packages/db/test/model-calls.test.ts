@@ -37,6 +37,9 @@ beforeEach(async () => {
   await database.db.delete(submissions);
 });
 
+/** A cap for the whole deployment that the tests of the cap per lab never reach. */
+const DAY = 1000;
+
 async function start(lab: 'open' | 'closed' = 'open'): Promise<CallStart> {
   const submissionId = randomUUID();
   await database.db.insert(submissions).values({
@@ -59,15 +62,15 @@ async function start(lab: 'open' | 'closed' = 'open'): Promise<CallStart> {
 
 it('writes the row before the call, so a call cut short by a crash still counts', async () => {
   const call = await start();
-  expect(await log.start(call, 1)).not.toBeNull();
+  expect(await log.start(call, 1, DAY)).not.toBeNull();
   expect(await database.db.select().from(modelCalls)).toMatchObject([
     { ...call, outcome: 'started', requestId: null, tokensIn: null, ms: null },
   ]);
-  expect(await log.start(await start(), 1)).toBeNull();
+  expect(await log.start(await start(), 1, DAY)).toBeNull();
 });
 
 it('fills in what the provider answered', async () => {
-  const id = (await log.start(await start(), 5))!;
+  const id = (await log.start(await start(), 5, DAY))!;
   const answer = {
     model: 'fake-model-001',
     requestId: 'req-1',
@@ -83,14 +86,14 @@ it('fills in what the provider answered', async () => {
 });
 
 it('refuses a call over the cap and writes no row for it', async () => {
-  for (let i = 0; i < 3; i++) expect(await log.start(await start(), 3)).not.toBeNull();
-  expect(await log.start(await start(), 3)).toBeNull();
+  for (let i = 0; i < 3; i++) expect(await log.start(await start(), 3, DAY)).not.toBeNull();
+  expect(await log.start(await start(), 3, DAY)).toBeNull();
   expect(await database.db.select().from(modelCalls)).toHaveLength(3);
 });
 
 it('counts each lab on its own', async () => {
-  expect(await log.start(await start('open'), 1)).not.toBeNull();
-  expect(await log.start(await start('closed'), 1)).not.toBeNull();
+  expect(await log.start(await start('open'), 1, DAY)).not.toBeNull();
+  expect(await log.start(await start('closed'), 1, DAY)).not.toBeNull();
 });
 
 it('lets through exactly the cap when eight calls start at the same moment', async () => {
@@ -101,7 +104,7 @@ it('lets through exactly the cap when eight calls start at the same moment', asy
     await gate.query('begin');
     // Blocks the inserts but not the counts: without a lock per lab all eight would count zero.
     await gate.query('lock table model_calls in share mode');
-    const pending = Promise.all(calls.map((call) => log.start(call, 3)));
+    const pending = Promise.all(calls.map((call) => log.start(call, 3, DAY)));
     const deadline = Date.now() + 10_000;
     for (;;) {
       await gate.query('select pg_stat_clear_snapshot()');
