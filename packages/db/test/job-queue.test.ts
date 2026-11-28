@@ -316,6 +316,31 @@ describe('JudgeQueue.giveUp', () => {
   });
 });
 
+describe('JudgeQueue.fail', () => {
+  it('fails the row at once with its cause, on the first claim, and ends the claim', async () => {
+    const id = await submit();
+    const claim = await claimed(judge);
+    expect(await judge.fail(claim, 'lab-has-no-tests')).toBe('failed');
+    expect(await row(id)).toMatchObject({
+      status: 'failed',
+      failureCause: 'lab-has-no-tests',
+      attempts: 1,
+      claimToken: null,
+      leaseUntil: null,
+    });
+    expect(await judge.claim(LEASE_MS)).toBeNull();
+  });
+
+  it('refuses a worker whose row was claimed by another one', async () => {
+    const id = await submit();
+    const stale = await claimed(judge);
+    await expireLease(id);
+    const current = await claimed(judge);
+    expect(await judge.fail(stale, 'lab-has-no-tests')).toBe('lost');
+    expect(await row(id)).toMatchObject({ status: 'judging', claimToken: current.token });
+  });
+});
+
 describe('CheckQueue', () => {
   it('is empty until a submission is Accepted', async () => {
     await submit();
