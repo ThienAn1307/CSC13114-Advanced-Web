@@ -16,6 +16,7 @@ const problems = {
   'unsupported-media-type': [415, 'Unsupported media type'],
   'idempotency-key-reused': [422, 'Idempotency-Key reused'],
   'validation-failed': [422, 'Invalid request body'],
+  'login-rate-limited': [429, 'Too many login attempts'],
   internal: [500, 'Internal error'],
 } as const;
 
@@ -51,6 +52,7 @@ export class ProblemFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     if (response.headersSent) return;
     if (problem.getStatus() === 401) response.setHeader('WWW-Authenticate', 'Bearer');
+    if (problem.getStatus() === 429) response.setHeader('Cache-Control', 'no-store');
     response
       .status(problem.getStatus())
       .type('application/problem+json')
