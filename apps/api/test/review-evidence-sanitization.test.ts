@@ -48,9 +48,9 @@ it('stores only evidence line and text for proposals, decisions and history, and
   };
   await expect(
     queue.storeProposals(submissionId, [
-      { ...proposal, evidence: Array.from({ length: 101 }, () => item) },
+      { ...proposal, evidence: Array.from({ length: 101 }, () => ({ line: 1, text: 'first' })) },
     ]),
-  ).rejects.toThrow();
+  ).rejects.toThrow('Invalid proposal evidence.');
   await queue.storeProposals(submissionId, [proposal]);
   const [stored] = (await queue.list(ta, SEED.classes.sorting))!;
   expect(stored!.evidence).toEqual([{ line: 1, text: 'first' }]);
