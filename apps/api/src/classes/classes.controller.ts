@@ -23,7 +23,14 @@ export class ClassesController {
       typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
     const code = typeof value.code === 'string' ? value.code.trim() : '';
     const name = typeof value.name === 'string' ? value.name.trim() : '';
-    if (!code || code.length > 100 || !name || name.length > 200) {
+    if (
+      !code ||
+      code.includes('\0') ||
+      code.length > 100 ||
+      !name ||
+      name.includes('\0') ||
+      name.length > 200
+    ) {
       throw new Problem('validation-failed', 'A class code and name are required.', [
         { pointer: '', detail: 'code and name must be non-empty and within their length limits' },
       ]);

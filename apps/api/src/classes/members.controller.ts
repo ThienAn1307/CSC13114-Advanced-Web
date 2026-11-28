@@ -47,9 +47,11 @@ export class MembersController {
     const password = value.password;
     if (
       !isUuid(classId) ||
+      email.includes('\0') ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       email.length > 254 ||
       !displayName ||
+      displayName.includes('\0') ||
       displayName.length > 200 ||
       (password !== undefined &&
         (typeof password !== 'string' || password.length < 12 || password.length > 1024))

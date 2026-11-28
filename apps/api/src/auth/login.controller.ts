@@ -26,7 +26,7 @@ export class LoginController {
     const email = typeof value.email === 'string' ? value.email.trim().toLowerCase() : '';
     const password =
       typeof value.password === 'string' && value.password.length <= 1024 ? value.password : '';
-    const account = await this.accounts.findByEmail(email);
+    const account = email.includes('\0') ? null : await this.accounts.findByEmail(email);
     const valid = await verifyPassword(password, account?.passwordHash ?? (await dummyHash));
     if (!account?.passwordHash || !valid || !email || !password) {
       throw new Problem('unauthenticated', 'Invalid email or password.');
