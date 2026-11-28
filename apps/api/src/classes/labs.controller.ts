@@ -26,7 +26,7 @@ function parseLabDetails(value: Record<string, unknown>): {
   const cpu = value.cpuLimitSeconds;
   const memory = value.memoryLimitMb;
   if (
-    (statement !== undefined && !text(statement, 65536)) ||
+    !text(statement, 65536) ||
     (cpu !== undefined &&
       (typeof cpu !== 'number' || !Number.isInteger(cpu) || cpu < 1 || cpu > 5)) ||
     (memory !== undefined &&
@@ -34,6 +34,7 @@ function parseLabDetails(value: Record<string, unknown>): {
   )
     throw invalid();
   let constraints: Omit<LabConstraint, 'id'>[] | undefined;
+  if (value.constraints === undefined) throw invalid();
   if (value.constraints !== undefined) {
     if (
       !Array.isArray(value.constraints) ||
@@ -57,6 +58,7 @@ function parseLabDetails(value: Record<string, unknown>): {
     });
   }
   let testCases: LabTestCase[] | undefined;
+  if (value.testCases === undefined) throw invalid();
   if (value.testCases !== undefined) {
     if (
       !Array.isArray(value.testCases) ||
@@ -116,6 +118,7 @@ export class LabsController {
     if (
       !isUuid(classId) ||
       !title ||
+      title.includes('\0') ||
       title.length > 200 ||
       !validTime(value.opensAt) ||
       !validTime(value.deadlineAt) ||
