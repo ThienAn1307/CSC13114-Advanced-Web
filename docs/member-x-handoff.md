@@ -86,8 +86,10 @@ production persistence fallback.
 
 Queue enqueue runs after the successful transaction. A queue failure preserves
 the durable queued row and still returns 202, as required by D6. PA#2 tests
-replace the queue; a live BullMQ adapter and the outbox worker are not implemented
-here, in line with the PA#2 scope in `decisions.md`.
+replace the queue; no live queue adapter and no outbox worker are implemented
+here, in line with the PA#2 scope in `decisions.md`. Since PA#3 the queue is the
+`submissions` table itself (D11): the judge worker claims queued rows, so nothing
+is enqueued and there is no BullMQ or Redis.
 
 ## Verification
 

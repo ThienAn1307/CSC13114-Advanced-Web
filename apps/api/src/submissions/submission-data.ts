@@ -46,7 +46,10 @@ export interface SubmissionData {
 }
 
 export interface SubmissionQueue {
-  /** Must deduplicate by submissionId (e.g. BullMQ jobId); enqueue contains no source or secrets. */
+  /**
+   * Must deduplicate by submissionId; enqueue contains no source or secrets. Since D11 the
+   * submission row is the job, so the deployed API has nothing to enqueue (outbox-queue.ts).
+   */
   enqueue(submissionId: string): Promise<void>;
 }
 
