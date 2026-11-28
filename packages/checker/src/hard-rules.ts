@@ -1,6 +1,7 @@
 // Hard rules (D13): a ban-list constraint is decided by reading the code's tokens, never by the model.
 
 import {
+  afterAttributes,
   AFTER_DECLARED_NAME,
   DECLARES_NEXT_NAME,
   POINTER_OR_REFERENCE,
@@ -58,7 +59,8 @@ function declaredNames(tokens: Token[]): Set<string> {
       return;
     }
     if (prev.text === 'using') {
-      if (tokens[i + 1]?.text === '=') declared.add(token.text); // `using sort = int;`
+      // `using sort = int;` and `using sort [[maybe_unused]] = int;`
+      if (tokens[afterAttributes(tokens, i + 1)]?.text === '=') declared.add(token.text);
       return;
     }
     const typeBefore =
