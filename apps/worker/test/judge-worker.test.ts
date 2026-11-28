@@ -231,9 +231,13 @@ describe('judgeNext', () => {
       }),
     );
     await vi.waitFor(() => expect(wake).toBeDefined());
-    await expireLease(id);
-    await queue.claim(60_000);
-    await vi.waitFor(() => expect(lines.join('\n')).toContain('lease lost'));
+    // Another worker takes the row, in one statement. Expiring the lease and then claiming would
+    // leave a gap in which this worker's own heartbeat renews the lease, and nobody takes over.
+    await database.db
+      .update(submissions)
+      .set({ claimToken: randomUUID() })
+      .where(eq(submissions.id, id));
+    await vi.waitFor(() => expect(lines.join('\n')).toContain('lease lost'), { timeout: 5000 });
     const refused = renew.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(renew.mock.calls.length).toBe(refused);
