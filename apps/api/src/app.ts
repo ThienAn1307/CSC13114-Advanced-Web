@@ -16,6 +16,8 @@ export async function createApp(dependencies: ApiDependencies): Promise<NestExpr
     logger: false,
     abortOnError: false,
   });
+  // A forwarding header is considered only when the directly connected peer is trusted.
+  app.set('trust proxy', dependencies.config.trustedProxyIp ?? false);
   app.useGlobalFilters(new ProblemFilter());
   const readBody = raw({ type: () => true, limit: MAX_BODY_BYTES, inflate: false });
   app.use((request: SubmissionRequest, response: Response, next: NextFunction) => {

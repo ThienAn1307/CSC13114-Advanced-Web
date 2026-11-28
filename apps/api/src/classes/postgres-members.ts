@@ -20,7 +20,8 @@ export class PostgresMembers implements Members {
         .from(classes)
         .where(eq(classes.id, classId))
         .limit(1);
-      if (!matchingClass.length) return 'unavailable';
+      if (!matchingClass.length)
+        return principal.role === 'admin' ? 'class-not-found' : 'unavailable';
       if (principal.role === 'ta') {
         const membership = await tx
           .select({ userId: classMembers.userId })

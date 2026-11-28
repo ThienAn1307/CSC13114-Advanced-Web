@@ -67,6 +67,7 @@ export class MembersController {
       ...(typeof password === 'string' ? { passwordHash: await hashPassword(password) } : {}),
     });
     if (result === 'unavailable') throw new Problem('forbidden-role', 'Class is unavailable.');
+    if (result === 'class-not-found') throw new Problem('class-not-found', 'Class not found.');
     if (result === 'invalid-account')
       throw new Problem('validation-failed', 'Account cannot be added.', [
         { pointer: '', detail: 'check account details' },
