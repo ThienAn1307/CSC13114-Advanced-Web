@@ -172,6 +172,42 @@ describe('the checker command, given a GEMINI_API_KEY with white space or contro
   });
 });
 
+describe('the checker command, given a --data or --out it cannot use', () => {
+  // One line that names the option, then the usage: no stack trace.
+  const expectUsageError = (run: Run, option: string) => {
+    expect(run.code).toBe(2);
+    expect(run.stderr.split('\n')[0]).toContain(option);
+    expect(run.stderr).toContain('usage:');
+    expect(run.stderr).not.toMatch(/^\s+at /m);
+  };
+
+  it('exits 2 when the --data folder does not exist', async () => {
+    const out = join(work, 'p.jsonl');
+    const run = await runNode([cli, '--data', join(work, 'missing'), '--out', out], {
+      MODEL_OFF: '1',
+    });
+    expectUsageError(run, '--data');
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('exits 2 when --data is a file, not a folder', async () => {
+    const file = join(work, 'data.txt');
+    writeFileSync(file, 'not a dataset\n');
+    const run = await runNode([cli, '--data', file, '--out', join(work, 'p.jsonl')], {
+      MODEL_OFF: '1',
+    });
+    expectUsageError(run, '--data');
+  });
+
+  it('exits 2 when the folder of --out does not exist', async () => {
+    const run = await runNode(
+      [cli, '--data', smallDataset(), '--out', join(work, 'missing', 'p.jsonl')],
+      { MODEL_OFF: '1' },
+    );
+    expectUsageError(run, '--out');
+  });
+});
+
 describe('the checker command, given MODEL_OFF with a value other than 1', () => {
   // A fake key and ban lists only: a command that took the model to be on would still make no call.
   const runWithModelOff = (value: string, out: string) => {
