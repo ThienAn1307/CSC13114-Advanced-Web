@@ -53,6 +53,24 @@ describe('the name is replaced however it is written', () => {
   });
 });
 
+describe('the last words of the name, written without the first ones', () => {
+  it.each([
+    ['puts("Mai Anh");', 'puts("<STUDENT_NAME>");'],
+    ['puts("by thi mai anh");', 'puts("by <STUDENT_NAME>");'],
+    ['void maiAnh_sort();', 'void <STUDENT_NAME>_sort();'],
+    ['puts("Trần Thị Mai Anh");', 'puts("<STUDENT_NAME>");'],
+  ])('are replaced in %s', (source, expected) => {
+    expect(named('Trần Thị Mai Anh', source)).toBe(expected);
+  });
+
+  it.each(['int vanAnh = 1;', 'int savan_an = 1;', 'struct Van animal;'])(
+    'leave other words alone: %s',
+    (source) => {
+      expect(line(source)).toBe(source);
+    },
+  );
+});
+
 describe('a two-word name leaves ordinary code alone', () => {
   it.each([
     'Student a;',
