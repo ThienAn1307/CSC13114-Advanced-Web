@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -169,6 +169,43 @@ describe('the checker command, given a GEMINI_API_KEY with white space or contro
   it('accepts a key that ends with a line break, as a pasted key often does', async () => {
     const run = await runWithKey('fakekeyone\r\n');
     expect(run.code, run.stderr).toBe(0);
+  });
+});
+
+describe('the checker command, given MODEL_OFF with a value other than 1', () => {
+  // A fake key and ban lists only: a command that took the model to be on would still make no call.
+  const runWithModelOff = (value: string, out: string) => {
+    const data = smallDataset();
+    writeFileSync(
+      join(data, 'problems', 'sorting', 'constraints.json'),
+      JSON.stringify([
+        { id: 'C1', text: 'Do not call a library sort: `std::sort`, `qsort`.', deduction: 3 },
+      ]),
+    );
+    return runNode([cli, '--data', data, '--out', out], {
+      MODEL_OFF: value,
+      GEMINI_API_KEY: 'fakekeyone',
+    });
+  };
+
+  it.each(['true', '0', 'yes', ' 1'])(
+    'exits 2 on MODEL_OFF=%j and writes nothing',
+    async (value) => {
+      const out = join(work, 'p.jsonl');
+      const run = await runWithModelOff(value, out);
+      expect(run.code).toBe(2);
+      expect(run.stderr).toContain('MODEL_OFF');
+      expect(existsSync(out)).toBe(false);
+    },
+  );
+
+  it('takes an empty MODEL_OFF as not set, so the model is on and needs a key', async () => {
+    const run = await runNode([cli, '--data', smallDataset(), '--out', join(work, 'p.jsonl')], {
+      MODEL_OFF: '',
+      GEMINI_API_KEY: undefined,
+    });
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain('GEMINI_API_KEY is not set');
   });
 });
 
