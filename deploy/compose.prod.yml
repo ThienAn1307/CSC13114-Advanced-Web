@@ -80,7 +80,9 @@ services:
         target: /var/run/docker.sock
     networks: [db]
     mem_limit: 512m
-    # Time to finish the test it is running; after that the lease brings the submission back (D11).
+    # On SIGTERM the judge finishes the submission it is judging, every test of it. A long one can
+    # outlast this; Docker then kills the judge, the lease brings the submission back (D11), and
+    # the judge removes the sandbox that was left when it starts again (D19).
     stop_grace_period: 60s
     depends_on:
       migrate: { condition: service_completed_successfully }
