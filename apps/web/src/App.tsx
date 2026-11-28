@@ -403,7 +403,12 @@ export function App() {
                     <form className="stack" onSubmit={submit}>
                       <label>
                         Lab
-                        <select name="labId" required defaultValue="">
+                        <select
+                          name="labId"
+                          required
+                          defaultValue=""
+                          onChange={() => setSubmissionKey(crypto.randomUUID())}
+                        >
                           <option value="" disabled>
                             Choose a lab
                           </option>
@@ -441,15 +446,21 @@ export function App() {
                   <ul className="labs">
                     {submissions.map((submission) => (
                       <li key={submission.id}>
-                        <strong>{submission.status}</strong>
+                        <strong>
+                          {submission.status === 'failed'
+                            ? 'Could not be judged'
+                            : submission.status}
+                        </strong>
                         <span>
                           {new Date(submission.receivedAt).toLocaleString()} · {submission.id}
                         </span>
-                        <SubmissionResults
-                          submissionId={submission.id}
-                          token={session.token}
-                          status={submission.status}
-                        />
+                        {submission.status !== 'failed' && (
+                          <SubmissionResults
+                            submissionId={submission.id}
+                            token={session.token}
+                            status={submission.status}
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>

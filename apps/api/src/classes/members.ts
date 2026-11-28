@@ -7,7 +7,7 @@ export interface NewMember {
   role: 'ta' | 'student';
 }
 
-export type AddMemberResult = 'added' | 'unavailable' | 'invalid-account';
+export type AddMemberResult = 'added' | 'unavailable' | 'class-not-found' | 'invalid-account';
 export interface Members {
   add(principal: Principal, classId: string, member: NewMember): Promise<AddMemberResult>;
 }
