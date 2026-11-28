@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -36,9 +38,14 @@ beforeAll(async () => {
     DOCKER_GID: '999',
     GEMINI_API_KEY: 'fake-key',
   };
+  // An empty variables file: without it compose would read a real deploy/.env that lies next to
+  // the compose file, and a test must never read one.
+  const noVariables = join(mkdtempSync(join(tmpdir(), 'compose-check-')), 'empty.env');
+  writeFileSync(noVariables, '');
+  const file = join(DEPLOY, 'compose.prod.yml');
   base = execFileSync(
     'docker',
-    ['compose', '--file', join(DEPLOY, 'compose.prod.yml'), 'config', '--format', 'json'],
+    ['compose', '--env-file', noVariables, '--file', file, 'config', '--format', 'json'],
     { env, encoding: 'utf8' },
   );
   const module = (await import(pathToFileURL(join(DEPLOY, 'check-compose.mjs')).href)) as {
