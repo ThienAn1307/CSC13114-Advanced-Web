@@ -1,4 +1,4 @@
-import { Catch, HttpException } from '@nestjs/common';
+import { Catch, HttpException, NotFoundException } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 
@@ -10,6 +10,8 @@ const problems = {
   unauthenticated: [401, 'Authentication required'],
   'forbidden-role': [403, 'Role not allowed'],
   'lab-not-found': [404, 'Lab not found'],
+  'not-found': [404, 'Not found'],
+  'submission-not-found': [404, 'Submission not found'],
   'lab-not-open': [409, 'Lab not open yet'],
   'lab-closed': [409, 'Lab closed'],
   'source-too-large': [413, 'Source too large'],
@@ -48,7 +50,12 @@ export function internalProblem(): Problem {
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost): void {
-    const problem = error instanceof Problem ? error : internalProblem();
+    const problem =
+      error instanceof Problem
+        ? error
+        : error instanceof NotFoundException
+          ? new Problem('not-found', 'The requested route was not found.')
+          : internalProblem();
     const response = host.switchToHttp().getResponse<Response>();
     if (response.headersSent) return;
     if (problem.getStatus() === 401) response.setHeader('WWW-Authenticate', 'Bearer');
