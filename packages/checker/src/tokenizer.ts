@@ -6,6 +6,7 @@ export type TokenKind = 'identifier' | 'keyword' | 'number' | 'literal' | 'punct
 
 export interface Token {
   kind: TokenKind;
+  /** As written, but a digraph is the token it spells: `%:` is `#`. */
   text: string;
   /** 1-based line of the token's first character in the original source. */
   line: number;
@@ -31,10 +32,17 @@ const KEYWORDS = new Set([
 /** Longest first, so `>>=` is read before `>>` and `>`. */
 // prettier-ignore
 const PUNCTUATORS = [
+  '%:%:',
   '>>=', '<<=', '<=>', '...', '->*',
   '::', '->', '>>', '<<', '<=', '>=', '==', '!=', '&&', '||', '++', '--',
-  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '##', '.*',
+  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '##', '.*', '%:',
 ];
+
+/** Digraphs, other spellings of a punctuator (C++ [lex.digraph]). */
+const DIGRAPHS = new Map([
+  ['%:%:', '##'],
+  ['%:', '#'],
+]);
 
 const STRING_PREFIXES = new Set(['L', 'u', 'U', 'u8']);
 const RAW_PREFIXES = new Set(['R', 'LR', 'uR', 'UR', 'u8R']);
@@ -103,9 +111,9 @@ function scan(source: string): Scan {
   let directiveTokens = 0;
   let i = 0;
 
-  const push = (kind: TokenKind, start: number, end: number) => {
+  const push = (kind: TokenKind, start: number, end: number, spelled = text.slice(start, end)) => {
     const line = lineAt(origin[start]!);
-    tokens.push({ kind, text: text.slice(start, end), line, inDirective });
+    tokens.push({ kind, text: spelled, line, inDirective });
     atLineStart = false;
     if (inDirective) directiveTokens++;
   };
@@ -167,11 +175,12 @@ function scan(source: string): Scan {
       continue;
     }
 
-    if (c === '#' && atLineStart) {
+    if (atLineStart && (c === '#' || text.startsWith('%:', i))) {
+      const width = c === '#' ? 1 : 2;
       inDirective = true;
       directiveTokens = 0;
-      push('punct', i, i + 1);
-      i++;
+      push('punct', i, i + width, '#');
+      i += width;
       continue;
     }
 
@@ -240,7 +249,7 @@ function scan(source: string): Scan {
     }
 
     const punct = PUNCTUATORS.find((p) => text.startsWith(p, i)) ?? c;
-    push('punct', i, i + punct.length);
+    push('punct', i, i + punct.length, DIGRAPHS.get(punct) ?? punct);
     i += punct.length;
   }
 
