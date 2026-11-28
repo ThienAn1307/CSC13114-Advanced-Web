@@ -75,7 +75,7 @@ JUDGE_IMAGE=$(docker build -q sandbox/image) npm run start:judge --workspace @le
 MODEL_OFF=1 npm run start:check --workspace @leetkob/worker                                    # refuses to start with DOCKER_HOST
 ```
 
-Without `MODEL_OFF=1` the check worker needs `GEMINI_API_KEY`; `GEMINI_MODEL` and `MAX_MODEL_CALLS_PER_LAB` (default 200) are optional. Run one check worker only: the request rate is kept per process (D8).
+Without `MODEL_OFF=1` the check worker needs `GEMINI_API_KEY`; `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB` (default 200) and `MAX_MODEL_CALLS_PER_DAY` (default 160, for the whole deployment in any 24 hours) are optional; over either cap the pair is `unsure`, cause `cost-cap` (decisions.md D8). Run one check worker only: the request rate is kept per process (D8).
 
 ## Deployment
 
@@ -85,13 +85,13 @@ The internal `front` network reserves `172.31.251.0/24`: Caddy uses `172.31.251.
 
 On the VM, in a clone of this repository, write `deploy/.env` (git ignores it) and give it `chmod 600`:
 
-| Variable                                               | Value                                                                             |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`                                         | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS. |
-| `POSTGRES_PASSWORD`                                    | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start) |
-| `JWT_SECRET`                                           | `openssl rand -hex 32`                                                            |
-| `GEMINI_API_KEY`                                       | the deployment's own free-tier key (D8); only the check service gets it           |
-| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MODEL_OFF` | optional, as above                                                                |
+| Variable                                                                          | Value                                                                             |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                                                                    | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS. |
+| `POSTGRES_PASSWORD`                                                               | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start) |
+| `JWT_SECRET`                                                                      | `openssl rand -hex 32`                                                            |
+| `GEMINI_API_KEY`                                                                  | the deployment's own free-tier key (D8); only the check service gets it           |
+| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MAX_MODEL_CALLS_PER_DAY`, `MODEL_OFF` | optional, as above                                                                |
 
 ```bash
 deploy/up.sh          # builds, checks the compose file, migrates, starts; run it again after git pull

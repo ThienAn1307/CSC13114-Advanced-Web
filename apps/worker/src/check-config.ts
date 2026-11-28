@@ -5,11 +5,15 @@ export interface CheckConfig {
   /** Null with MODEL_OFF=1: no client is created and no connection is opened. */
   gemini: { apiKey: string; model: string } | null;
   maxCallsPerLab: number;
+  /** For the whole deployment, in any 24 hours. */
+  maxCallsPerDay: number;
 }
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite'; // decisions.md D8
 /** 80 submissions with 2 semantic constraints are 160 calls; the free tier has 500 a day (D8). */
 const DEFAULT_CAP = '200';
+/** One call can be 3 requests (2 retries): 160 × 3 = 480, under the free tier's 500 a day (D8). */
+const DEFAULT_DAY_CAP = '160';
 
 /** Checked at startup; no message repeats a value. */
 export function checkConfig(env: NodeJS.ProcessEnv): CheckConfig {
@@ -18,6 +22,10 @@ export function checkConfig(env: NodeJS.ProcessEnv): CheckConfig {
   const cap = env.MAX_MODEL_CALLS_PER_LAB ?? DEFAULT_CAP;
   if (!/^[1-9]\d{0,5}$/.test(cap)) {
     throw new Error('MAX_MODEL_CALLS_PER_LAB must be a whole number above 0.');
+  }
+  const dayCap = env.MAX_MODEL_CALLS_PER_DAY ?? DEFAULT_DAY_CAP;
+  if (!/^[1-9]\d{0,5}$/.test(dayCap)) {
+    throw new Error('MAX_MODEL_CALLS_PER_DAY must be a whole number above 0.');
   }
   // Empty is how compose passes an unset variable. Any other value is a mistake, not "on".
   const off = env.MODEL_OFF ?? '';
@@ -37,5 +45,10 @@ export function checkConfig(env: NodeJS.ProcessEnv): CheckConfig {
     }
     gemini = { apiKey, model };
   }
-  return { databaseUrl: requireDatabaseUrl(env), gemini, maxCallsPerLab: Number(cap) };
+  return {
+    databaseUrl: requireDatabaseUrl(env),
+    gemini,
+    maxCallsPerLab: Number(cap),
+    maxCallsPerDay: Number(dayCap),
+  };
 }

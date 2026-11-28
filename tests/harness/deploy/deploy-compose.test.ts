@@ -66,6 +66,11 @@ describe('deploy/check-compose.mjs', () => {
     expect(composeProblems(JSON.parse(base))).toEqual([]);
   });
 
+  it('gives the check service the cap of the deployment, 160 unless deploy/.env sets another', () => {
+    const config = JSON.parse(base) as Config;
+    expect(config.services.check.environment.MAX_MODEL_CALLS_PER_DAY).toBe('160');
+  });
+
   it('never repeats a value in a problem', () => {
     const problems = after((c) => {
       c.services.api.environment.GEMINI_API_KEY = 'fake-key';

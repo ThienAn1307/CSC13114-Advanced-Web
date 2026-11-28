@@ -97,6 +97,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY-}
       GEMINI_MODEL: ${GEMINI_MODEL-}
       MAX_MODEL_CALLS_PER_LAB: ${MAX_MODEL_CALLS_PER_LAB:-200}
+      MAX_MODEL_CALLS_PER_DAY: ${MAX_MODEL_CALLS_PER_DAY:-160}
       MODEL_OFF: ${MODEL_OFF-}
     networks: [db, egress]
     mem_limit: 256m

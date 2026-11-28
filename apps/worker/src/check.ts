@@ -27,6 +27,7 @@ await runLoop(
       model,
       timeoutMs: 60_000, // as the checker command: room for the rate wait and two retries
       maxCallsPerLab: config.maxCallsPerLab,
+      maxCallsPerDay: config.maxCallsPerDay,
       leaseMs: 60_000,
       heartbeatMs: 20_000,
       retryMs: 30_000,
