@@ -14,10 +14,11 @@ interface Service extends Json {
   networks: Json;
   build: Json;
 }
+type Named<K extends string, V> = Record<K, V> & Record<string, V>;
 interface Config extends Json {
-  services: Record<string, Service>;
-  networks: Record<string, Json>;
-  volumes: Record<string, Json>;
+  services: Named<'api' | 'check' | 'judge' | 'migrate' | 'postgres' | 'web', Service>;
+  networks: Named<'db' | 'front', Json>;
+  volumes: Named<'pgdata', Json>;
 }
 
 let base: string;
@@ -77,7 +78,7 @@ describe('deploy/check-compose.mjs', () => {
     ['network_mode', (c) => (c.services.judge.network_mode = 'host'), /judge.*network_mode/],
     ['a port on api', (c) => (c.services.api.ports = [{ published: '3000' }]), /api.*port/],
     ['postgres on egress', (c) => (c.services.postgres.networks.egress = null), /postgres/],
-    ['db not internal', (c) => delete c.networks.db!.internal, /db.*internal/],
+    ['db not internal', (c) => delete c.networks.db.internal, /db.*internal/],
   ])('refuses %s', (_name, change, problem) => {
     expect(after(change)).toMatch(problem);
   });
@@ -93,10 +94,10 @@ describe('deploy/check-compose.mjs', () => {
     ],
     [
       'a named volume that is a host path',
-      (c) => (c.volumes.pgdata!.driver_opts = { type: 'none', o: 'bind', device: '/var/run' }),
+      (c) => (c.volumes.pgdata.driver_opts = { type: 'none', o: 'bind', device: '/var/run' }),
       /volume pgdata/,
     ],
-    ['an external volume', (c) => (c.volumes.pgdata!.external = true), /volume pgdata/],
+    ['an external volume', (c) => (c.volumes.pgdata.external = true), /volume pgdata/],
     ['cap_add', (c) => (c.services.judge.cap_add = ['SYS_ADMIN']), /judge.*cap_add/],
     [
       'one more capability on web',
@@ -127,8 +128,8 @@ describe('deploy/check-compose.mjs', () => {
     ['api on egress', (c) => (c.services.api.networks.egress = null), /api.*network/],
     ['judge on egress', (c) => (c.services.judge.networks.egress = null), /judge.*network/],
     ['web on db', (c) => (c.services.web.networks.db = null), /web.*network/],
-    ['front not internal', (c) => (c.networks.front!.internal = false), /front.*internal/],
-    ['an external network', (c) => (c.networks.db!.external = true), /network db/],
+    ['front not internal', (c) => (c.networks.front.internal = false), /front.*internal/],
+    ['an external network', (c) => (c.networks.db.external = true), /network db/],
     ['web not read-only', (c) => (c.services.web.read_only = false), /web.*read-only/],
     ['read_only removed', (c) => delete c.services.check.read_only, /check.*read-only/],
     ['group_add on check', (c) => (c.services.check.group_add = ['999']), /check.*group_add/],
