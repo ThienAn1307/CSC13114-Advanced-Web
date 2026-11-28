@@ -57,8 +57,8 @@ export async function judge(request: JudgeRequest): Promise<JudgeResult> {
     script:
       'cat > /tmp/main.cpp && g++ -std=c++17 -O2 /tmp/main.cpp -o /tmp/program >&2 && base64 -w 0 /tmp/program',
     memoryMb: 512,
-    cpuSeconds: 10,
-    wallMs: 10000,
+    cpuSeconds: 30,
+    wallMs: 30000,
     outputLimit: 16 * 1024 * 1024,
     onContainer: request.onContainer,
   });
@@ -71,7 +71,9 @@ export async function judge(request: JudgeRequest): Promise<JudgeResult> {
     return {
       status: 'CE',
       tests: [],
-      compilerMessage: compiled.stderr.toString('utf8').slice(0, 65536),
+      compilerMessage: compiled.wallTimedOut
+        ? 'Compilation timed out.'
+        : compiled.stderr.toString('utf8').slice(0, 65536),
     };
   }
   const encoded = compiled.stdout.toString('ascii').trim();
@@ -90,9 +92,8 @@ export async function judge(request: JudgeRequest): Promise<JudgeResult> {
       image: request.image,
       phase: 'test',
       input: archive(executable, Buffer.from(test.input, 'utf8')),
-      // Keep a shell as PID 1: Linux can ignore default signals for PID 1, including SIGXCPU.
-      script:
-        'tar -xf - -C /tmp || exit 1; /usr/bin/env -i /tmp/program < /tmp/input & child=$!; wait "$child"',
+      // The supervisor distinguishes a signal from a program's chosen exit code.
+      script: `tar -xf - -C /tmp || exit 1; /usr/bin/env -i /usr/local/bin/judge-supervisor ${request.cpuSeconds} /tmp/program < /tmp/input`,
       memoryMb: request.memoryMb,
       cpuSeconds: request.cpuSeconds,
       wallMs: request.cpuSeconds * 3000,
@@ -103,9 +104,9 @@ export async function judge(request: JudgeRequest): Promise<JudgeResult> {
     const actual = tokens(execution.stdout.toString('utf8'));
     const expected = tokens(test.expectedOutput);
     let status: JudgeStatus = 'AC';
-    if (execution.wallTimedOut || execution.exitCode === 152) status = 'TLE';
+    if (execution.oomKilled) status = 'MLE';
+    else if (execution.wallTimedOut || execution.exitCode === 152) status = 'TLE';
     else if (execution.outputExceeded) status = 'RE';
-    else if (execution.oomKilled) status = 'MLE';
     else if (execution.exitCode !== 0) status = 'RE';
     else if (
       actual.length !== expected.length ||
