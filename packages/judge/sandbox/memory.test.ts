@@ -32,6 +32,6 @@ it('enforces the memory limit with swap included against an allocation that is r
     },
   });
   expect(inspected).toBe(true);
-  expect(['MLE', 'RE']).toContain(result.status);
+  expect(result.status).toBe('MLE');
   expect(result.tests[0]?.wallTimedOut).toBe(false);
 });

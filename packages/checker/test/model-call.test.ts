@@ -85,6 +85,14 @@ describe('what the model is asked', () => {
     expect(prompt).toContain('<STUDENT_ID>');
   });
 
+  it('replaces the name when the student writes only its last words, the way they sign', async () => {
+    const { prompts } = await ask(answer('pass'), {
+      source: code('int main() {', '    puts("by Van An");', '}'),
+    });
+    expect(prompts[0]).not.toContain('Van An');
+    expect(prompts[0]).toContain('2|     puts("by <STUDENT_NAME>");');
+  });
+
   // The first real run (eval/runs/2026-11-23-gemini-3.1-flash-lite) deducted twice for memory that a
   // library container allocated for itself, under a constraint that says a program allocating nothing
   // passes. These two rules are general; neither names a problem.
