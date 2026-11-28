@@ -8,8 +8,8 @@ Sources, highest first: the class brief, the product owners' FAQ, then `docs/dec
 
 **Not in this file:**
 
-- `GET /v1/submissions/{id}`. The `Location` header of a 202 points to it; it is specified later.
-- Login. There is no login endpoint in v1; tokens are issued outside this contract (section 1).
+- `GET /v1/submissions/{id}`. The `Location` header of a 202 points to it; see [get-submission.md](get-submission.md).
+- Login is specified separately in `post-login.md`.
 - Multipart or file upload. The client reads the `.cpp` file and sends its text as JSON.
 - The notice that code is reviewed by hard rules and a model. The submission page shows it before the student submits, not this endpoint. Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06
 - Paging. This endpoint creates one submission and lists nothing.
