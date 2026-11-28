@@ -12,11 +12,15 @@ as described in `post-lab-submissions.md`.
 
 To limit password guessing and resource use, each server process permits up to
 five failed or concurrently pending attempts in a 15-minute window for each
-normalized email and 100 independently for each network peer IP. The higher IP limit reduces collateral lockouts for shared networks while bounding password-verification work. A successful
+pair of normalized email and client IP, and 100 independently for each client IP.
+A successful
 attempt does not count as a failure; it does not erase previous failures. The
-peer is the connecting socket address, not an untrusted forwarding header.
-Deployments behind a proxy must arrange an appropriate trusted client-IP
-boundary; otherwise all clients behind the proxy share its limit. Counters are
+client IP is the socket address unless `TRUST_PROXY_IP` is configured to the
+exact IP of the directly connected trusted proxy. Only then are forwarded
+addresses considered; addresses supplied through any other peer are ignored.
+The trusted proxy must discard or safely reconstruct client-supplied forwarding
+headers, and direct access from untrusted clients must not originate at its IP.
+Counters are
 local to one process and reset on restart, so multi-instance deployments need
 an additional shared limit at the trusted edge.
 
