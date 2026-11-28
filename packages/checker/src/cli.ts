@@ -4,6 +4,8 @@
 // this command reads. Runs on plain Node 24 (it strips the types), so the image needs no build step.
 // MODEL_OFF is 1, empty or unset: any other value stops the command with exit code 2.
 
+import { readdirSync, statSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { CheckOptions } from './check.ts';
 import { geminiModel } from './gemini.ts';
@@ -29,6 +31,15 @@ try {
 }
 if (!values.data) fail('--data is missing');
 if (!values.out) fail('--out is missing');
+// A wrong path stops here with one line, not with a stack trace from inside writePredictions
+// (and, with the model on, not after every call was paid for).
+try {
+  readdirSync(values.data);
+} catch {
+  fail(`--data ${values.data} is not a folder this command can read`);
+}
+if (!statSync(dirname(values.out), { throwIfNoEntry: false })?.isDirectory())
+  fail(`--out ${values.out} is in a folder that does not exist`);
 
 // Only 1 turns the model off. Any other value (true, yes, 0) stops here, before a client exists,
 // so a value that looks like "off" never sends the code to the model.
