@@ -106,6 +106,7 @@ function worker(
     model,
     timeoutMs: 5000,
     maxCallsPerLab: 100,
+    maxCallsPerDay: 100,
     leaseMs: 60_000,
     heartbeatMs: 20_000,
     retryMs: 30_000,
@@ -238,6 +239,21 @@ describe('checkNext', () => {
     await accepted();
     const model = fakeModel();
     const options = worker(model, { maxCallsPerLab: 1 });
+    await checkNext(options);
+    await database.db.delete(reviewProposals);
+    expect(await checkNext(options)).toBe('checked');
+    expect(model.complete).toHaveBeenCalledTimes(1);
+    const stored = await proposals();
+    expect(stored.get(BAN)).toMatchObject({ verdict: 'violation', decidedBy: 'hard-rule' });
+    expect(stored.get(SEMANTIC)).toMatchObject({ verdict: 'unsure', unsureCause: 'cost-cap' });
+    expect(await database.db.select().from(modelCalls)).toHaveLength(1);
+  });
+
+  it('makes no call over the cap of the deployment: the pair is unsure, cause cost-cap', async () => {
+    await accepted();
+    await accepted();
+    const model = fakeModel();
+    const options = worker(model, { maxCallsPerDay: 1 });
     await checkNext(options);
     await database.db.delete(reviewProposals);
     expect(await checkNext(options)).toBe('checked');

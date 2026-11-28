@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { ModelCallLog } from '../src/model-calls.js';
 import type { CallStart } from '../src/model-calls.js';
@@ -119,4 +119,34 @@ it('lets through exactly the cap when eight calls start at the same moment', asy
     gate.release();
   }
   expect(ids.filter(Boolean)).toHaveLength(3);
+});
+
+// decisions.md D8: the cap for the whole deployment, whatever the lab.
+it('refuses a call when the deployment has used its calls of the last 24 hours, in any lab', async () => {
+  expect(await log.start(await start('open'), 100, 2)).not.toBeNull();
+  expect(await log.start(await start('closed'), 100, 2)).not.toBeNull();
+  expect(await log.start(await start('open'), 100, 2)).toBeNull();
+  expect(await log.start(await start('closed'), 100, 2)).toBeNull();
+  expect(await database.db.select().from(modelCalls)).toHaveLength(2);
+});
+
+it('does not count a call that started more than 24 hours ago against the deployment', async () => {
+  const old = (await log.start(await start(), 100, 1))!;
+  expect(await log.start(await start(), 100, 1)).toBeNull();
+  await database.db
+    .update(modelCalls)
+    .set({ startedAt: sql`now() - interval '24 hours 1 second'` })
+    .where(eq(modelCalls.id, old));
+  expect(await log.start(await start(), 100, 1)).not.toBeNull();
+  // The cap of the lab still counts every call, old ones too.
+  expect(await log.start(await start(), 2, 100)).toBeNull();
+});
+
+it('gives the last call of the day to exactly one of eight calls at the same moment, across labs', async () => {
+  const calls = await Promise.all(
+    Array.from({ length: 8 }, (_, i) => start(i % 2 === 0 ? 'open' : 'closed')),
+  );
+  const ids = await Promise.all(calls.map((call) => log.start(call, 100, 1)));
+  expect(ids.filter((id) => id !== null)).toHaveLength(1);
+  expect(await database.db.select().from(modelCalls)).toHaveLength(1);
 });

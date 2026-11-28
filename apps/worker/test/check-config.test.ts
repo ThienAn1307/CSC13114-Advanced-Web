@@ -12,6 +12,7 @@ describe('checkConfig', () => {
       databaseUrl: ENV.DATABASE_URL,
       gemini: { apiKey: 'fake-key', model: 'gemini-3.5-flash-lite' },
       maxCallsPerLab: 200,
+      maxCallsPerDay: 160,
     });
   });
 
@@ -70,6 +71,16 @@ describe('checkConfig', () => {
     expect(() => checkConfig({ ...ENV, MAX_MODEL_CALLS_PER_LAB: cap })).toThrow(
       'MAX_MODEL_CALLS_PER_LAB',
     );
+  });
+
+  it.each(['0', '-1', '1.5', 'many', ''])('refuses the cap of the deployment %j', (cap) => {
+    expect(() => checkConfig({ ...ENV, MAX_MODEL_CALLS_PER_DAY: cap })).toThrow(
+      'MAX_MODEL_CALLS_PER_DAY',
+    );
+  });
+
+  it('reads the cap of the deployment', () => {
+    expect(checkConfig({ ...ENV, MAX_MODEL_CALLS_PER_DAY: '40' }).maxCallsPerDay).toBe(40);
   });
 
   it('reads the cap', () => {
