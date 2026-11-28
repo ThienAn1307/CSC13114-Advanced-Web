@@ -12,7 +12,7 @@ as described in `post-lab-submissions.md`.
 
 To limit password guessing and resource use, each server process permits up to
 five failed or concurrently pending attempts in a 15-minute window for each
-normalized email and independently for each network peer IP. A successful
+normalized email and 100 independently for each network peer IP. The higher IP limit reduces collateral lockouts for shared networks while bounding password-verification work. A successful
 attempt does not count as a failure; it does not erase previous failures. The
 peer is the connecting socket address, not an untrusted forwarding header.
 Deployments behind a proxy must arrange an appropriate trusted client-IP
