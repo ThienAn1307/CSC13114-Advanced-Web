@@ -106,6 +106,9 @@ it('supports a complete admin, TA and student submission flow without crossing c
     title: 'Lab',
     opensAt: new Date(now - 60000).toISOString(),
     deadlineAt: new Date(now + 60000).toISOString(),
+    statement: 'Implement the requested solution.',
+    constraints: [{ text: 'Use iteration', deduction: 1 }],
+    testCases: [{ input: '', expectedOutput: '' }],
   });
   expect(createdLab.status).toBe(201);
   const lab = (await createdLab.json()) as { id: string };
@@ -126,4 +129,61 @@ it('supports a complete admin, TA and student submission flow without crossing c
   expect(statuses.status).toBe(200);
   expect(await statuses.json()).toMatchObject([{ id: receipt.id, status: 'queued' }]);
   expect((await call('/v1/submissions', ta)).status).toBe(403);
+});
+
+it('requires complete lab details and rejects a NUL in the title', async () => {
+  const admin = await signIn('admin@leetkob.test');
+  const classroom = await call('/v1/classes', admin, { code: 'LAB-VALIDATION', name: 'Class' });
+  const { id } = (await classroom.json()) as { id: string };
+  await call(`/v1/classes/${id}/tas`, admin, {
+    email: 'lab-validation@leetkob.test',
+    displayName: 'TA',
+    password,
+  });
+  const ta = await signIn('lab-validation@leetkob.test');
+  const lab = {
+    title: 'Lab',
+    opensAt: '2026-01-01T00:00:00Z',
+    deadlineAt: '2027-01-01T00:00:00Z',
+    statement: 'Solve the problem',
+    constraints: [{ text: 'Use a loop', deduction: 1 }],
+    testCases: [{ input: '', expectedOutput: '' }],
+  };
+  for (const field of ['statement', 'constraints', 'testCases'] as const) {
+    const invalid: Partial<typeof lab> = { ...lab };
+    delete invalid[field];
+    expect((await call(`/v1/classes/${id}/labs`, ta, invalid)).status).toBe(422);
+  }
+  expect((await call(`/v1/classes/${id}/labs`, ta, { ...lab, title: 'bad\0title' })).status).toBe(
+    422,
+  );
+  expect((await call(`/v1/classes/${id}/labs`, ta, lab)).status).toBe(201);
+});
+
+it('rejects duplicate class codes and NUL characters at the HTTP boundary', async () => {
+  const admin = await signIn('admin@leetkob.test');
+  const body = { code: 'DUPLICATE', name: 'Class' };
+  expect((await call('/v1/classes', admin, body)).status).toBe(201);
+  const duplicate = await call('/v1/classes', admin, body);
+  expect(duplicate.status).toBe(422);
+  expect(await duplicate.json()).toMatchObject({
+    type: 'https://leetkob.example/problems/validation-failed',
+  });
+  for (const invalid of [
+    { ...body, code: 'bad\0code' },
+    { ...body, name: 'bad\0name' },
+  ]) {
+    expect((await call('/v1/classes', admin, invalid)).status).toBe(422);
+  }
+  expect((await call('/v1/auth/login', undefined, { email: 'a\0@x.y', password })).status).toBe(
+    401,
+  );
+  for (const invalid of [
+    { email: 'a\0@x.y', displayName: 'Name' },
+    { email: 'a@x.y', displayName: 'bad\0name' },
+  ]) {
+    expect((await call(`/v1/classes/${SEED.classes.sorting}/tas`, admin, invalid)).status).toBe(
+      422,
+    );
+  }
 });

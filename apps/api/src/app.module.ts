@@ -81,6 +81,7 @@ class ApiDependenciesModule {
           provide: STUDENT_SUBMISSIONS,
           useValue: studentSubmissions ?? {
             list: () => Promise.reject(new Error('Submission data is unavailable.')),
+            get: () => Promise.reject(new Error('Submission data is unavailable.')),
             listTests: () => Promise.reject(new Error('Submission data is unavailable.')),
           },
         },

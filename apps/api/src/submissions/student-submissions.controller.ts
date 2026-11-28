@@ -16,6 +16,16 @@ export class StudentSubmissionsController {
     return this.submissions.list(request.user!.id);
   }
 
+  @Get(':id')
+  async get(
+    @Req() request: SubmissionRequest,
+    @Param('id') id: string,
+  ): Promise<StudentSubmissionStatus> {
+    const submission = isUuid(id) ? await this.submissions.get(request.user!.id, id) : null;
+    if (!submission) throw new Problem('submission-not-found', 'Submission not found.');
+    return submission;
+  }
+
   @Get(':submissionId/tests')
   async tests(@Req() request: SubmissionRequest, @Param('submissionId') submissionId: string) {
     const result = isUuid(submissionId)
