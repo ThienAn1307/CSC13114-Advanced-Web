@@ -62,7 +62,10 @@ function identityPattern(identity: Identity): RegExp | null {
   if (email) patterns.push(`(?<STUDENT_EMAIL>(?i:${escapeRegExp(email)}))`);
   // A longer number is another number; a letter beside the id (`SV23129999`) does not hide it.
   if (id) patterns.push(`(?<STUDENT_ID>(?<!\\d)(?i:${escapeRegExp(id)})(?!\\d))`);
-  if (words.length > 0) patterns.push(`(?<STUDENT_NAME>${namePattern(words)})`);
+  // The whole name first, then its last two words or more alone ("Van An" for "Nguyen Van An"),
+  // as a student signs. One word alone is left: "An" or "Do" is also ordinary text and code.
+  const names = words.slice(0, Math.max(words.length - 1, 1)).map((_w, i) => words.slice(i));
+  if (names.length > 0) patterns.push(`(?<STUDENT_NAME>${names.map(namePattern).join('|')})`);
   return patterns.length > 0 ? new RegExp(patterns.join('|'), 'gu') : null;
 }
 

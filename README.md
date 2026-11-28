@@ -30,6 +30,21 @@ Each check is one command, and each also runs locally. CI ([`.github/workflows/c
 
 Tests that need the database read `DATABASE_URL`: CI provides PostgreSQL 16 as a service, and locally you set `DATABASE_URL` in `.env` to the PostgreSQL 16 started by `docker compose` (next section). A database test that finds no `DATABASE_URL` fails; it never skips, because a skipped test keeps the gate green on a broken build. Each test file creates its own throwaway database next to the one in `DATABASE_URL`, migrates it from zero and drops it afterwards, so tests never touch your dev data.
 
+### The checks with no network
+
+Install with the network on; after that, only the database tests need anything outside `node_modules`, and they need PostgreSQL 16. Start it with no network, and run the checks in a container that shares its network namespace, so loopback is the only interface:
+
+```bash
+docker run -d --name leetkob-pg --network none -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=leetkob \
+  postgres:16.15-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+docker run --rm -v "$PWD:/w" -w /w node:24-alpine npm ci          # network on
+docker run --rm --network container:leetkob-pg -v "$PWD:/w" -w /w \
+  -e DATABASE_URL=postgresql://postgres@localhost:5432/leetkob node:24-alpine npm run check
+docker rm -f leetkob-pg
+```
+
+`DATABASE_URL` in the environment wins over `.env`, so no `.env` is needed. `npm audit` needs the network; CI runs it.
+
 ## Local database
 
 ```bash
