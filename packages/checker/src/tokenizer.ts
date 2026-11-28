@@ -35,13 +35,18 @@ const PUNCTUATORS = [
   '%:%:',
   '>>=', '<<=', '<=>', '...', '->*',
   '::', '->', '>>', '<<', '<=', '>=', '==', '!=', '&&', '||', '++', '--',
-  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '##', '.*', '%:',
+  '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '##', '.*',
+  '%:', '<%', '%>', '<:', ':>',
 ];
 
 /** Digraphs, other spellings of a punctuator (C++ [lex.digraph]). */
 const DIGRAPHS = new Map([
   ['%:%:', '##'],
   ['%:', '#'],
+  ['<%', '{'],
+  ['%>', '}'],
+  ['<:', '['],
+  [':>', ']'],
 ]);
 
 const STRING_PREFIXES = new Set(['L', 'u', 'U', 'u8']);
@@ -248,7 +253,11 @@ function scan(source: string): Scan {
       continue;
     }
 
-    const punct = PUNCTUATORS.find((p) => text.startsWith(p, i)) ?? c;
+    let punct = PUNCTUATORS.find((p) => text.startsWith(p, i)) ?? c;
+    // `vector<::std::string>`: `<::` is `<` and `::` unless a `:` or a `>` follows ([lex.pptoken]).
+    if (punct === '<:' && text[i + 2] === ':' && text[i + 3] !== ':' && text[i + 3] !== '>') {
+      punct = '<';
+    }
     push('punct', i, i + punct.length, DIGRAPHS.get(punct) ?? punct);
     i += punct.length;
   }
