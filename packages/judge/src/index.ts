@@ -1,5 +1,8 @@
 import { runContainer } from './docker.js';
 import { archive } from './tar.js';
+import { type JudgeStatus, testVerdict } from './verdict.js';
+
+export type { JudgeStatus } from './verdict.js';
 
 export interface JudgeCase {
   input: string;
@@ -13,7 +16,6 @@ export interface JudgeRequest {
   memoryMb: number;
   onContainer?: (id: string, phase: 'compile' | 'test') => Promise<void> | void;
 }
-export type JudgeStatus = 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE' | 'CE';
 export interface JudgeResult {
   status: JudgeStatus;
   tests: { status: JudgeStatus; wallTimedOut: boolean; outputExceeded: boolean }[];
@@ -100,21 +102,8 @@ export async function judge(request: JudgeRequest): Promise<JudgeResult> {
       outputLimit: 1024 * 1024,
       onContainer: request.onContainer,
     });
-    const tokens = (value: string) => (value.trim() ? value.trim().split(/\s+/) : []);
-    const actual = tokens(execution.stdout.toString('utf8'));
-    const expected = tokens(test.expectedOutput);
-    let status: JudgeStatus = 'AC';
-    if (execution.oomKilled) status = 'MLE';
-    else if (execution.wallTimedOut || execution.exitCode === 152) status = 'TLE';
-    else if (execution.outputExceeded) status = 'RE';
-    else if (execution.exitCode !== 0) status = 'RE';
-    else if (
-      actual.length !== expected.length ||
-      actual.some((token, index) => token !== expected[index])
-    )
-      status = 'WA';
     tests.push({
-      status,
+      status: testVerdict(execution, test.expectedOutput),
       wallTimedOut: execution.wallTimedOut,
       outputExceeded: execution.outputExceeded,
     });
