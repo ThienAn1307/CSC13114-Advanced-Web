@@ -1,6 +1,7 @@
 // A small C++ lexer for the hard rules (D13) and for blanking comments before a model call (D15).
 // It does not parse C++. It only has to know what is code and what is not: comments and
-// string, char and raw-string literals are not code; preprocessor lines are.
+// string, char and raw-string literals are not code, nor is a group opened by `#if 0`;
+// preprocessor lines are.
 
 export type TokenKind = 'identifier' | 'keyword' | 'number' | 'literal' | 'punct' | 'header-name';
 
@@ -90,6 +91,8 @@ interface Scan {
   tokens: Token[];
   /** [start, end) offsets of every comment, in the original source. */
   comments: [number, number][];
+  /** The index in `tokens` of the `#` that starts each directive. */
+  directives: number[];
 }
 
 // Reads the text without splices. Lines and comment offsets go back to the original source through
@@ -111,6 +114,7 @@ function scan(source: string): Scan {
 
   const tokens: Token[] = [];
   const comments: [number, number][] = [];
+  const directives: number[] = [];
   let atLineStart = true;
   let inDirective = false;
   let directiveTokens = 0;
@@ -184,6 +188,7 @@ function scan(source: string): Scan {
       const width = c === '#' ? 1 : 2;
       inDirective = true;
       directiveTokens = 0;
+      directives.push(tokens.length);
       push('punct', i, i + width, '#');
       i += width;
       continue;
@@ -262,12 +267,44 @@ function scan(source: string): Scan {
     i += punct.length;
   }
 
-  return { tokens, comments };
+  return { tokens, comments, directives };
+}
+
+const OPENS_GROUP = new Set(['if', 'ifdef', 'ifndef']);
+const OTHER_BRANCH = new Set(['else', 'elif', 'elifdef', 'elifndef']);
+
+/**
+ * The tokens without those of a group opened by `#if 0`, which is never compiled. The group ends at
+ * its own `#endif`, past any `#if ... #endif` nested in it, or at its own `#else` or `#elif`, whose
+ * branch counts as code. Its directive lines stay. Any other condition stays code, and so does an
+ * `#if 0` that never ends.
+ */
+function withoutIfZeroGroups(tokens: Token[], directives: number[]): Token[] {
+  const dead: [from: number, to: number][] = [];
+  let from = -1; // the first token of the open `#if 0` group, or -1 when none is open
+  let depth = 0;
+  directives.forEach((start, d) => {
+    let end = start + 1;
+    while (end < tokens.length && tokens[end]!.inDirective && end !== directives[d + 1]) end++;
+    const [name = '', ...condition] = tokens.slice(start + 1, end).map((t) => t.text);
+    if (from < 0) {
+      if (name === 'if' && condition.length === 1 && condition[0] === '0') [from, depth] = [end, 1];
+      return;
+    }
+    if (OPENS_GROUP.has(name)) depth++;
+    if (name === 'endif') depth--;
+    if (depth === 0 || (depth === 1 && OTHER_BRANCH.has(name))) {
+      dead.push([from, start]);
+      from = -1;
+    }
+  });
+  return tokens.filter((_, k) => !dead.some(([a, b]) => a <= k && k < b));
 }
 
 /** The code tokens of a C++ source, each with its line in the original source. */
 export function tokenize(source: string): Token[] {
-  return scan(source).tokens;
+  const { tokens, directives } = scan(source);
+  return withoutIfZeroGroups(tokens, directives);
 }
 
 /**

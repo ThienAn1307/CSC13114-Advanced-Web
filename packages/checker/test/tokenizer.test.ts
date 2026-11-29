@@ -141,6 +141,22 @@ describe('tokenize', () => {
     expect(tokens.every((t) => t.inDirective)).toBe(true);
   });
 
+  it('leaves out the tokens of an `#if 0` group, keeps its directives and moves no line', () => {
+    const tokens = tokenize(code('#if 0', 'int dead;', '#else', 'int live;', '#endif'));
+    expect(tokens.map((t) => `${t.line}:${t.text}`)).toEqual([
+      '1:#',
+      '1:if',
+      '1:0',
+      '3:#',
+      '3:else',
+      '4:int',
+      '4:live',
+      '4:;',
+      '5:#',
+      '5:endif',
+    ]);
+  });
+
   it('reads `<% %>` as braces and `<: :>` as brackets, but `<::` as `<` and `::`', () => {
     const texts = (source: string) => codeTexts(source).join(' ');
     expect(texts('f() <% a<:0:> = 1; %>')).toBe('f ( ) { a [ 0 ] = 1 ; }');

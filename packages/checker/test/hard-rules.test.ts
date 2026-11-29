@@ -374,6 +374,83 @@ describe('decideBanList: traps do not fire', () => {
   });
 });
 
+// Code in a group opened by `#if 0` is never compiled. Any other condition stays code.
+describe('decideBanList: an `#if 0` group is not code', () => {
+  const pass = { verdict: 'pass', evidence: [] };
+  const sortIn = (...group: string[]) =>
+    code('#include <algorithm>', 'int a[3] = {3, 2, 1};', 'int main() {', ...group, '}');
+
+  it('passes a banned call written only inside `#if 0`', () => {
+    const source = sortIn('#if 0', '    std::sort(a, a + 3);', '#endif', '    return a[0];');
+    expect(decideBanList(SORT_BAN, source)).toEqual(pass);
+  });
+
+  it.each([
+    ['with spaces and comments around the 0', ['#  if /* off */ 0 // off']],
+    ['split by a line splice', ['#if \\', '0']],
+    ['written with the digraph `%:`', ['%:if 0']],
+  ])('passes a banned call inside `#if 0` %s', (_what, open) => {
+    const source = sortIn(...open, '    std::sort(a, a + 3);', '%:endif');
+    expect(decideBanList(SORT_BAN, source)).toEqual(pass);
+  });
+
+  it('catches a banned call in the `#else` branch, with its own line as evidence', () => {
+    const source = sortIn(
+      '#if 0',
+      '    std::stable_sort(a, a + 3);',
+      '#else',
+      '    std::sort(a, a + 3);',
+      '#endif',
+    );
+    expect(decideBanList(SORT_BAN, source)?.evidence).toEqual([
+      { line: 7, text: '    std::sort(a, a + 3);' },
+    ]);
+  });
+
+  it('catches a banned call in an `#elif` branch', () => {
+    const source = sortIn(
+      '#if 0',
+      '    std::stable_sort(a, a + 3);',
+      '#elif 1',
+      '    std::sort(a, a + 3);',
+      '#endif',
+    );
+    expect(lines(SORT_BAN, source)).toEqual([7]);
+  });
+
+  it('ends the group at its own `#endif`, past a nested `#if ... #endif`', () => {
+    const source = sortIn(
+      '#if 0',
+      '#ifdef DEBUG',
+      '    std::stable_sort(a, a + 3);',
+      '#endif',
+      '    std::stable_sort(a, a + 3);',
+      '#endif',
+      '    std::sort(a, a + 3);',
+    );
+    expect(lines(SORT_BAN, source)).toEqual([10]);
+  });
+
+  it.each([['#if 1'], ['#ifdef DEBUG'], ['#if SOMETHING'], ['#if 0 + 1']])(
+    'catches a banned call under `%s`, which stays code',
+    (open) => {
+      const source = sortIn(open, '    std::sort(a, a + 3);', '#endif');
+      expect(lines(SORT_BAN, source)).toEqual([5]);
+    },
+  );
+
+  it('decides a pass when the only `##` is in a macro defined inside `#if 0`', () => {
+    const source = code(
+      '#include <cstdio>',
+      '#if 0',
+      '#define J(a, b) a##b',
+      '#endif',
+      'int main() {}',
+    );
+    expect(decideBanList(SORT_BAN, source)).toEqual(pass);
+  });
+});
+
 const MAX_BAN = 'Do not use `max`.';
 
 describe('decideBanList: line splices do not hide a banned name', () => {
