@@ -8,6 +8,7 @@ export type { CheckTask, Claim, GiveUpResult, JudgeOutcome, JudgeTask } from './
 export { ModelCallLog } from './model-calls.js';
 export type { CallEnd, CallStart } from './model-calls.js';
 export { PostgresReviewQueue } from './review-queue.js';
+export { ensureSample } from './review-sample.js';
 export type { Evidence, ReviewPrincipal, ReviewProposal } from './review-queue.js';
 export type {
   Database,
