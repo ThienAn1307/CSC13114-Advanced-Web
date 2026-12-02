@@ -33,6 +33,10 @@ describe('output that breaks the schema becomes unsure', () => {
 
   it.each([
     ['text that is not JSON', 'Looks fine to me: pass.'],
+    ['a correct answer inside a code fence', '```json\n' + PASS + '\n```'],
+    ['a correct answer after a sentence of prose', 'Here is my answer: ' + PASS],
+    ['a correct answer followed by prose', PASS + '\nI hope this helps.'],
+    ['two answers in a row', PASS + '\n' + PASS],
     ['a JSON value that is not an object', '["pass"]'],
     [
       'a verdict outside pass, violation, unsure',
@@ -160,6 +164,31 @@ describe('a limit costs one pair, not the submission', () => {
       ['C2', 'unsure', 'bad-schema'],
       ['C3', 'pass', undefined],
     ]);
+  });
+});
+
+describe('the model cannot create a deduction', () => {
+  // The deduction of a constraint is the TA's number; a verdict has no field that could carry one.
+  const KNOWN = ['constraintId', 'verdict', 'evidence', 'reason', 'decidedBy', 'unsureCause'];
+  const violation = JSON.stringify({
+    verdict: 'violation',
+    evidence: [{ line: 2, text: 'return 0;' }],
+    reason: 'x',
+  });
+
+  it('gives a verdict with no deduction, whatever the constraint is worth', async () => {
+    const { verdicts } = await run(() => violation, [{ ...MERGE, deduction: 9 }]);
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]!.verdict).toBe('violation');
+    expect(Object.keys(verdicts[0]!).filter((key) => !KNOWN.includes(key))).toEqual([]);
+    expect(JSON.stringify(verdicts)).not.toMatch(/deduct/i);
+  });
+
+  it('does not take a deduction the model writes into its answer', async () => {
+    const withDeduction = JSON.stringify({ ...JSON.parse(violation), deduction: 10 });
+    const { verdicts } = await run(() => withDeduction, [{ ...MERGE, deduction: 9 }]);
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'bad-schema' });
+    expect(JSON.stringify(verdicts)).not.toMatch(/deduct|10/);
   });
 });
 
