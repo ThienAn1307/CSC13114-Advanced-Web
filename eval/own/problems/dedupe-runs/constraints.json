@@ -1,0 +1,12 @@
+[
+  {
+    "id": "C1",
+    "text": "Do not use `std::unique`, `std::unique_copy`, `std::ranges::unique`, or `std::ranges::unique_copy`.",
+    "deduction": 3
+  },
+  {
+    "id": "C2",
+    "text": "Remove the repeated elements in place, inside the array or vector that holds the sequence. Do not build the result in a second array, vector, string or any other buffer.",
+    "deduction": 3
+  }
+]

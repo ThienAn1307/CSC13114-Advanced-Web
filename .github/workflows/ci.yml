@@ -93,12 +93,12 @@ jobs:
             echo "eval.mjs on eval/$set exited $code"
             test "$code" -eq 0 || test "$code" -eq 1
             # The counts are fixed because no model runs: the hard rules decide every ban-list pair, and
-            # every other pair is unsure (dev 47, own 6). A ban-list pair that turns unsure makes unsure
+            # every other pair is unsure (dev 47, own 13). A ban-list pair that turns unsure makes unsure
             # too high; one that misses a violation, or its evidence line, makes caught too low.
             node -e "
               const want = {
                 dev: { missing: 0, wrongful: 0, caught: 15, unsure: 47 },
-                own: { missing: 0, wrongful: 0, caught: 2, unsure: 6 },
+                own: { missing: 0, wrongful: 0, caught: 3, unsure: 13 },
               }['$set'];
               const got = require('./out/$set-summary.json');
               for (const key in want) {
