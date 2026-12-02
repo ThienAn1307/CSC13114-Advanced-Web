@@ -40,6 +40,21 @@ describe('the rule about where input is read into', () => {
   });
 });
 
+describe('the rule about reading the input a piece at a time', () => {
+  it('says the program may read a word, a number or a line at a time into one variable', async () => {
+    const prompt = await promptFor('int main() {}\n');
+    expect(prompt).toMatch(/read its input a piece at a time \(a word, a number, a line\)/i);
+    expect(prompt).toMatch(/the variable a piece is read into holds that piece/i);
+  });
+
+  it('says a constraint to work in the container that holds the data does not ask for one container', async () => {
+    const prompt = await promptFor('int main() {}\n');
+    expect(prompt).toMatch(
+      /does not ask the program to read all the input into one container first/i,
+    );
+  });
+});
+
 describe('the fixed text of the prompt', () => {
   const devRoot = new URL('../../../eval/dev/', import.meta.url);
   const template = buildPrompt('', '', []);

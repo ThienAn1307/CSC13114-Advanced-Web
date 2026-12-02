@@ -110,6 +110,7 @@ export function buildPrompt(statement: string, constraintText: string, lines: st
     'For a violation, evidence lists the lines that show it: the line number, and the text after "| " on that line.',
     'Apply the constraint text exactly, including every case it says passes or does not satisfy it.',
     'Where the program reads its input into is the place that holds the data. Working on the data there, inside that variable, array or container, is working in place and is not a second buffer. A copy or a buffer is an extra one only when the code creates it besides the one that holds the data, to hold a result.',
+    'The program may read its input a piece at a time (a word, a number, a line), each time into the same variable. The variable a piece is read into holds that piece. A constraint to work inside the container that holds the data does not ask the program to read all the input into one container first.',
     'Memory that a standard library type allocates and frees for itself (std::vector, std::string and the like) is not memory the student allocated or must free.',
     'Answer "unsure" when the code does not let you decide.',
     '',
