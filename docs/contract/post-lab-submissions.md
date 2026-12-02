@@ -72,7 +72,7 @@ Content-Type: application/problem+json
 | `forbidden-role`          | 403    | Role not allowed         | the token's `role` is not `student`, whatever the `labId`                                                                                                                                | does not retry                               |
 | `lab-not-found`           | 404    | Lab not found            | no lab with that id, `labId` is not a UUID, or the lab belongs to a class the student is not a member of                                                                                 | does not retry                               |
 | `lab-not-open`            | 409    | Lab not open yet         | the request was received before the lab opens                                                                                                                                            | waits until the lab opens                    |
-| `lab-closed`              | 409    | Lab closed               | the request was received at or after the deadline                                                                                                                                        | does not retry; there is no late submission  |
+| `lab-closed`              | 409    | Lab closed               | the request was received at or after the deadline, or once the TA has published the lab                                                                                                  | does not retry; there is no late submission  |
 | `source-too-large`        | 413    | Source too large         | `source` is over 65,536 bytes in UTF-8, or the whole body is over 262,144 bytes                                                                                                          | sends shorter source                         |
 | `unsupported-media-type`  | 415    | Unsupported media type   | the request has no `Content-Type` header, or its media type is not `application/json` (a `charset=utf-8` parameter is allowed; media type and parameter are compared case-insensitively) | sends the body as `application/json`         |
 | `idempotency-key-reused`  | 422    | Idempotency-Key reused   | the key was already used by this student for this lab and has not expired (section 4.5), with a different body                                                                           | uses a new key for a new submission          |
@@ -154,7 +154,7 @@ The server checks in this order and stops at the first step that fails. **This o
 7. The body breaks a field rule: `422 validation-failed`, listing every broken field. Only when every field rule holds is the size checked: `source` over 65,536 bytes is `413 source-too-large`.
 8. No lab with that `labId` exists in a class the student is a member of: `404 lab-not-found`.
 9. The key was already used by this student for this lab and has not expired (section 4.5): same body, the original 202 is replayed; different body, `422 idempotency-key-reused` (section 4.5).
-10. The request was received before the lab opens: `409 lab-not-open`. At or after the deadline: `409 lab-closed`.
+10. The request was received before the lab opens: `409 lab-not-open`. At or after the deadline, or once the TA has published the lab ([post-lab-publish.md](post-lab-publish.md)): `409 lab-closed`.
 11. The submission is created: `202`.
 
 At any step, a failure of the server itself (the database is down, a bug) is `500 internal`.
@@ -189,7 +189,7 @@ A client that gets no answer (a timeout, a dropped connection) sends the same re
 
 - Before the deadline a student may submit as many times as they like. Each request with a new key creates a new submission. The last submission received before the deadline is the one that counts, whatever its result. Theo FAQ-02: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-02
 - The window is judged by `receivedAt`, the time the server receives the request truncated to milliseconds (section 3), not by when judging finishes. The lab accepts a request whose `receivedAt` is at or after the moment it opens and before its deadline. A submission received before the deadline but still waiting in the queue is valid. Theo FAQ-03: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-03
-- There is no late submission and no per-student extension: after the deadline every new submission gets `409 lab-closed`. Theo FAQ-03: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-03
+- There is no late submission and no per-student extension: after the deadline, or once the TA has published the lab, every new submission gets `409 lab-closed`. Theo FAQ-03: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-03
 
 ### 4.7 When queueing fails
 
