@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -66,6 +67,8 @@ export const labs = pgTable(
     memoryLimitMb: integer('memory_limit_mb').notNull().default(256),
     opensAt: timestamp('opens_at', ms).notNull(),
     deadlineAt: timestamp('deadline_at', ms).notNull(),
+    /** Set once, by Publish (PA#4). Null while the lab is not published. */
+    publishedAt: timestamp('published_at', ms),
   },
   (t) => [
     check('labs_window_check', sql`${t.deadlineAt} > ${t.opensAt}`),
@@ -287,6 +290,8 @@ export const reviewProposals = pgTable(
     reviewedBy: uuid('reviewed_by').references(() => users.id),
     reviewedAt: timestamp('reviewed_at', ms),
     reviewEvidence: jsonb('review_evidence').$type<{ line: number; text: string }[]>(),
+    /** A `pass` the server drew for the TA to review (D18). Set only by ensureSample, never cleared. */
+    sampled: boolean('sampled').notNull().default(false),
   },
   (t) => [
     uniqueIndex('review_proposals_submission_constraint_idx').on(t.submissionId, t.constraintId),
