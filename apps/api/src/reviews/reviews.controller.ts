@@ -17,7 +17,7 @@ import type { PostgresReviewQueue } from './postgres-review-queue.js';
 import type { Evidence } from '../../../../packages/db/src/review-queue.js';
 
 export const REVIEWS = Symbol('REVIEWS');
-export type ReviewReader = Pick<PostgresReviewQueue, 'list' | 'decide'>;
+export type ReviewReader = Pick<PostgresReviewQueue, 'list' | 'decide' | 'publish'>;
 
 @Controller('v1/classes/:classId/reviews')
 @UseGuards(JwtGuard)

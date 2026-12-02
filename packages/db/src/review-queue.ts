@@ -10,6 +10,7 @@ import {
   submissions,
   users,
 } from './schema.js';
+import { publishLab } from './publish.js';
 import { ensureSample, isLatestSubmission } from './review-sample.js';
 import type { Database } from './submission-data.js';
 
@@ -59,6 +60,11 @@ export class PostgresReviewQueue {
     private readonly db: Database,
     private readonly rng: () => number = Math.random,
   ) {}
+
+  /** Publish a lab (PA#4): see publishLab. The queue owns the rng, so the route needs no db. */
+  publish(principal: ReviewPrincipal, labId: string) {
+    return publishLab(this.db, { principal, labId }, this.rng);
+  }
 
   async storeProposals(submissionId: string, proposals: ReviewProposal[]): Promise<void> {
     await this.db.transaction(async (tx) => {
