@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: [pa3]
+    tags: [pa3, pa4]
 
 jobs:
   gates:
@@ -93,12 +93,12 @@ jobs:
             echo "eval.mjs on eval/$set exited $code"
             test "$code" -eq 0 || test "$code" -eq 1
             # The counts are fixed because no model runs: the hard rules decide every ban-list pair, and
-            # every other pair is unsure (dev 47, own 6). A ban-list pair that turns unsure makes unsure
+            # every other pair is unsure (dev 47, own 13). A ban-list pair that turns unsure makes unsure
             # too high; one that misses a violation, or its evidence line, makes caught too low.
             node -e "
               const want = {
                 dev: { missing: 0, wrongful: 0, caught: 15, unsure: 47 },
-                own: { missing: 0, wrongful: 0, caught: 2, unsure: 6 },
+                own: { missing: 0, wrongful: 0, caught: 3, unsure: 13 },
               }['$set'];
               const got = require('./out/$set-summary.json');
               for (const key in want) {
@@ -108,3 +108,113 @@ jobs:
               }
             "
           done
+
+  # PA#4 criterion 1: the checker image runs with the REAL model, then eval.mjs scores what it
+  # wrote, and any exit code other than 0 fails the job. The predictions are made inside this job;
+  # no file from the repository stands in for them. A model that answers badly, or a provider that
+  # is down, makes the job red: there is no `|| true` and no continue-on-error, and eval.mjs
+  # counts a pair the model did not answer as unsure.
+  #
+  # Tiers: eval/own on every pull request (13 model calls); eval/dev as well (60 calls) when the
+  # change can alter a prediction (checker, eval data, image, workflow, dependencies) and on a tag.
+  # A pull request from a fork gets no secrets, so it fails at the key check below, on purpose.
+  # This job never uses pull_request_target and never runs on a push to main.
+  checker-real-model:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: model-eval-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: A model key is available
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY is empty. A pull request from a fork gets no secrets, so a maintainer has to push this branch to the repository for the gate to run."
+            exit 1
+          fi
+      - name: The dev set is the published one, byte for byte
+        working-directory: eval/dev
+        run: sha256sum --quiet -c ../dev.sha256
+      - name: Choose the tier
+        id: tier
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          full=true
+          if [ "$EVENT" = pull_request ]; then
+            full=false
+            # If the diff cannot be computed, the full run is the safe answer.
+            if changed=$(git diff --name-only "origin/$BASE_REF...HEAD"); then
+              if grep -Eq '^(packages/(checker|shared)/|eval/(dev|own)|checker/|\.github/|package(-lock)?\.json$|\.nvmrc$|tsconfig)' <<< "$changed"; then full=true; fi
+            else
+              full=true
+            fi
+          fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Tier: full=$full" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the checker image
+        run: docker build -f checker/Dockerfile -t leetkob-checker packages/checker
+      - name: Run it with the real model, then score it
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FULL: ${{ steps.tier.outputs.full }}
+        run: |
+          mkdir -p out
+          sets="own"
+          if [ "$FULL" = true ]; then sets="dev own"; fi
+          failed=0
+          for set in $sets; do
+            docker run --rm --user "$(id -u):$(id -g)" -e GEMINI_API_KEY \
+              -v "$PWD/eval/$set:/data:ro" -v "$PWD/out:/out" \
+              leetkob-checker --data /data --out "/out/$set.jsonl" --calls "/out/$set-calls.jsonl"
+            set +e
+            node eval/dev/eval.mjs --data "eval/$set" --predictions "out/$set.jsonl" --json "out/$set-summary.json"
+            code=$?
+            set -e
+            echo "eval.mjs on eval/$set exited $code"
+            if [ "$code" -ne 0 ]; then failed=1; fi
+          done
+          exit "$failed"
+      - name: What the provider did and what the run cost
+        if: always()
+        run: |
+          node -e "
+            const fs = require('fs');
+            const lines = [];
+            for (const set of ['dev', 'own']) {
+              const file = 'out/' + set + '-calls.jsonl';
+              if (!fs.existsSync(file)) continue;
+              const calls = fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+              const by = {};
+              for (const c of calls) by[c.outcome] = (by[c.outcome] || 0) + 1;
+              const answered = calls.filter((c) => c.outcome === 'answered');
+              const nano = answered.reduce((a, c) => a + (c.costNanoUsd || 0), 0);
+              const tin = answered.reduce((a, c) => a + (c.tokensIn || 0), 0);
+              const tout = answered.reduce((a, c) => a + (c.tokensOut || 0), 0);
+              lines.push('eval/' + set + ': ' + calls.length + ' model calls ' + JSON.stringify(by) + ', ' + tin + ' tokens in, ' + tout + ' tokens out, list price \$' + (nano / 1e9).toFixed(4));
+              if (calls.length > (by.answered || 0)) lines.push('  ' + (calls.length - (by.answered || 0)) + ' call(s) did not end with an answer (provider error, timeout or a guardrail): that pair is unsure. A red run caused only by these is a provider problem: re-run it and write the re-run down.');
+            }
+            console.log(lines.join('\n'));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.map((l) => l + '\n').join(''));
+          "
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: model-eval-${{ github.run_id }}-${{ github.run_attempt }}
+          path: out
+          if-no-files-found: ignore
