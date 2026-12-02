@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import {
   classMembers,
   judgeResults,
@@ -10,6 +10,8 @@ import {
   submissions,
   users,
 } from './schema.js';
+import { publishLab } from './publish.js';
+import { ensureSample, isLatestSubmission } from './review-sample.js';
 import type { Database } from './submission-data.js';
 
 export interface Evidence {
@@ -31,6 +33,12 @@ export interface ReviewPrincipal {
 
 const MAX_EVIDENCE_ITEMS = 100;
 
+/** The TA sees every violation, every unsure, and only the passes the server drew (D18). */
+export const awaitsReview = or(
+  ne(reviewProposals.verdict, 'pass'),
+  eq(reviewProposals.sampled, true),
+);
+
 function matchesSource(evidence: Evidence[], source: string): boolean {
   const lines = source.split('\n');
   return evidence.every(
@@ -47,7 +55,16 @@ function matchesSource(evidence: Evidence[], source: string): boolean {
 
 /** Stores proposals only for an Accepted submission and constraints belonging to its lab. */
 export class PostgresReviewQueue {
-  constructor(private readonly db: Database) {}
+  /** `rng` draws the sample of passes (D18); tests pass a seeded one. */
+  constructor(
+    private readonly db: Database,
+    private readonly rng: () => number = Math.random,
+  ) {}
+
+  /** Publish a lab (PA#4): see publishLab. The queue owns the rng, so the route needs no db. */
+  publish(principal: ReviewPrincipal, labId: string) {
+    return publishLab(this.db, { principal, labId }, this.rng);
+  }
 
   async storeProposals(submissionId: string, proposals: ReviewProposal[]): Promise<void> {
     await this.db.transaction(async (tx) => {
@@ -85,6 +102,12 @@ export class PostgresReviewQueue {
           throw new Error('Invalid proposal evidence.');
         }
       }
+      // The sample is topped up under the lab lock, so Publish and a check job never draw together.
+      await tx
+        .select({ id: labs.id })
+        .from(labs)
+        .where(eq(labs.id, submission.labId))
+        .for('update');
       await tx
         .insert(reviewProposals)
         .values(
@@ -102,6 +125,7 @@ export class PostgresReviewQueue {
         .onConflictDoNothing({
           target: [reviewProposals.submissionId, reviewProposals.constraintId],
         });
+      await ensureSample(tx, submission.labId, this.rng);
     });
   }
 
@@ -139,16 +163,7 @@ export class PostgresReviewQueue {
       .innerJoin(users, eq(submissions.studentId, users.id))
       .innerJoin(labConstraints, eq(reviewProposals.constraintId, labConstraints.id))
       // Theo FAQ-02: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-02
-      .where(
-        and(
-          eq(labs.classId, classId),
-          sql`not exists (
-        select 1 from submissions newer
-        where newer.lab_id = ${submissions.labId} and newer.student_id = ${submissions.studentId}
-          and (newer.received_at, newer.id) > (${submissions.receivedAt}, ${submissions.id})
-      )`,
-        ),
-      );
+      .where(and(eq(labs.classId, classId), isLatestSubmission, awaitsReview));
     const events = rows.length
       ? await this.db
           .select({
@@ -213,11 +228,8 @@ export class PostgresReviewQueue {
           and(
             eq(reviewProposals.id, proposalId),
             eq(labs.classId, classId),
-            sql`not exists (
-          select 1 from submissions newer
-          where newer.lab_id = ${submissions.labId} and newer.student_id = ${submissions.studentId}
-            and (newer.received_at, newer.id) > (${submissions.receivedAt}, ${submissions.id})
-        )`,
+            isLatestSubmission,
+            awaitsReview,
           ),
         )
         .for('update', { of: reviewProposals });

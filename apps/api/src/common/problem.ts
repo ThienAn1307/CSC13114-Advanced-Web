@@ -1,6 +1,7 @@
 import { Catch, HttpException, NotFoundException } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
+import type { PublishPending } from '../../../../packages/db/src/publish.js';
 
 // Slugs, statuses and titles come exclusively from the HTTP contract, section 2.
 const problems = {
@@ -15,6 +16,8 @@ const problems = {
   'submission-not-found': [404, 'Submission not found'],
   'lab-not-open': [409, 'Lab not open yet'],
   'lab-closed': [409, 'Lab closed'],
+  'publish-blocked': [409, 'Publish blocked'],
+  'lab-published': [409, 'Lab published'],
   'source-too-large': [413, 'Source too large'],
   'unsupported-media-type': [415, 'Unsupported media type'],
   'idempotency-key-reused': [422, 'Idempotency-Key reused'],
@@ -29,7 +32,12 @@ export interface FieldError {
 }
 
 export class Problem extends HttpException {
-  constructor(slug: keyof typeof problems, detail: string, errors?: FieldError[]) {
+  constructor(
+    slug: keyof typeof problems,
+    detail: string,
+    errors?: FieldError[],
+    pending?: PublishPending,
+  ) {
     const [status, title] = problems[slug];
     super(
       {
@@ -38,6 +46,7 @@ export class Problem extends HttpException {
         status,
         detail,
         ...(slug === 'validation-failed' ? { errors: errors ?? [] } : {}),
+        ...(slug === 'publish-blocked' ? { pending } : {}),
       },
       status,
     );
