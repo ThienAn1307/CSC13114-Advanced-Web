@@ -33,6 +33,10 @@ describe('output that breaks the schema becomes unsure', () => {
 
   it.each([
     ['text that is not JSON', 'Looks fine to me: pass.'],
+    ['a correct answer inside a code fence', '```json\n' + PASS + '\n```'],
+    ['a correct answer after a sentence of prose', 'Here is my answer: ' + PASS],
+    ['a correct answer followed by prose', PASS + '\nI hope this helps.'],
+    ['two answers in a row', PASS + '\n' + PASS],
     ['a JSON value that is not an object', '["pass"]'],
     [
       'a verdict outside pass, violation, unsure',
