@@ -33,7 +33,10 @@ export interface ReviewPrincipal {
 const MAX_EVIDENCE_ITEMS = 100;
 
 /** The TA sees every violation, every unsure, and only the passes the server drew (D18). */
-const awaitsReview = or(ne(reviewProposals.verdict, 'pass'), eq(reviewProposals.sampled, true));
+export const awaitsReview = or(
+  ne(reviewProposals.verdict, 'pass'),
+  eq(reviewProposals.sampled, true),
+);
 
 function matchesSource(evidence: Evidence[], source: string): boolean {
   const lines = source.split('\n');
