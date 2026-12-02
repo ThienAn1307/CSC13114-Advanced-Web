@@ -167,6 +167,31 @@ describe('a limit costs one pair, not the submission', () => {
   });
 });
 
+describe('the model cannot create a deduction', () => {
+  // The deduction of a constraint is the TA's number; a verdict has no field that could carry one.
+  const KNOWN = ['constraintId', 'verdict', 'evidence', 'reason', 'decidedBy', 'unsureCause'];
+  const violation = JSON.stringify({
+    verdict: 'violation',
+    evidence: [{ line: 2, text: 'return 0;' }],
+    reason: 'x',
+  });
+
+  it('gives a verdict with no deduction, whatever the constraint is worth', async () => {
+    const { verdicts } = await run(() => violation, [{ ...MERGE, deduction: 9 }]);
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]!.verdict).toBe('violation');
+    expect(Object.keys(verdicts[0]!).filter((key) => !KNOWN.includes(key))).toEqual([]);
+    expect(JSON.stringify(verdicts)).not.toMatch(/deduct/i);
+  });
+
+  it('does not take a deduction the model writes into its answer', async () => {
+    const withDeduction = JSON.stringify({ ...JSON.parse(violation), deduction: 10 });
+    const { verdicts } = await run(() => withDeduction, [{ ...MERGE, deduction: 9 }]);
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'bad-schema' });
+    expect(JSON.stringify(verdicts)).not.toMatch(/deduct|10/);
+  });
+});
+
 describe('the limits tests stay offline', () => {
   it('never calls fetch with a fake model', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
