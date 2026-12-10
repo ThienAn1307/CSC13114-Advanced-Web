@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { finished } from 'node:stream';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { raw } from 'express';
@@ -40,12 +41,17 @@ export async function createApp(dependencies: ApiDependencies): Promise<NestExpr
       !contentType ||
       !/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?\s*$/i.test(contentType)
     ) {
-      return next(
-        new Problem(
-          'unsupported-media-type',
-          'Content-Type must be application/json with UTF-8 encoding.',
-        ),
+      const problem = new Problem(
+        'unsupported-media-type',
+        'Content-Type must be application/json with UTF-8 encoding.',
       );
+      // Drain the body, keeping none of it, before answering. Answering while the client is still
+      // uploading closes a socket with unread data, which resets the connection (ECONNRESET), and the
+      // client never sees the 415. Not through readBody: with a Content-Encoding it fails before it
+      // reads anything. `finished` calls back once, on end, error or a closed connection alike.
+      request.resume();
+      finished(request, () => next(problem));
+      return;
     }
     readBody(request, response, (error: unknown) => {
       if (error) {
