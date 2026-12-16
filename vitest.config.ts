@@ -20,6 +20,6 @@ delete process.env.GOOGLE_API_KEY;
 // (for example apps/api with SWC for NestJS decorators) adds a vitest.config.ts in its folder.
 export default defineConfig({
   test: {
-    projects: ['packages/*', 'apps/*', 'tests/*'],
+    projects: ['packages/*', 'apps/*', 'tests/*', 'load'],
   },
 });
