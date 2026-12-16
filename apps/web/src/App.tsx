@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { LabResult } from './LabResult.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
@@ -338,6 +339,13 @@ export function App() {
                                     </li>
                                   ))}
                                 </ul>
+                              )}
+                              {session.role === 'student' && (
+                                <LabResult
+                                  labId={lab.id}
+                                  token={session.token}
+                                  hasSubmission={submissions.some((item) => item.labId === lab.id)}
+                                />
                               )}
                               {session.role === 'ta' && lab.testCases && (
                                 <details>
