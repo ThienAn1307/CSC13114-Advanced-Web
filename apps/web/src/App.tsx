@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
@@ -334,7 +335,8 @@ export function App() {
                                 <ul>
                                   {lab.constraints.map((constraint) => (
                                     <li key={constraint.id}>
-                                      {constraint.text} · {constraint.deduction} points
+                                      {constraint.text} · {constraint.deduction} points{' '}
+                                      <ConstraintKind text={constraint.text} />
                                     </li>
                                   ))}
                                 </ul>
