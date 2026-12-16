@@ -102,14 +102,16 @@ function PublishRow({
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          className="secondary"
-          aria-label={`Publish ${lab.title}`}
-          onClick={() => setConfirming(true)}
-        >
-          Publish
-        </button>
+        <div>
+          <button
+            type="button"
+            className="secondary"
+            aria-label={`Publish ${lab.title}`}
+            onClick={() => setConfirming(true)}
+          >
+            Publish
+          </button>
+        </div>
       )}
       {error && (
         <p className="error" role="alert">
