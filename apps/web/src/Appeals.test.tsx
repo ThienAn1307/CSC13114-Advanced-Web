@@ -54,8 +54,11 @@ afterEach(() => {
 });
 
 it('a student appeals a deduction with a reason and sees it pending', async () => {
-  const deferred = Promise.withResolvers<typeof pending>();
-  api.mockReturnValueOnce(deferred.promise);
+  let resolve!: (value: typeof pending) => void;
+  const deferred = new Promise<typeof pending>((done) => {
+    resolve = done;
+  });
+  api.mockReturnValueOnce(deferred);
   render(<StudentAppeal {...student} appeal={null} />);
   fireEvent.click(button('Appeal'));
   write('Appeal reason', '   ');
@@ -68,7 +71,7 @@ it('a student appeals a deduction with a reason and sees it pending', async () =
     constraintId: student.constraintId,
     reason: pending.reason,
   });
-  deferred.resolve(pending);
+  resolve(pending);
   expect(await screen.findByText('Pending')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
 });
