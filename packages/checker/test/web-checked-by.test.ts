@@ -10,6 +10,7 @@ const TEXTS = [
   'do not use `::printf`',
   'Do not use `vector` or `vector`.',
   '  Do not use `std::map`  ',
+  'Do not use `std :: sort ()`.',
   'Do not use loop statements: `for`, `while`, `do`-`while`, or `goto`.',
   'Do not use std::sort.',
   'Do not use `1abc`.',

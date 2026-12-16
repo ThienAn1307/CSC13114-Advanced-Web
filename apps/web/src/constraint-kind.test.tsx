@@ -19,6 +19,18 @@ it('the lab form shows the hard-rule format next to each constraint', () => {
   expect(screen.getByText('Checked by: model')).toBeTruthy();
 });
 
+it('Remove last then Add constraint gives an empty constraint', () => {
+  render(<LabForm onSubmit={() => undefined} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Add constraint' }));
+  fireEvent.change(screen.getByLabelText('Constraint 2'), {
+    target: { value: 'Do not use `qsort`.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Remove last' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add constraint' }));
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Constraint 2').value).toBe('');
+  expect(screen.queryByText(/bans qsort/)).toBeNull();
+});
+
 it('the lab list labels a "Do not use" constraint as checked by a hard rule', () => {
   render(
     <ul>
