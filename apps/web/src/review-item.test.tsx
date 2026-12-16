@@ -73,7 +73,7 @@ it('a pass proposal shows no deduction and no raw codes', async () => {
   );
   expect(screen.getByText('Proposed: Unsure, by a guardrail · Deduction: 2 points')).toBeTruthy();
   expect(screen.getByText('Unsure because the model is turned off.')).toBeTruthy();
-  expect(screen.queryByText(/model-off|hard-rule|guardrail ·/)).toBeNull();
+  expect(screen.queryByText(/model-off|hard-rule|· guardrail ·/)).toBeNull();
 });
 
 it('a violation is prefilled with the evidence lines of the proposal', async () => {
