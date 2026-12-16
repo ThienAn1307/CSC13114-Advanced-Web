@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize } from '../report.mjs';
+import { formatSummary, summarize } from '../report.mjs';
 
 const T0 = Date.parse('2026-12-16T10:00:00.000Z');
 const SECOND = 1000;
@@ -104,6 +104,43 @@ describe('load report', () => {
 
     expect(summary.noResponse).toBe(1);
     expect(summary.failures).toEqual({});
+  });
+
+  it('the server-side spread comes from receivedAt of the first-attempt 202s', () => {
+    // The client sends all 80 in one synchronous map, so its own spread is ~0 ms whatever the
+    // server saw. The server's receivedAt shows when the requests actually arrived.
+    const received = (ms) => new Date(T0 + ms).toISOString();
+    const accepted = (student, receivedMs) =>
+      judgedRun(student, T0, T0 + 9 * SECOND).map((e) =>
+        e.type === 'send' ? { ...e, receivedAt: received(receivedMs) } : e,
+      );
+    const events = [
+      ...accepted('s1', 40),
+      ...accepted('s2', 390),
+      ...accepted('s3', 120),
+      // Accepted only on its retry, after a backoff: not part of the burst.
+      { type: 'send', student: 's4', key: 'k4', at: T0, status: 429 },
+      {
+        type: 'send',
+        student: 's4',
+        key: 'k4',
+        at: T0 + 2 * SECOND,
+        status: 202,
+        id: 'id-4',
+        receivedAt: received(2 * SECOND + 30),
+      },
+    ];
+
+    const summary = summarize(events);
+
+    expect(summary.sendSpreadMs).toBe(0);
+    expect(summary.firstReceivedAt).toBe('2026-12-16T10:00:00.040Z');
+    expect(summary.lastReceivedAt).toBe('2026-12-16T10:00:00.390Z');
+    expect(summary.receivedSpreadMs).toBe(350);
+    const text = formatSummary(summary);
+    expect(text).toContain('client-side');
+    expect(text).toMatch(/server-side.*2026-12-16T10:00:00\.040Z/);
+    expect(text).toMatch(/server-side.*2026-12-16T10:00:00\.390Z \(spread 350 ms\)/);
   });
 
   it('the duplicate check counts only the lists it could read', () => {
