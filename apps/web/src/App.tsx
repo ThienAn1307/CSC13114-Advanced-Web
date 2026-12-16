@@ -360,7 +360,9 @@ export function App() {
                   )}
                   {session.role === 'ta' && <LabForm onSubmit={createLab} />}
                 </section>
-                {session.role === 'ta' && <ReviewQueue classId={classId} token={session.token} />}
+                {session.role === 'ta' && (
+                  <ReviewQueue classId={classId} token={session.token} labs={labs} />
+                )}
                 {session.role !== 'student' && (
                   <section className="card">
                     <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>

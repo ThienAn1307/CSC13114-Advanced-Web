@@ -6,9 +6,20 @@ interface Evidence {
   line: number;
   text: string;
 }
+interface LabRef {
+  id: string;
+  title: string;
+}
+/** The 200 body of POST /v1/labs/{labId}/publish (docs/contract/post-lab-publish.md, section 4). */
+interface Published {
+  publishedAt: string;
+  decisions: number;
+  deductedConstraints: number;
+}
 interface Proposal {
   id: string;
   submissionId: string;
+  labId: string;
   studentName?: string;
   labTitle: string;
   constraint: string;
@@ -29,12 +40,94 @@ interface Proposal {
   }[];
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+function PublishRow({
+  lab,
+  token,
+  published,
+  onPublished,
+  onBlocked,
+}: {
+  lab: LabRef;
+  token: string;
+  published: Published | undefined;
+  onPublished: (labId: string, result: Published) => void;
+  onBlocked: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function publish() {
+    setBusy(true);
+    setError('');
+    try {
+      onPublished(lab.id, await request<Published>(`/v1/labs/${lab.id}/publish`, token, {}));
+      setConfirming(false);
+    } catch (cause) {
+      // A 409 publish-blocked detail already names both counts (publish.controller.ts).
+      setError(cause instanceof Error ? cause.message : 'Unable to publish the lab.');
+      setConfirming(false);
+      await onBlocked().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack" role="group" aria-label={lab.title}>
+      <strong>{lab.title}</strong>
+      {published ? (
+        <p className="notice" role="status">
+          Published at {new Date(published.publishedAt).toLocaleString()} ·{' '}
+          {plural(published.decisions, 'decision')},{' '}
+          {plural(published.deductedConstraints, 'deduction')}.
+        </p>
+      ) : confirming ? (
+        <div className="stack">
+          <p>Grades become final, students can read them, and the lab takes no more submissions.</p>
+          <div>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </button>
+            <button type="button" disabled={busy} onClick={() => void publish()}>
+              {busy ? 'Publishing…' : 'Confirm publish'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="secondary"
+          aria-label={`Publish ${lab.title}`}
+          onClick={() => setConfirming(true)}
+        >
+          Publish
+        </button>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ReviewItem({
   proposal,
   save,
+  locked,
 }: {
   proposal: Proposal;
   save: (id: string, decision: 'pass' | 'violation', evidence: Evidence[]) => Promise<void>;
+  locked: boolean;
 }) {
   const [decision, setDecision] = useState('');
   const [lineNumbers, setLineNumbers] = useState('');
@@ -137,16 +230,26 @@ function ReviewItem({
             placeholder="For example, 2, 5"
           />
         </label>
-        <button disabled={!decision}>Save decision</button>
+        {locked && <p>Lab published: decisions are final.</p>}
+        <button disabled={!decision || locked}>Save decision</button>
       </form>
     </article>
   );
 }
 
-export function ReviewQueue({ classId, token }: { classId: string; token: string }) {
+export function ReviewQueue({
+  classId,
+  token,
+  labs = [],
+}: {
+  classId: string;
+  token: string;
+  labs?: LabRef[];
+}) {
   const [items, setItems] = useState<Proposal[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [published, setPublished] = useState<Record<string, Published>>({});
   const url = `/v1/classes/${classId}/reviews`;
 
   useEffect(() => {
@@ -192,8 +295,33 @@ export function ReviewQueue({ classId, token }: { classId: string; token: string
           {notice}
         </p>
       )}
+      {labs.length > 0 && (
+        <div className="stack">
+          <h3>Publish</h3>
+          <p>The server refuses while any verdict has no TA decision.</p>
+          {labs.map((lab) => (
+            <PublishRow
+              key={lab.id}
+              lab={lab}
+              token={token}
+              published={published[lab.id]}
+              onPublished={(labId, result) =>
+                setPublished((current) => ({ ...current, [labId]: result }))
+              }
+              onBlocked={async () => setItems(await request<Proposal[]>(url, token))}
+            />
+          ))}
+        </div>
+      )}
       {items.length ? (
-        items.map((item) => <ReviewItem key={item.id} proposal={item} save={save} />)
+        items.map((item) => (
+          <ReviewItem
+            key={item.id}
+            proposal={item}
+            save={save}
+            locked={published[item.labId] !== undefined}
+          />
+        ))
       ) : (
         <p>No proposals to review.</p>
       )}
