@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -148,4 +148,64 @@ it('an older reload answering last does not undo a newer one', async () => {
     await Promise.resolve();
   });
   expect(screen.getByText(/^TA decision:/).textContent).toBe('TA decision: violation');
+});
+
+describe('coming back to the page', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
+  /** jsdom keeps the page visible; an own property shadows its getter for one test. */
+  function setVisibility(state: DocumentVisibilityState) {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    fireEvent(document, new Event('visibilitychange'));
+  }
+
+  async function renderLoaded() {
+    // The 10 s timer must not be what reloads the queue in these tests.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const mockFetch = stubQueue([], [proposal]);
+    const view = render(<ReviewQueue classId="class-1" token="test-token" />);
+    expect(await screen.findByText('No proposals to review.')).toBeTruthy();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    return { mockFetch, view };
+  }
+
+  it('the queue reloads as soon as the window gets focus', async () => {
+    const { mockFetch } = await renderLoaded();
+
+    fireEvent.focus(window);
+
+    expect(await screen.findByText(/Use a loop/)).toBeTruthy();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('the queue reloads when a hidden tab becomes visible again', async () => {
+    const { mockFetch } = await renderLoaded();
+
+    setVisibility('visible');
+
+    expect(await screen.findByText(/Use a loop/)).toBeTruthy();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a tab turning hidden does not reload', async () => {
+    const { mockFetch } = await renderLoaded();
+
+    setVisibility('hidden');
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('after the queue is gone, focus does not reload it', async () => {
+    const { mockFetch, view } = await renderLoaded();
+
+    view.unmount();
+    fireEvent.focus(window);
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
 });
