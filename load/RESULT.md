@@ -39,6 +39,9 @@ The commit hash and one line on what it changed, then the numbers of the run aft
 # tsx and packages/db (the deploy owner decides which); locally it is:
 read -rs LOAD_PASSWORD && export LOAD_PASSWORD   # typed, not echoed, not in shell history
 npm run seed --workspace @leetkob/db -- --load-students 80   # prints the lab id
+# The load lab opened a day before the seed and closes 90 days after it (LOAD_LAB_OPEN_DAYS in
+# packages/db/src/load-seed.ts). After that every POST is 409 lab-closed. Seeding again resets the
+# deadline to 90 days from the new seed and replaces the password; ids stay the same.
 
 # from any machine with network access to the deployment
 docker build -t leetkob-load load

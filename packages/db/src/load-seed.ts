@@ -4,6 +4,12 @@ import { classMembers, classes, labTestCases, labs, users } from './schema.js';
 import type { Database } from './submission-data.js';
 
 const DAY = 24 * 60 * 60 * 1000;
+/**
+ * How long the load lab stays open after a seed. Long enough that a grader who runs the load
+ * container weeks after we seeded still finds it open (a closed lab answers 409, which run.mjs
+ * does not retry). Seeding again moves the deadline to this many days after the new seed.
+ */
+export const LOAD_LAB_OPEN_DAYS = 90;
 const scrypt = promisify(scryptCallback);
 
 /** Fixed ids of the load test's class and lab (load/run.mjs takes the lab as LAB_ID). */
@@ -83,7 +89,7 @@ export async function seedLoadStudents(
 
     const window = {
       opensAt: new Date(now.getTime() - DAY),
-      deadlineAt: new Date(now.getTime() + 7 * DAY),
+      deadlineAt: new Date(now.getTime() + LOAD_LAB_OPEN_DAYS * DAY),
     };
     await tx
       .insert(labs)
