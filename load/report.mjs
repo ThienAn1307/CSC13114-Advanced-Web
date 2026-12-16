@@ -2,8 +2,9 @@
 //
 // Events, `at` in epoch milliseconds, `status` always the HTTP status (0 when no response came):
 //   { type: 'login', student, at, status }                         every login attempt
-//   { type: 'send',  student, key, at, status, id? }                every POST attempt, `at` when it
-//                                                                   was sent; id on a 202
+//   { type: 'send',  student, key, at, status, id?, receivedAt? }   every POST attempt, `at` when the
+//                                                                   client sent it; on a 202, id and
+//                                                                   the server's receivedAt (ISO)
 //   { type: 'poll',  student, key, id, at, status, state? }         a GET whose state changed, or not a 200
 //   { type: 'list',  student, at, status, extraIds?, verdict? }     the student's list after the run
 
@@ -62,6 +63,9 @@ export function summarize(events) {
   const failures = {};
   const fail = (reason) => (failures[reason] = (failures[reason] ?? 0) + 1);
   const firstSends = [];
+  // Server receivedAt of the keys accepted on their first attempt: when the burst reached the
+  // server. A key accepted only on a retry arrived after a backoff, so it is left out.
+  const firstReceived = [];
   const times = [];
   let accepted = 0;
   let final = 0;
@@ -78,6 +82,9 @@ export function summarize(events) {
     if (entry.sends.length === 0) continue;
     const firstAt = Math.min(...entry.sends.map((send) => send.at));
     firstSends.push(firstAt);
+    const first = entry.sends.find((send) => send.at === firstAt);
+    const receivedAt = first.status === 202 ? Date.parse(first.receivedAt) : NaN;
+    if (Number.isFinite(receivedAt)) firstReceived.push(receivedAt);
     if (entry.sends.some((send) => send.status === 429)) retried429++;
     if (entry.ids.size > 1) createdTwice += entry.ids.size - 1;
     if (entry.ids.size === 0) {
@@ -103,6 +110,8 @@ export function summarize(events) {
 
   const firstSendAt = firstSends.length ? Math.min(...firstSends) : null;
   const lastSendAt = firstSends.length ? Math.max(...firstSends) : null;
+  const firstReceivedAt = firstReceived.length ? Math.min(...firstReceived) : null;
+  const lastReceivedAt = firstReceived.length ? Math.max(...firstReceived) : null;
   return {
     loggedIn: loggedIn.size,
     submissions: firstSends.length,
@@ -123,6 +132,9 @@ export function summarize(events) {
     firstSendAt: iso(firstSendAt),
     lastSendAt: iso(lastSendAt),
     sendSpreadMs: firstSendAt === null ? null : lastSendAt - firstSendAt,
+    firstReceivedAt: iso(firstReceivedAt),
+    lastReceivedAt: iso(lastReceivedAt),
+    receivedSpreadMs: firstReceivedAt === null ? null : lastReceivedAt - firstReceivedAt,
   };
 }
 
@@ -152,7 +164,9 @@ export function formatSummary(summary) {
     `submit-to-result p50:    ${seconds(summary.p50Ms)} (of the ${summary.final} final)`,
     `submit-to-result p95:    ${seconds(summary.p95Ms)} (of the ${summary.final} final)`,
     `time to drain the queue: ${summary.drainMs === null ? 'not drained' : seconds(summary.drainMs)}`,
-    `first send:              ${summary.firstSendAt ?? 'n/a'}`,
-    `last send:               ${summary.lastSendAt ?? 'n/a'} (spread ${summary.sendSpreadMs ?? 'n/a'} ms)`,
+    `first send, client-side: ${summary.firstSendAt ?? 'n/a'}`,
+    `last send, client-side:  ${summary.lastSendAt ?? 'n/a'} (spread ${summary.sendSpreadMs ?? 'n/a'} ms)`,
+    `first received, server-side (first-attempt 202s): ${summary.firstReceivedAt ?? 'n/a'}`,
+    `last received, server-side (first-attempt 202s):  ${summary.lastReceivedAt ?? 'n/a'} (spread ${summary.receivedSpreadMs ?? 'n/a'} ms)`,
   ].join('\n');
 }

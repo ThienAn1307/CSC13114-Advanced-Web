@@ -117,7 +117,10 @@ async function submit(student, token, key) {
       body: { source: source(student) },
     });
     const id = r.status === 202 ? r.json?.id : undefined;
-    log({ type: 'send', student, key, at: r.sentAt, status: r.status, ...(id ? { id } : {}) });
+    // receivedAt is the server's clock: the report's server-side spread, which the client's sentAt
+    // cannot give (every submit() starts in the same tick).
+    const receipt = id ? { id, receivedAt: r.json.receivedAt } : {};
+    log({ type: 'send', student, key, at: r.sentAt, status: r.status, ...receipt });
     if (id) return { id, location: r.headers.get('location'), receivedAt: r.json.receivedAt };
     if (!retryable(r.status)) return null;
     await backoff(attempt, r.headers);
