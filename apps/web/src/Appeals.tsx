@@ -194,12 +194,12 @@ function Queue({ token, classId }: TaProps) {
   }
 
   return (
-    <section className="card">
+    <section className="card" aria-busy={loading}>
       <h2>Appeals ({rows.filter((row) => row.status === 'pending').length} pending)</h2>
       <button className="secondary" type="button" disabled={loading || saving} onClick={refresh}>
         Refresh
       </button>
-      {loading && <p role="status">Loading appeals…</p>}
+      {loading && <p>Loading appeals…</p>}
       {error && (
         <p className="error" role="alert">
           {error}
