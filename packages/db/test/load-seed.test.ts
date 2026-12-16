@@ -10,6 +10,7 @@ import type { TestDatabase } from './test-database.js';
 const NOW = new Date('2026-12-16T10:00:00.000Z');
 // Made up for the test; the real one comes from LOAD_PASSWORD and is never in code.
 const PASSWORD = 'test-only-password-1';
+const DAY = 24 * 60 * 60 * 1000;
 
 let database: TestDatabase;
 
@@ -88,5 +89,12 @@ describe('seed --load-students', () => {
       .from(labs)
       .where(and(eq(labs.id, LOAD.lab), eq(labs.classId, LOAD.class)));
     expect(lab!.deadlineAt.getTime()).toBeGreaterThan(later.getTime());
+  });
+
+  it('keeps the load lab open for at least 60 days, so a run weeks after seeding is not 409', async () => {
+    await seedLoadStudents(database.db, NOW, 3, PASSWORD);
+
+    const [lab] = await database.db.select().from(labs).where(eq(labs.id, LOAD.lab));
+    expect(lab!.deadlineAt.getTime()).toBeGreaterThanOrEqual(NOW.getTime() + 60 * DAY);
   });
 });
