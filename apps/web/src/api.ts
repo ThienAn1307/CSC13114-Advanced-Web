@@ -1,3 +1,5 @@
+import { notifyUnauthorized } from './session.js';
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -24,6 +26,7 @@ export async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
+    if (response.status === 401 && token) notifyUnauthorized(token);
     const problem = (await response.json().catch(() => ({}))) as {
       title?: unknown;
       detail?: unknown;

@@ -19,6 +19,8 @@ export type LabResultData = {
       status: 'pending' | 'accepted' | 'rejected';
       reason: string;
       decisionReason: string | null;
+      previousMark: number | null;
+      newMark: number | null;
     };
   }[];
 };
