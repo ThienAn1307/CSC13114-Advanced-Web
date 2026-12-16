@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { isLatestSubmission } from './review-sample.js';
 import {
+  appeals,
   classMembers,
   judgeResults,
   labConstraints,
@@ -29,6 +30,12 @@ export async function readLabResult(
       decision: reviewProposals.decision,
       evidence: reviewProposals.reviewEvidence,
       deduction: labConstraints.deductionHundredths,
+      appealId: appeals.id,
+      appealStatus: appeals.status,
+      appealReason: appeals.reason,
+      appealDecisionReason: appeals.decisionReason,
+      appealPreviousMark: appeals.previousMark,
+      appealNewMark: appeals.newMark,
     })
     .from(labs)
     .innerJoin(
@@ -45,6 +52,10 @@ export async function readLabResult(
       labConstraints,
       and(eq(labConstraints.id, reviewProposals.constraintId), eq(labConstraints.labId, labs.id)),
     )
+    .leftJoin(
+      appeals,
+      and(eq(appeals.proposalId, reviewProposals.id), eq(appeals.studentId, studentId)),
+    )
     .where(and(eq(labs.id, labId), isNotNull(labs.publishedAt)))
     .orderBy(labConstraints.position, labConstraints.id);
   const first = rows[0];
@@ -53,7 +64,8 @@ export async function readLabResult(
   const constraints = rows.flatMap((row) => {
     if (
       judgeStatus !== 'AC' ||
-      row.decision !== 'violation' ||
+      (row.decision !== 'violation' &&
+        !(row.decision === 'pass' && row.appealStatus === 'accepted')) ||
       !row.constraintId ||
       row.text === null ||
       row.deduction === null
@@ -65,8 +77,18 @@ export async function readLabResult(
         text: row.text,
         decision: row.decision,
         evidence: (row.evidence ?? []).map(({ line, text }) => ({ line, text })),
-        deduction: row.deduction,
-        appeal: null,
+        deduction: row.decision === 'violation' ? row.deduction : 0,
+        appeal:
+          row.appealId && row.appealStatus && row.appealReason !== null
+            ? {
+                appealId: row.appealId,
+                status: row.appealStatus,
+                reason: row.appealReason,
+                decisionReason: row.appealDecisionReason,
+                previousMark: row.appealPreviousMark,
+                newMark: row.appealNewMark,
+              }
+            : null,
       },
     ];
   });
