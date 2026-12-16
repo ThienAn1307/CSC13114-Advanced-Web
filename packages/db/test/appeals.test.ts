@@ -16,7 +16,7 @@ import { SEED } from '../src/seed.js';
 import { database, newLab, submit, useTestDatabase } from './review-sample-helpers.js';
 
 useTestDatabase();
-const { student: studentId, ta: taId } = SEED.users;
+const { student: studentId, ta: taId }: { student: string; ta: string } = SEED.users;
 const classId = SEED.classes.sorting;
 const publishedAt = new Date('2026-12-10T03:00:00Z');
 const now = new Date('2026-12-11T04:00:00Z');
