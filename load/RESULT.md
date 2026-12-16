@@ -37,7 +37,8 @@ The commit hash and one line on what it changed, then the numbers of the run aft
 # once, against the deployment's database: the load class, its lab and load-001..load-080.
 # The password comes from the environment. The VM has no Node, so this runs in an image that has
 # tsx and packages/db (the deploy owner decides which); locally it is:
-LOAD_PASSWORD=... npm run seed --workspace @leetkob/db -- --load-students 80   # prints the lab id
+read -rs LOAD_PASSWORD && export LOAD_PASSWORD   # typed, not echoed, not in shell history
+npm run seed --workspace @leetkob/db -- --load-students 80   # prints the lab id
 
 # from any machine with network access to the deployment
 docker build -t leetkob-load load

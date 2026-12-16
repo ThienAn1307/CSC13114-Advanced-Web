@@ -2,7 +2,8 @@
 //
 // Events, `at` in epoch milliseconds, `status` always the HTTP status (0 when no response came):
 //   { type: 'login', student, at, status }                         every login attempt
-//   { type: 'send',  student, key, at, status, id? }                every POST attempt; id on a 202
+//   { type: 'send',  student, key, at, status, id? }                every POST attempt, `at` when it
+//                                                                   was sent; id on a 202
 //   { type: 'poll',  student, key, id, at, status, state? }         a GET whose state changed, or not a 200
 //   { type: 'list',  student, at, status, extraIds?, verdict? }     the student's list after the run
 
@@ -27,21 +28,32 @@ export function summarize(events) {
   };
   const verdicts = {};
   let serverErrors = 0;
+  let noResponse = 0;
   let extraOnServer = 0;
+  let listsRead = 0;
   const loggedIn = new Set();
+  const lastLogin = new Map();
+  const sent = new Set();
 
   for (const event of events) {
     if (event.status >= 500) serverErrors++;
-    if (event.type === 'login' && event.status === 200) loggedIn.add(event.student);
-    else if (event.type === 'send') {
+    if (event.status === 0) noResponse++;
+    if (event.type === 'login') {
+      lastLogin.set(event.student, event.status);
+      if (event.status === 200) loggedIn.add(event.student);
+    } else if (event.type === 'send') {
+      sent.add(event.student);
       const entry = keyOf(event);
       entry.sends.push(event);
       if (event.status === 202 && event.id) entry.ids.add(event.id);
-    } else if (event.type === 'poll' && event.state) {
+    } else if (event.type === 'poll') {
       const entry = keyOf(event);
+      entry.lastPoll = event.status;
+      if (!event.state) continue;
       entry.state = event.state;
       if (FINAL.has(event.state) && entry.finalAt === undefined) entry.finalAt = event.at;
     } else if (event.type === 'list' && event.status === 200) {
+      listsRead++;
       extraOnServer += event.extraIds?.length ?? 0;
       if (event.verdict) verdicts[event.verdict] = (verdicts[event.verdict] ?? 0) + 1;
     }
@@ -58,6 +70,10 @@ export function summarize(events) {
   let retried429 = 0;
   let lastFinalAt = null;
 
+  for (const [student, status] of lastLogin) {
+    if (!loggedIn.has(student) && !sent.has(student)) fail(`login http ${status}`);
+  }
+
   for (const entry of keys.values()) {
     if (entry.sends.length === 0) continue;
     const firstAt = Math.min(...entry.sends.map((send) => send.at));
@@ -71,7 +87,11 @@ export function summarize(events) {
     }
     accepted++;
     if (entry.finalAt === undefined) {
-      fail(`still ${entry.state ?? 'queued'}`);
+      fail(
+        entry.lastPoll !== undefined && entry.lastPoll !== 200
+          ? `poll http ${entry.lastPoll}`
+          : `still ${entry.state ?? 'queued'}`,
+      );
       continue;
     }
     final++;
@@ -92,6 +112,8 @@ export function summarize(events) {
     failures,
     createdTwice,
     serverErrors,
+    noResponse,
+    listsRead,
     retried429,
     verdicts,
     p50Ms: percentile(times, 50),
@@ -122,11 +144,13 @@ export function formatSummary(summary) {
     `judged:                  ${summary.judged}`,
     `not judged, by status:   ${counts(summary.failures)}`,
     `created twice:           ${summary.createdTwice}`,
+    `duplicate check:         ${summary.listsRead} of ${summary.loggedIn} lists read`,
     `5xx responses:           ${summary.serverErrors}`,
+    `no response (retried):   ${summary.noResponse}`,
     `keys retried after 429:  ${summary.retried429}`,
     `verdicts:                ${counts(summary.verdicts)}`,
-    `submit-to-result p50:    ${seconds(summary.p50Ms)}`,
-    `submit-to-result p95:    ${seconds(summary.p95Ms)}`,
+    `submit-to-result p50:    ${seconds(summary.p50Ms)} (of the ${summary.final} final)`,
+    `submit-to-result p95:    ${seconds(summary.p95Ms)} (of the ${summary.final} final)`,
     `time to drain the queue: ${summary.drainMs === null ? 'not drained' : seconds(summary.drainMs)}`,
     `first send:              ${summary.firstSendAt ?? 'n/a'}`,
     `last send:               ${summary.lastSendAt ?? 'n/a'} (spread ${summary.sendSpreadMs ?? 'n/a'} ms)`,

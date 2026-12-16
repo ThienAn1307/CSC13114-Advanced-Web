@@ -9,7 +9,8 @@
 //   TIME_LIMIT_S   when polling stops, counted from the start, default 840 (14 min: the grader
 //                  stops the container at 15 min, and the summary must be printed before that)
 //
-// Exit code 0 only when every submission was judged, none was created twice and no 5xx came back.
+// Exit code 0 only when every submission was judged, every student's list was read and showed no
+// submission created twice, and no 5xx came back.
 /* global fetch, AbortSignal, Headers -- web APIs that Node 24 provides as globals */
 import console from 'node:console';
 import { randomUUID } from 'node:crypto';
@@ -34,8 +35,13 @@ if (!Number.isInteger(STUDENTS) || STUDENTS < 1 || STUDENTS > 999) {
   process.exit(2);
 }
 const POLL_MS = Number(env.POLL_MS ?? 2000);
+const TIME_LIMIT_S = Number(env.TIME_LIMIT_S ?? 840);
+if (!(POLL_MS >= 100) || !(TIME_LIMIT_S > 0)) {
+  console.error('POLL_MS must be at least 100 and TIME_LIMIT_S a positive number.');
+  process.exit(2);
+}
 const started = Date.now();
-const deadline = started + Number(env.TIME_LIMIT_S ?? 840) * 1000;
+const deadline = started + TIME_LIMIT_S * 1000;
 
 // The load lab: read two integers, print their sum (packages/db/src/load-seed.ts).
 const source = (student) =>
@@ -45,18 +51,23 @@ const events = [];
 const log = (event) => events.push({ ...event, at: event.at ?? Date.now() });
 const left = () => deadline - Date.now();
 
-/** One HTTP request. A request that gets no response returns status 0, never throws. */
-async function call(method, path, { token, key, body } = {}) {
+let firstNetworkError = true;
+/**
+ * One HTTP request, timed from when it was sent (`sentAt`). A request that gets no response
+ * returns status 0, never throws; the first such error is printed once, by its code only.
+ */
+async function call(method, path, { token, key, body, timeoutMs } = {}) {
   const headers = { accept: 'application/json' };
   if (token) headers.authorization = `Bearer ${token}`;
   if (key) headers['idempotency-key'] = key;
   if (body !== undefined) headers['content-type'] = 'application/json';
+  const sentAt = Date.now();
   try {
     const response = await fetch(new URL(path, `${BASE_URL}/`), {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(Math.max(1000, Math.min(30_000, left()))),
+      signal: AbortSignal.timeout(timeoutMs ?? Math.max(1000, Math.min(30_000, left()))),
     });
     const text = await response.text();
     let json = null;
@@ -65,9 +76,13 @@ async function call(method, path, { token, key, body } = {}) {
     } catch {
       // A proxy error page is not JSON; the status is what counts.
     }
-    return { status: response.status, json, headers: response.headers };
-  } catch {
-    return { status: 0, json: null, headers: new Headers() };
+    return { status: response.status, json, headers: response.headers, sentAt };
+  } catch (error) {
+    if (firstNetworkError) {
+      firstNetworkError = false;
+      console.log(`first request with no response: ${error?.cause?.code ?? error?.name}`);
+    }
+    return { status: 0, json: null, headers: new Headers(), sentAt };
   }
 }
 
@@ -102,7 +117,7 @@ async function submit(student, token, key) {
       body: { source: source(student) },
     });
     const id = r.status === 202 ? r.json?.id : undefined;
-    log({ type: 'send', student, key, status: r.status, ...(id ? { id } : {}) });
+    log({ type: 'send', student, key, at: r.sentAt, status: r.status, ...(id ? { id } : {}) });
     if (id) return { id, location: r.headers.get('location'), receivedAt: r.json.receivedAt };
     if (!retryable(r.status)) return null;
     await backoff(attempt, r.headers);
@@ -113,13 +128,16 @@ async function submit(student, token, key) {
 let finals = 0;
 async function follow(student, token, key, receipt) {
   let state = null;
+  let lastStatus = 200;
   while (left() > 0) {
     await sleep(Math.min(POLL_MS, Math.max(0, left())));
     const r = await call('GET', receipt.location ?? `/v1/submissions/${receipt.id}`, { token });
     const next = r.status === 200 ? r.json?.status : undefined;
-    if (r.status !== 200 || next !== state) {
+    // Logged on a change of state or of HTTP status, so a failed poll and the recovery both show.
+    if (r.status !== lastStatus || next !== state || r.status !== 200) {
       log({ type: 'poll', student, key, id: receipt.id, status: r.status, state: next });
     }
+    lastStatus = r.status;
     if (next) state = next;
     if (state === 'judged' || state === 'failed') {
       finals++;
@@ -128,16 +146,24 @@ async function follow(student, token, key, receipt) {
   }
 }
 
-/** After the run: any other submission of this student to the load lab since the run began. */
+/**
+ * After the run: every submission of this student to the load lab since the run began. More than
+ * the one in our receipt (or more than one, when no 202 came back) is a submission created twice.
+ * The list endpoint gives the verdict (AC, WA, ...) once there is one. Up to 3 tries, 10 s each.
+ */
 async function check(student, token, receipt, since) {
-  const r = await call('GET', '/v1/submissions', { token });
-  if (r.status !== 200 || !Array.isArray(r.json))
-    return log({ type: 'list', student, status: r.status });
-  const mine = r.json.filter(
-    (s) => s.labId === LAB_ID && Date.parse(s.receivedAt) >= since && s.id !== receipt?.id,
-  );
-  const verdict = r.json.find((s) => s.id === receipt?.id)?.status;
-  log({ type: 'list', student, status: 200, extraIds: mine.map((s) => s.id), verdict });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await call('GET', '/v1/submissions', { token, timeoutMs: 10_000 });
+    if (r.status === 200 && Array.isArray(r.json)) {
+      const mine = r.json.filter((s) => s.labId === LAB_ID && Date.parse(s.receivedAt) >= since);
+      const extra = receipt ? mine.filter((s) => s.id !== receipt.id) : mine.slice(1);
+      const verdict = mine.find((s) => s.id === receipt?.id)?.status;
+      return log({ type: 'list', student, status: 200, extraIds: extra.map((s) => s.id), verdict });
+    }
+    log({ type: 'list', student, status: r.status });
+    if (!retryable(r.status)) return;
+    await sleep(1000);
+  }
 }
 
 const names = Array.from({ length: STUDENTS }, (_, i) => `load-${String(i + 1).padStart(3, '0')}`);
@@ -186,5 +212,9 @@ for (const [i, student] of names.entries()) {
     `not judged: ${student} last ${last?.type ?? 'none'} http ${last?.status ?? '-'} ${last?.state ?? ''}`,
   );
 }
-const ok = summary.judged === STUDENTS && summary.createdTwice === 0 && summary.serverErrors === 0;
+const ok =
+  summary.judged === STUDENTS &&
+  summary.createdTwice === 0 &&
+  summary.listsRead === STUDENTS &&
+  summary.serverErrors === 0;
 process.exit(ok ? 0 : 1);
