@@ -129,6 +129,6 @@ export function formatSummary(summary) {
     `submit-to-result p95:    ${seconds(summary.p95Ms)}`,
     `time to drain the queue: ${summary.drainMs === null ? 'not drained' : seconds(summary.drainMs)}`,
     `first send:              ${summary.firstSendAt ?? 'n/a'}`,
-    `last send:               ${summary.lastSendAt ?? 'n/a'} (spread ${seconds(summary.sendSpreadMs)})`,
+    `last send:               ${summary.lastSendAt ?? 'n/a'} (spread ${summary.sendSpreadMs ?? 'n/a'} ms)`,
   ].join('\n');
 }
