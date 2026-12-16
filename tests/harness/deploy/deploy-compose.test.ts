@@ -137,6 +137,7 @@ describe('deploy/check-compose.mjs', () => {
       /judge.*MODEL_TOKEN/,
     ],
     ['JWT_SECRET in web', (c) => (c.services.web.environment.JWT_SECRET = 'x'), /web.*JWT_SECRET/],
+    ['GIT_SHA in judge', (c) => (c.services.judge.environment.GIT_SHA = 'x'), /judge.*GIT_SHA/],
     ['api on egress', (c) => (c.services.api.networks.egress = null), /api.*network/],
     ['judge on egress', (c) => (c.services.judge.networks.egress = null), /judge.*network/],
     ['web on db', (c) => (c.services.web.networks.db = null), /web.*network/],
