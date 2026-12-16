@@ -74,4 +74,48 @@ describe('load report', () => {
     expect(summary.p50Ms).toBe(9 * SECOND);
     expect(summary.lastSendAt).toBe('2026-12-16T10:00:00.000Z');
   });
+
+  it('a student who could not log in is a failure, by the login status', () => {
+    const events = [
+      { type: 'login', student: 's1', at: T0, status: 401 },
+      { type: 'login', student: 's2', at: T0, status: 200 },
+      ...judgedRun('s2', T0, T0 + SECOND),
+    ];
+
+    expect(summarize(events).failures).toEqual({ 'login http 401': 1 });
+  });
+
+  it('a poll that keeps failing is reported by its status, not as still queued', () => {
+    const events = [
+      { type: 'send', student: 's1', key: 'k1', at: T0, status: 202, id: 'id-1' },
+      { type: 'poll', student: 's1', key: 'k1', id: 'id-1', at: T0 + SECOND, status: 404 },
+    ];
+
+    expect(summarize(events).failures).toEqual({ 'poll http 404': 1 });
+  });
+
+  it('requests with no response are counted, even when a retry succeeded', () => {
+    const events = [
+      { type: 'send', student: 's1', key: 'k1', at: T0, status: 0 },
+      ...judgedRun('s1', T0 + SECOND, T0 + 5 * SECOND).map((e) => ({ ...e, key: 'k1' })),
+    ];
+
+    const summary = summarize(events);
+
+    expect(summary.noResponse).toBe(1);
+    expect(summary.failures).toEqual({});
+  });
+
+  it('the duplicate check counts only the lists it could read', () => {
+    const events = [
+      { type: 'list', student: 's1', at: T0, status: 200, extraIds: [], verdict: 'AC' },
+      { type: 'list', student: 's2', at: T0, status: 503 },
+    ];
+
+    const summary = summarize(events);
+
+    expect(summary.listsRead).toBe(1);
+    expect(summary.createdTwice).toBe(0);
+    expect(summary.serverErrors).toBe(1);
+  });
 });
