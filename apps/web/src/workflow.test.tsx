@@ -5,6 +5,7 @@ import { App } from './App.js';
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
