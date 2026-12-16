@@ -214,3 +214,9 @@ pre {
     margin: 3rem 1rem;
   }
 }
+footer.version {
+  padding: 1rem max(1.5rem, calc((100vw - 1200px) / 2));
+  font-size: 0.8rem;
+  color: #5b6b70;
+  text-align: center;
+}
