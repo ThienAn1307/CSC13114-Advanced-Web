@@ -15,7 +15,8 @@ it('shows the mark and each deduction after Publish', async () => {
     'fetch',
     vi.fn<typeof fetch>((input, options) =>
       Promise.resolve().then(() => {
-        const url = String(input);
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         if (url === '/v1/auth/login') return Response.json({ accessToken: token });
         if (url === '/v1/classes')
           return Response.json([{ id: 'c', code: 'MATH', name: 'Sorting' }]);
@@ -23,7 +24,16 @@ it('shows the mark and each deduction after Publish', async () => {
           return Response.json([
             { id: 'lab', title: 'Example', deadlineAt: '2026-12-01T00:00:00Z' },
           ]);
-        if (url === '/v1/submissions') return Response.json([]);
+        if (url === '/v1/submissions')
+          return Response.json([
+            {
+              id: 's',
+              labId: 'lab',
+              status: 'AC',
+              receivedAt: '2026-11-30T23:59:00Z',
+              sizeBytes: 17,
+            },
+          ]);
         if (
           url === '/v1/labs/lab/result' &&
           new Headers(options?.headers).get('authorization') === `Bearer ${token}`
@@ -68,6 +78,7 @@ it('shows the mark and each deduction after Publish', async () => {
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /MATH/ }));
   expect(await screen.findByText(/8\.25\s*\/\s*10/, {}, { timeout: 4500 })).toBeTruthy();
+  expect(screen.queryByText('Lab not found.')).toBeNull();
   expect(screen.getByText(/−0\.50 points/)).toBeTruthy();
   expect(screen.getByText(/−1\.25 points/)).toBeTruthy();
   expect(screen.getByText(/example\(\);/)).toBeTruthy();
