@@ -130,3 +130,24 @@ it('a line outside the source is named in an error under the line numbers', asyn
   expect(await screen.findByText('A violation needs at least one source line.')).toBeTruthy();
   expect(mockFetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 });
+
+it('a pass decision sends no evidence lines, even when the box was prefilled', async () => {
+  const mockFetch = stub([violation]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  await screen.findByLabelText('Evidence line numbers');
+
+  fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'pass' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
+
+  await screen.findByText('Decision saved.');
+  const post = mockFetch.mock.calls.find(([, init]) => init?.method === 'POST');
+  expect(post?.[1]?.body).toBe(JSON.stringify({ decision: 'pass', evidence: [] }));
+});
+
+it('a cost-cap unsure is described in words', async () => {
+  stub([{ ...unsure, unsureCause: 'cost-cap' }]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  expect(
+    await screen.findByText('Unsure because the lab or the deployment has used its model calls.'),
+  ).toBeTruthy();
+});
