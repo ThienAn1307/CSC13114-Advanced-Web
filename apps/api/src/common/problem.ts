@@ -18,6 +18,13 @@ const problems = {
   'lab-closed': [409, 'Lab closed'],
   'publish-blocked': [409, 'Publish blocked'],
   'lab-published': [409, 'Lab published'],
+  'appeal-not-found': [404, 'Appeal not found'],
+  'lab-not-published': [409, 'Lab not published'],
+  'not-a-deduction': [409, 'Not a deduction'],
+  'appeal-exists': [409, 'Appeal already exists'],
+  'appeal-window-closed': [409, 'Appeal window closed'],
+  'appeal-decided': [409, 'Appeal already decided'],
+  'appeal-not-rejected': [409, 'Appeal not rejected'],
   'source-too-large': [413, 'Source too large'],
   'unsupported-media-type': [415, 'Unsupported media type'],
   'idempotency-key-reused': [422, 'Idempotency-Key reused'],
@@ -37,8 +44,11 @@ export class Problem extends HttpException {
     detail: string,
     errors?: FieldError[],
     pending?: PublishPending,
+    appealValidationStatus?: 400,
   ) {
-    const [status, title] = problems[slug];
+    const [defaultStatus, title] = problems[slug];
+    const status =
+      slug === 'validation-failed' ? (appealValidationStatus ?? defaultStatus) : defaultStatus;
     super(
       {
         type: `https://leetkob.example/problems/${slug}`,

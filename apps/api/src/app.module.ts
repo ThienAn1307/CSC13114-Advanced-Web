@@ -1,3 +1,5 @@
+import type { Database } from '../../../packages/db/src/submission-data.js';
+import { APPEALS_DB, AppealsController } from './appeals/appeals.controller.js';
 import { Global, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { API_CONFIG } from './config.js';
@@ -36,6 +38,7 @@ export interface ApiDependencies {
   labs?: Labs;
   studentSubmissions?: StudentSubmissions;
   reviews?: ReviewReader;
+  appealsDb?: Database;
 }
 
 @Global()
@@ -51,10 +54,12 @@ class ApiDependenciesModule {
     labs,
     studentSubmissions,
     reviews,
+    appealsDb,
   }: ApiDependencies): DynamicModule {
     return {
       module: ApiDependenciesModule,
       providers: [
+        { provide: APPEALS_DB, useValue: appealsDb ?? null },
         { provide: API_CONFIG, useValue: config },
         { provide: SUBMISSION_DATA, useValue: data },
         { provide: SUBMISSION_QUEUE, useValue: queue },
@@ -98,6 +103,7 @@ class ApiDependenciesModule {
         },
       ],
       exports: [
+        APPEALS_DB,
         API_CONFIG,
         SUBMISSION_DATA,
         SUBMISSION_QUEUE,
@@ -126,6 +132,7 @@ export class AppModule {
         StudentSubmissionsController,
         ReviewsController,
         PublishController,
+        AppealsController,
         ResultController,
       ],
     };
