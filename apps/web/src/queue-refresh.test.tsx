@@ -110,3 +110,42 @@ it('a failed reload is cleared by the next successful one', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 });
+
+it('an older reload answering last does not undo a newer one', async () => {
+  const ok = (body: unknown) =>
+    ({ ok: true, status: 200, json: () => Promise.resolve(body) }) as Response;
+  const pending: ((response: Response) => void)[] = [];
+  let gets = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>((_input, init) => {
+      if (init?.method === 'POST') return Promise.resolve(ok({}));
+      gets += 1;
+      if (gets === 1) return Promise.resolve(ok([proposal]));
+      return new Promise<Response>((resolve) => pending.push(resolve));
+    }),
+  );
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  await screen.findByText(/not reviewed/);
+
+  // A reload (Refresh or a poll) is in flight and read the queue before the decision.
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  // The TA saves a decision: the POST, then the reload that follows it.
+  fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
+  fireEvent.change(screen.getByLabelText('Evidence line numbers'), { target: { value: '1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
+  await vi.waitFor(() => expect(pending).toHaveLength(2));
+
+  await act(async () => {
+    pending[1]!(ok([{ ...proposal, decision: 'violation' }]));
+    await Promise.resolve();
+  });
+  await screen.findByText('TA decision: violation');
+
+  await act(async () => {
+    pending[0]!(ok([proposal]));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  expect(screen.getByText(/^TA decision:/).textContent).toBe('TA decision: violation');
+});
