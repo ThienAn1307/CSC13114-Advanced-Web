@@ -3,7 +3,7 @@ import type { Constraint, Verdict } from '../../../packages/checker/src/check.ts
 import type { Model } from '../../../packages/checker/src/model.ts';
 import type { CheckQueue, CheckTask, Claim } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
-import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
+import type { LogLine } from '../../../packages/telemetry/src/logger.ts';
 
 export interface CheckWorkerOptions {
   queue: CheckQueue;
@@ -20,7 +20,7 @@ export interface CheckWorkerOptions {
   /** How long a job waits after an error before the next try. */
   retryMs: number;
   /** One line: a fixed message, and only ids, codes and numbers in `fields` (A6). */
-  log: (msg: string, fields?: LogFields) => void;
+  log: LogLine;
 }
 
 export type CheckStep = 'idle' | 'checked' | 'retry' | 'failed' | 'lost';
@@ -92,7 +92,7 @@ export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep>
   const heartbeat = setInterval(() => {
     queue
       .renew(claim, options.leaseMs)
-      .catch(() => log('renew failed', { submissionId: claim.submissionId }));
+      .catch(() => log('renew failed', { submissionId: claim.submissionId }, 'warn'));
   }, options.heartbeatMs);
   try {
     const task = await queue.task(claim.submissionId);
@@ -106,11 +106,11 @@ export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep>
   } catch {
     // The error text may quote the student's code, so only the cause is kept.
     const result = await queue.giveUp(claim, 'check-error', options.retryMs);
-    log('check-error', {
-      submissionId: claim.submissionId,
-      attempt: claim.attempts,
-      status: result,
-    });
+    log(
+      'check-error',
+      { submissionId: claim.submissionId, attempt: claim.attempts, status: result },
+      result === 'retry' ? 'warn' : 'error',
+    );
     return result;
   } finally {
     clearInterval(heartbeat);

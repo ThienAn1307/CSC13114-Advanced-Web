@@ -1,11 +1,12 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import type { LogLine } from '../../../packages/telemetry/src/logger.js';
 
 export interface LoopOptions {
   /** How long to wait before asking again when there was nothing to do. */
   idleMs: number;
   /** Aborted on SIGTERM: the current step finishes, and no new one starts. */
   signal: AbortSignal;
-  log: (msg: string) => void;
+  log: LogLine;
 }
 
 /** Repeats `step` until the signal is aborted. A step that fails is logged and tried again. */
@@ -16,7 +17,7 @@ export async function runLoop(step: () => Promise<string>, options: LoopOptions)
       outcome = await step();
     } catch {
       // Fixed text: a driver's error may contain the connection string.
-      options.log('step failed; trying again');
+      options.log('step failed; trying again', undefined, 'error');
       outcome = 'idle';
     }
     if (outcome === 'idle') {

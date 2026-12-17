@@ -5,7 +5,7 @@ import type {
   JudgeTask,
 } from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
-import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
+import type { LogLine } from '../../../packages/telemetry/src/logger.ts';
 
 export interface JudgeWorkerOptions {
   queue: JudgeQueue;
@@ -17,7 +17,7 @@ export interface JudgeWorkerOptions {
   /** How long a submission waits after an error before the next try. */
   retryMs: number;
   /** One line: a fixed message, and only ids, codes and numbers in `fields` (A6). */
-  log: (msg: string, fields?: LogFields) => void;
+  log: LogLine;
 }
 
 export type JudgeStep = 'idle' | 'judged' | 'retry' | 'failed' | 'lost';
@@ -61,9 +61,9 @@ export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep>
         // Another worker judges it now. This run cannot be stopped, but it can write nothing.
         lost = true;
         clearInterval(heartbeat);
-        log('lease lost', { submissionId: claim.submissionId });
+        log('lease lost', { submissionId: claim.submissionId }, 'warn');
       })
-      .catch(() => log('renew failed', { submissionId: claim.submissionId }));
+      .catch(() => log('renew failed', { submissionId: claim.submissionId }, 'warn'));
   }, options.heartbeatMs);
   let outcome: JudgeOutcome;
   try {
@@ -86,6 +86,11 @@ async function giveUp(
   cause: string,
 ): Promise<JudgeStep> {
   const result = await options.queue.giveUp(claim, cause, options.retryMs);
-  options.log(cause, { submissionId: claim.submissionId, attempt: claim.attempts, status: result });
+  // Tried again later: a warning. Out of attempts: an error.
+  options.log(
+    cause,
+    { submissionId: claim.submissionId, attempt: claim.attempts, status: result },
+    result === 'retry' ? 'warn' : 'error',
+  );
   return result;
 }
