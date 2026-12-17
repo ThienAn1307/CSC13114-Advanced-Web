@@ -322,7 +322,7 @@ it.each([
     await checkNext({
       queue: new CheckQueue(database.db),
       calls: new ModelCallLog(database.db),
-      model: { name: 'fake-model', complete: complete as Model['complete'] },
+      model: { name: 'fake-model', complete },
       timeoutMs: 5000,
       maxCallsPerLab: 200,
       maxCallsPerDay: 200,
