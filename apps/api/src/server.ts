@@ -2,7 +2,6 @@
 // real PostgreSQL data, the outbox-only queue, then X's bootstrap.
 import { createDb, requireDatabaseUrl } from '../../../packages/db/src/client.js';
 import { createLogger } from '../../../packages/telemetry/src/logger.js';
-import { validateConfig } from './config.js';
 import { bootstrap } from './main.js';
 import { outboxOnlyQueue } from './outbox-queue.js';
 import { PostgresSubmissionData } from './postgres-submission-data.js';
@@ -42,4 +41,4 @@ try {
   await handle.close();
   throw error;
 }
-log.info(`listening on port ${validateConfig(process.env).port}`);
+log.info('listening');

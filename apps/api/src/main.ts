@@ -45,7 +45,8 @@ export function logRequests(app: INestApplication, log: Logger): void {
       log.info('request', {
         method: request.method,
         route: routeOf(request) ?? 'unmatched',
-        status: response.statusCode,
+        // The client left before the answer was complete: the status was never delivered.
+        status: response.writableFinished ? response.statusCode : 'aborted',
         ms: Math.round(performance.now() - started),
         submissionId: submissionIdOf(request, response),
       });
@@ -69,6 +70,7 @@ export async function bootstrap(
     data,
     queue,
     ...services,
+    ...(log ? { log } : {}),
   });
   if (log) logRequests(app, log);
   app.enableShutdownHooks();
