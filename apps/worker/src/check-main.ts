@@ -5,6 +5,7 @@ import { createDb } from '../../../packages/db/src/client.js';
 import { CheckQueue } from '../../../packages/db/src/job-queue.js';
 import { ModelCallLog } from '../../../packages/db/src/model-calls.js';
 import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { checkConfig } from './check-config.js';
 import { checkNext } from './check-worker.js';
 import { runLoop } from './run-loop.js';
@@ -38,3 +39,5 @@ await runLoop(
 );
 await handle.close();
 log('stopped');
+// Last: the spans of the final job are still in memory.
+await stopTracing();

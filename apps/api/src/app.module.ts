@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { createLogger } from '../../../packages/telemetry/src/logger.js';
 import type { Logger } from '../../../packages/telemetry/src/logger.js';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.js';
 import { API_LOG } from './api-log.js';
 import { API_CONFIG } from './config.js';
 import type { ApiConfig } from './config.js';
@@ -46,6 +47,14 @@ export interface ApiDependencies {
 @Global()
 @Module({})
 class ApiDependenciesModule {
+  /**
+   * Nest ends the process by signalling itself once its shutdown hooks are done, so the spans still
+   * in memory are sent here (A7). Does nothing when tracing is off.
+   */
+  async onApplicationShutdown(): Promise<void> {
+    await stopTracing();
+  }
+
   static register({
     config,
     data,

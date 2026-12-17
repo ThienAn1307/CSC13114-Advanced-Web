@@ -6,6 +6,7 @@ import { createDb } from '../../../packages/db/src/client.js';
 import { JudgeQueue } from '../../../packages/db/src/job-queue.js';
 import { judge } from '../../../packages/judge/src/index.js';
 import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { judgeConfig } from './judge-config.js';
 import { judgeNext } from './judge-worker.js';
 import { runLoop } from './run-loop.js';
@@ -42,3 +43,5 @@ await runLoop(
 );
 await handle.close();
 log('stopped');
+// Last: the spans of the final job are still in memory.
+await stopTracing();

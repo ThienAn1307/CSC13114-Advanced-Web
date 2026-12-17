@@ -6,6 +6,7 @@
 // student: only ids, codes, counts, the model's name, tokens and cost.
 import { context, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Attributes, Context, Span } from '@opentelemetry/api';
+import type { HttpInstrumentationConfig } from '@opentelemetry/instrumentation-http';
 import type { Service } from './logger.js';
 
 const tracer = () => trace.getTracer('leetkob');
@@ -67,6 +68,32 @@ export function incomingUrlAttributes(url: string | undefined): Attributes {
 }
 
 /**
+ * How the http instrumentation runs in production, and in the API's trace test: no headers or
+ * bodies (the defaults), the path and query scrubbed, and neither the client's address (the first
+ * X-Forwarded-For entry, which behind Caddy is the student's own) nor the user agent.
+ */
+export const httpConfig: HttpInstrumentationConfig = {
+  startIncomingSpanHook: (request) => ({
+    ...incomingUrlAttributes(request.url),
+    'client.address': undefined,
+    'user_agent.original': undefined,
+  }),
+};
+
+let stop: (() => Promise<void>) | undefined;
+
+/**
+ * Sends the spans and metrics still in memory, then stops the SDK. Does nothing when tracing was
+ * never started. Called on the way out: `beforeExit` alone is not enough, because Nest ends the
+ * API by signalling itself after its shutdown hooks, and that event then never fires.
+ */
+export async function stopTracing(): Promise<void> {
+  const stopping = stop;
+  stop = undefined;
+  await stopping?.().catch(() => undefined);
+}
+
+/**
  * Starts the OpenTelemetry Node SDK for one service: http and pg instrumentation, spans exported
  * over OTLP/HTTP to `GRAFANA_OTLP_ENDPOINT` (Grafana Alloy on the VM, A8). Without that variable
  * nothing is started and nothing fails; the helpers above then do nothing.
@@ -93,15 +120,13 @@ export async function startTracing(
     serviceName: `leetkob-${service}`,
     traceExporter: new OTLPTraceExporter({ url: `${endpoint.replace(/\/+$/, '')}/v1/traces` }),
     instrumentations: [
-      // No headers or bodies (the defaults), and the path and query scrubbed.
-      new HttpInstrumentation({
-        startIncomingSpanHook: (request) => incomingUrlAttributes(request.url),
-      }),
+      new HttpInstrumentation(httpConfig),
       // No SQL values: a statement's parameters can be a student's source or email.
       new PgInstrumentation({ enhancedDatabaseReporting: false }),
     ],
   });
   sdk.start();
-  // Workers end their loop on SIGTERM and the API closes Nest; flush what is left on the way out.
-  process.once('beforeExit', () => void sdk.shutdown().catch(() => undefined));
+  stop = () => sdk.shutdown();
+  // The services call stopTracing() as they shut down; this is for an exit that skips that.
+  process.once('beforeExit', () => void stopTracing());
 }
