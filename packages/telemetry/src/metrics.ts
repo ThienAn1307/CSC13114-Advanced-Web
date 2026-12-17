@@ -26,6 +26,7 @@ export type ModelOutcome = 'ok' | 'error' | 'timeout' | 'cost-cap';
 
 interface Instruments {
   judgeDuration: Histogram;
+  submissionResult: Histogram;
   modelCalls: Counter;
   modelCallDuration: Histogram;
   verdicts: Counter;
@@ -48,6 +49,12 @@ function instruments(): Instruments {
           description: 'Time in the sandbox for one submission, all its tests.',
           advice: { explicitBucketBoundaries: SECONDS },
         }),
+        // The SLI of the SLO (D22): the share of these under 60 s, over one hour.
+        submissionResult: meter.createHistogram('leetkob_submission_result_seconds', {
+          unit: 's',
+          description: 'From receiving a submission to storing its judge result, retries included.',
+          advice: { explicitBucketBoundaries: SECONDS },
+        }),
         modelCalls: meter.createCounter('leetkob_model_calls_total', {
           description: 'Model calls by outcome; cost-cap is a call the caps refused.',
         }),
@@ -67,6 +74,11 @@ function instruments(): Instruments {
 
 export function recordJudgeDuration(seconds: number, verdict: string): void {
   instruments().judgeDuration.record(seconds, { verdict });
+}
+
+/** A judge result was stored for a submission received `seconds` ago (the SLO's SLI). */
+export function recordSubmissionResult(seconds: number): void {
+  instruments().submissionResult.record(seconds);
 }
 
 /** One model call; `seconds` is absent for a call the caps refused before it was made. */

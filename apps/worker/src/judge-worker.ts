@@ -7,7 +7,10 @@ import type {
 } from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
 import type { LogFields } from '../../../packages/telemetry/src/logger.js';
-import { recordJudgeDuration } from '../../../packages/telemetry/src/metrics.js';
+import {
+  recordJudgeDuration,
+  recordSubmissionResult,
+} from '../../../packages/telemetry/src/metrics.js';
 import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.js';
 
 export interface JudgeWorkerOptions {
@@ -95,6 +98,9 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   const stored = await inSpan('verdict.store', { 'leetkob.verdict': outcome.status }, () =>
     queue.complete(claim, outcome),
   );
+  if (stored && claim.queuedAt) {
+    recordSubmissionResult((Date.now() - claim.queuedAt.getTime()) / 1000);
+  }
   log(stored ? 'judged' : 'lost', { submissionId: claim.submissionId, status: outcome.status });
   return stored ? 'judged' : 'lost';
 }
