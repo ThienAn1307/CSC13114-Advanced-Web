@@ -186,3 +186,28 @@ The judge compiles and runs inside the sandbox: one container to compile and a f
 `npm run checker -- --data <folder> --out <file.jsonl>` reads a folder with the dev set's layout and writes one prediction line per (solution, constraint). It needs only `statement.md` and `constraints.json` of each problem. `checker/Dockerfile` builds an image that runs the same command. With `MODEL_OFF=1` it creates no model client and opens no network connection, so it runs under `docker run --network none`; the hard rules decide the ban lists (D13) and every semantic pair is `unsure`. Our own cases live in `eval/own/` with the same layout: at least 5, each labelled and tagged, at least one `trap` and one `injection`, each compiled with `g++ -std=c++17 -O2` and run against the tests before it is labelled.
 
 **Why:** the lecturer runs one command on the held-out set, with no network when the model is off; `eval.mjs` must exit 0 or 1 on its output, never 2.
+
+## D22. Observability: Grafana Cloud free tier, with Grafana Alloy on the VM
+
+Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose service, `alloy` (Grafana Alloy, image pinned by sha256), runs on the VM:
+
+- It receives OTLP from `api`, `judge` and `check` on an internal network `telemetry`. `startTracing` sends traces and metrics to `http://alloy:4318`.
+- It reads the JSON logs of every container from `/var/lib/docker/containers`, mounted read-only. It never mounts the Docker socket: a socket mounted read-only still serves the whole Docker API.
+- It forwards logs, metrics and traces to the Grafana Cloud OTLP endpoint.
+
+`alloy` alone is on both `telemetry` and `egress`, and it gets only `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`. It gets no model key, no database URL and no Docker socket; `deploy/check-compose.mjs` refuses anything more.
+
+`telemetry` is internal, so `judge` can still reach nothing outside the VM (D12). Markers get a Grafana Viewer account, given in `ACCESS.md`, which is never committed; there is no public dashboard.
+
+The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour window. Two conditions alert by email:
+
+- the ratio is below 95% for 5 minutes;
+- `leetkob_queue_oldest_age_seconds` is above 60.
+
+A synthetic check calls `/v1/version` every 5 minutes and emails all three of us after 2 failures in a row.
+
+Metric labels hold no student id or name: `lab` is the lab's id, `queue` is `judge` or `check`, `outcome` and `verdict` are fixed words.
+
+**Why:** PA#5 criterion 3 asks for logs, a trace through the queue, a dashboard, an SLO and an alert that has fired.
+
+**Alternative:** a self-hosted Grafana, Loki, Tempo and Mimir (LGTM) stack on the VM. Rejected because the VM has 4 GiB (D16), the compose limits already hold 1920 MiB, and the sandboxes need the rest during the 80-submission load test. Alloy is one process with a small memory limit, and the free tier holds two weeks of data, more than the marking window needs.
