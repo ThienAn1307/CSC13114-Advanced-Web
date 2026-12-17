@@ -19,6 +19,8 @@ export interface Point {
   value: number;
   /** For a histogram: the sum of the values recorded. */
   sum?: number;
+  /** For a histogram: its upper bounds (`le`), and how many values fell at or under each. */
+  buckets?: { le: number; count: number }[];
 }
 
 export interface MemoryMetrics {
@@ -27,6 +29,15 @@ export interface MemoryMetrics {
   /** The points of one metric. */
   named(name: string): Promise<Point[]>;
   stop(): Promise<void>;
+}
+
+/** As Prometheus stores a histogram: each bucket counts every value at or under its bound. */
+function cumulative(buckets: { boundaries: number[]; counts: number[] }) {
+  let count = 0;
+  return buckets.boundaries.map((le, index) => {
+    count += buckets.counts[index] ?? 0;
+    return { le, count };
+  });
 }
 
 export function memoryMetrics(): MemoryMetrics {
@@ -39,7 +50,13 @@ export function memoryMetrics(): MemoryMetrics {
     return resourceMetrics.scopeMetrics.flatMap((scope) =>
       scope.metrics.flatMap((metric) =>
         metric.dataPoints.map((point) => {
-          const value = point.value as number | { count: number; sum?: number };
+          const value = point.value as
+            | number
+            | {
+                count: number;
+                sum?: number;
+                buckets: { boundaries: number[]; counts: number[] };
+              };
           return typeof value === 'number'
             ? { name: metric.descriptor.name, attributes: point.attributes, value }
             : {
@@ -47,6 +64,7 @@ export function memoryMetrics(): MemoryMetrics {
                 attributes: point.attributes,
                 value: value.count,
                 sum: value.sum,
+                buckets: cumulative(value.buckets),
               };
         }),
       ),

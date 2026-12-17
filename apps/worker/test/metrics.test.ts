@@ -112,6 +112,18 @@ async function submission(secondsAgo: number, status: 'queued' | 'judged' = 'que
   return id;
 }
 
+const judgeOne = (status: 'AC' | 'WA') =>
+  judgeNext({
+    queue: new JudgeQueue(database.db),
+    judge: () =>
+      Promise.resolve({ status, tests: [{ status, wallTimedOut: false, outputExceeded: false }] }),
+    image: 'judge:test',
+    leaseMs: 60_000,
+    heartbeatMs: 20_000,
+    retryMs: 30_000,
+    log: () => {},
+  });
+
 const byQueue = async (name: string) =>
   Object.fromEntries(
     (await meters.named(name)).map((point) => [String(point.attributes.queue), point.value]),
@@ -255,3 +267,71 @@ it('the time from submitting to the judge result is recorded for the SLO', async
     expect.objectContaining({ verdict: expect.anything() as unknown }),
   );
 });
+
+it('the SLI has a 60-second bucket, the one the SLO query and the alert read', async () => {
+  // Review of #63: the dashboard and the alert divide `le="60"` by the count. Without that bound
+  // the query is empty and the alert never fires.
+  await submission(42);
+  await submission(90);
+  for (let i = 0; i < 2; i++) await judgeOne('WA');
+
+  const [result] = await meters.named('leetkob_submission_result_seconds');
+  const within = result!.buckets!.find((bucket) => bucket.le === 60);
+  expect(within).toBeDefined();
+  // Cumulative over this file's tests, so compare with the total: the 90 s one is outside.
+  expect(within!.count).toBeGreaterThanOrEqual(1);
+  expect(within!.count).toBeLessThanOrEqual(result!.value - 1);
+});
+
+it('a database read that fails is logged as an error, without the error text', async () => {
+  const lines: [string, unknown, unknown][] = [];
+  const log = (msg: string, fields?: unknown, level?: unknown) => lines.push([msg, fields, level]);
+  const failing = () =>
+    Promise.reject(new Error(`cannot connect as ${EMAIL} with secret-password`));
+  observeQueues(failing, log);
+  observeModelSpend(failing, 200, log);
+  await meters.points();
+
+  expect(lines).toEqual([
+    ['metrics-read-failed', { cause: 'queues' }, 'error'],
+    ['metrics-read-failed', { cause: 'model-spend' }, 'error'],
+  ]);
+});
+
+it.each([
+  ['error', () => Promise.reject(new Error('model broke')), {}],
+  [
+    'timeout',
+    (request: { signal: AbortSignal }) =>
+      new Promise<ModelResponse>((_resolve, reject) =>
+        request.signal.addEventListener('abort', () => reject(new Error('aborted'))),
+      ),
+    { timeoutMs: 50 },
+  ],
+  ['cost-cap', () => Promise.resolve(ANSWER), { maxCallsPerLab: 0 }],
+] as const)(
+  'a model call that ends as %s is counted with that outcome',
+  async (outcome, complete, options) => {
+    const counted = async () =>
+      (await meters.named('leetkob_model_calls_total'))
+        .filter((point) => point.attributes.outcome === outcome)
+        .reduce((sum, point) => sum + point.value, 0);
+    const before = await counted();
+    await submission(5);
+    await judgeOne('AC');
+    await checkNext({
+      queue: new CheckQueue(database.db),
+      calls: new ModelCallLog(database.db),
+      model: { name: 'fake-model', complete: complete as Model['complete'] },
+      timeoutMs: 5000,
+      maxCallsPerLab: 200,
+      maxCallsPerDay: 200,
+      leaseMs: 60_000,
+      heartbeatMs: 20_000,
+      retryMs: 30_000,
+      log: () => {},
+      ...options,
+    });
+    expect((await counted()) - before).toBe(1);
+  },
+);
