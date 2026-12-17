@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
@@ -338,7 +339,8 @@ export function App() {
                                 <ul>
                                   {lab.constraints.map((constraint) => (
                                     <li key={constraint.id}>
-                                      {constraint.text} · {constraint.deduction} points
+                                      {constraint.text} · {constraint.deduction} points{' '}
+                                      <ConstraintKind text={constraint.text} />
                                     </li>
                                   ))}
                                 </ul>
@@ -364,7 +366,9 @@ export function App() {
                   )}
                   {session.role === 'ta' && <LabForm onSubmit={createLab} />}
                 </section>
-                {session.role === 'ta' && <ReviewQueue classId={classId} token={session.token} />}
+                {session.role === 'ta' && (
+                  <ReviewQueue classId={classId} token={session.token} labs={labs} />
+                )}
                 {session.role !== 'student' && (
                   <section className="card">
                     <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>

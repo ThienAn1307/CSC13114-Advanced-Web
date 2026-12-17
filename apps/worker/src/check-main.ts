@@ -5,9 +5,9 @@ import { createDb } from '../../../packages/db/src/client.js';
 import { CheckQueue } from '../../../packages/db/src/job-queue.js';
 import { ModelCallLog } from '../../../packages/db/src/model-calls.js';
 import { readModelSpend, readQueues } from '../../../packages/db/src/telemetry-readings.js';
-import { createLogger } from '../../../packages/telemetry/src/logger.ts';
-import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
+import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
 import { observeModelSpend, observeQueues } from '../../../packages/telemetry/src/metrics.ts';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { checkConfig } from './check-config.js';
 import { checkNext } from './check-worker.js';
 import { runLoop } from './run-loop.js';
@@ -17,11 +17,10 @@ const handle = createDb(config.databaseUrl);
 const queue = new CheckQueue(handle.db);
 const calls = new ModelCallLog(handle.db);
 const model = config.gemini && geminiModel(config.gemini);
-const logger = createLogger('check');
+const log = logLine(createLogger('check'));
 // The gauges read from the database (A8). One process reports them: this worker, of which one runs.
 observeQueues(() => readQueues(handle.db));
 observeModelSpend(() => readModelSpend(handle.db), config.maxCallsPerLab);
-const log = (msg: string, fields?: LogFields) => logger.info(msg, fields);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
@@ -45,3 +44,5 @@ await runLoop(
 );
 await handle.close();
 log('stopped');
+// Last: the spans of the final job are still in memory.
+await stopTracing();

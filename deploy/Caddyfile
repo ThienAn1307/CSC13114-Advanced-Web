@@ -16,7 +16,11 @@
 		request_body {
 			max_size 1MB
 		}
-		reverse_proxy api:3000
+		reverse_proxy api:3000 {
+			# A trace starts at the API: a client does not choose its id or join another trace.
+			header_up -traceparent
+			header_up -tracestate
+		}
 	}
 
 	handle {

@@ -1,5 +1,9 @@
 import { Global, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
+import { createLogger } from '../../../packages/telemetry/src/logger.js';
+import type { Logger } from '../../../packages/telemetry/src/logger.js';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.js';
+import { API_LOG } from './api-log.js';
 import { API_CONFIG } from './config.js';
 import type { ApiConfig } from './config.js';
 import { SUBMISSION_DATA, SUBMISSION_QUEUE } from './submissions/submission-data.js';
@@ -36,11 +40,21 @@ export interface ApiDependencies {
   labs?: Labs;
   studentSubmissions?: StudentSubmissions;
   reviews?: ReviewReader;
+  /** Nest's own logger is off (app.ts), so anything the API logs goes through this one. */
+  log?: Logger;
 }
 
 @Global()
 @Module({})
 class ApiDependenciesModule {
+  /**
+   * Nest ends the process by signalling itself once its shutdown hooks are done, so the spans still
+   * in memory are sent here (A7). Does nothing when tracing is off.
+   */
+  async onApplicationShutdown(): Promise<void> {
+    await stopTracing();
+  }
+
   static register({
     config,
     data,
@@ -51,6 +65,7 @@ class ApiDependenciesModule {
     labs,
     studentSubmissions,
     reviews,
+    log,
   }: ApiDependencies): DynamicModule {
     return {
       module: ApiDependenciesModule,
@@ -58,6 +73,7 @@ class ApiDependenciesModule {
         { provide: API_CONFIG, useValue: config },
         { provide: SUBMISSION_DATA, useValue: data },
         { provide: SUBMISSION_QUEUE, useValue: queue },
+        { provide: API_LOG, useValue: log ?? createLogger('api') },
         { provide: ACCOUNTS, useValue: accounts ?? { findByEmail: () => Promise.resolve(null) } },
         {
           provide: CLASSROOMS,
@@ -100,6 +116,7 @@ class ApiDependenciesModule {
         API_CONFIG,
         SUBMISSION_DATA,
         SUBMISSION_QUEUE,
+        API_LOG,
         ACCOUNTS,
         CLASSROOMS,
         MEMBERS,

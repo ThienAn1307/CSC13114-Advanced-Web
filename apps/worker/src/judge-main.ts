@@ -5,8 +5,8 @@ import { promisify } from 'node:util';
 import { createDb } from '../../../packages/db/src/client.js';
 import { JudgeQueue } from '../../../packages/db/src/job-queue.js';
 import { judge } from '../../../packages/judge/src/index.js';
-import { createLogger } from '../../../packages/telemetry/src/logger.ts';
-import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
+import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { judgeConfig } from './judge-config.js';
 import { judgeNext } from './judge-worker.js';
 import { runLoop } from './run-loop.js';
@@ -15,8 +15,7 @@ import { removeLeftoverSandboxes } from './sandbox-cleanup.js';
 const config = judgeConfig(process.env);
 const handle = createDb(config.databaseUrl);
 const queue = new JudgeQueue(handle.db);
-const logger = createLogger('judge');
-const log = (msg: string, fields?: LogFields) => logger.info(msg, fields);
+const log = logLine(createLogger('judge'));
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
@@ -44,3 +43,5 @@ await runLoop(
 );
 await handle.close();
 log('stopped');
+// Last: the spans of the final job are still in memory.
+await stopTracing();

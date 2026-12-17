@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConstraintKind } from './constraint-kind.js';
 
 export function LabForm({
   onSubmit,
@@ -8,8 +9,13 @@ export function LabForm({
 }) {
   const [constraintCount, setConstraintCount] = useState(1);
   const [caseCount, setCaseCount] = useState(1);
+  const [constraintTexts, setConstraintTexts] = useState<string[]>([]);
   return (
-    <form className="stack" onSubmit={(event) => onSubmit(event, constraintCount, caseCount)}>
+    <form
+      className="stack"
+      onSubmit={(event) => onSubmit(event, constraintCount, caseCount)}
+      onReset={() => setConstraintTexts([])}
+    >
       <h3>New lab</h3>
       <label>
         Title
@@ -28,12 +34,30 @@ export function LabForm({
         <input name="memoryLimitMb" type="number" min={64} max={512} defaultValue={256} required />
       </label>
       <h3>Constraints</h3>
+      <p>
+        A constraint that starts with "Do not use" or "Do not call", with each banned name in
+        backticks, is checked by a hard rule: for example, Do not use `std::sort`. Put only names in
+        backticks: anything else in backticks, and any other wording, sends the constraint to the
+        model.
+      </p>
       {Array.from({ length: constraintCount }, (_, index) => (
         <div className="stack" key={index}>
           <label>
             Constraint {index + 1}
-            <textarea name={`constraint-${index}`} required maxLength={4000} />
+            <textarea
+              name={`constraint-${index}`}
+              required
+              maxLength={4000}
+              placeholder="Do not use `std::sort`."
+              value={constraintTexts[index] ?? ''}
+              onChange={(event) => {
+                const next = [...constraintTexts];
+                next[index] = event.target.value;
+                setConstraintTexts(next);
+              }}
+            />
           </label>
+          {constraintTexts[index]?.trim() && <ConstraintKind text={constraintTexts[index]} />}
           <label>
             Deduction (points)
             <input
@@ -60,7 +84,10 @@ export function LabForm({
           <button
             type="button"
             className="secondary"
-            onClick={() => setConstraintCount(constraintCount - 1)}
+            onClick={() => {
+              setConstraintCount(constraintCount - 1);
+              setConstraintTexts(constraintTexts.slice(0, constraintCount - 1));
+            }}
           >
             Remove last
           </button>
