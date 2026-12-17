@@ -6,7 +6,9 @@ cd "$(dirname "$0")"
 # The sandbox image is used by its immutable id (D19).
 JUDGE_IMAGE=$(docker build --quiet --tag judge-cpp:deployed ../sandbox/image)
 DOCKER_GID=$(stat -c %g /var/run/docker.sock)
-export JUDGE_IMAGE DOCKER_GID
+# GET /v1/version answers this commit (docs/contract/get-version.md).
+GIT_SHA=$(git rev-parse HEAD)
+export JUDGE_IMAGE DOCKER_GID GIT_SHA
 compose() { docker compose --file compose.prod.yml "$@"; }
 
 compose build
