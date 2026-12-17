@@ -1,0 +1,40 @@
+# The alert rules of decisions.md D22, in Prometheus rule format, next to dashboard.json. In
+# Grafana Cloud: Alerts & IRM > Alert rules > Import, or type them in as Grafana-managed rules with
+# the same query, threshold and "for"; the contact point emails all three of us.
+#
+# What happens with no data:
+# - Rule 1 divides by the number of results in the hour. With no submissions that is 0/0 = NaN, and
+#   NaN < 0.95 is false, so the rule is quiet. That is intended: no one is waiting. As a
+#   Grafana-managed rule, set "Alert state if no data or all values are null" to Normal.
+# - A submission that waits while nothing is judged gives rule 1 nothing to count either. Rule 2
+#   covers it: the age comes from the database, so it grows while the judge is stopped.
+# - Rules 1 and 2 are both quiet when no metrics arrive at all (the check worker, Alloy or the
+#   token is broken). Rule 3 fires then. As a Grafana-managed rule, set rule 2's no-data state to
+#   Alerting instead.
+groups:
+  - name: leetkob-slo
+    rules:
+      - alert: SubmissionResultSlo
+        expr: |
+          sum(increase(leetkob_submission_result_seconds_bucket{le="60"}[1h]))
+            /
+          sum(increase(leetkob_submission_result_seconds_count[1h]))
+            < 0.95
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: Fewer than 95% of submissions got a judge result within 60 s over the last hour.
+      - alert: QueueOldestJobTooOld
+        expr: max by (queue) (leetkob_queue_oldest_age_seconds) > 60
+        labels:
+          severity: page
+        annotations:
+          summary: The oldest job in the {{ $labels.queue }} queue has waited more than 60 s.
+      - alert: MetricsMissing
+        expr: absent(leetkob_queue_depth)
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: No queue metrics for 5 minutes; the two rules above cannot fire. Check the check worker and Alloy.
