@@ -46,7 +46,13 @@ it.each(['judged', 'sandbox-error'] as const)(
   'every line is JSON with level, time, service and the submission id (judge, %s)',
   async (outcome) => {
     const claim = claimOf();
-    const task: JudgeTask = { source: SOURCE, cases: [], cpuSeconds: 1, memoryMb: 64 };
+    // One case: a lab with none is failed before the sandbox, on a path these tests do not cover.
+    const task: JudgeTask = {
+      source: SOURCE,
+      cases: [{ input: '1 2\n', expectedOutput: '3\n' }],
+      cpuSeconds: 1,
+      memoryMb: 64,
+    };
     const queue = {
       claim: () => Promise.resolve(claim),
       task: () => Promise.resolve(task),
