@@ -1,11 +1,13 @@
-// A7 (team-split.md): the trace starts at the HTTP request (http instrumentation, as startTracing
-// sets up in production) and the judge worker continues it from the row.
+// A7 (team-split.md): the trace starts at the HTTP request and the judge worker continues it from
+// the row. The http instrumentation runs with `httpConfig`, the same object startTracing() gives it
+// in production, so what these tests see on the server span is what is exported.
 import { createHmac, randomBytes } from 'node:crypto';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { memoryTracing } from '../../../packages/telemetry/test/memory-tracing.js';
+import { httpConfig } from '../../../packages/telemetry/src/tracing.js';
+import { memoryTracing, spanText } from '../../../packages/telemetry/test/memory-tracing.js';
 import type { MemoryTracing } from '../../../packages/telemetry/test/memory-tracing.js';
 import type { TestDatabase } from '../../../packages/db/test/test-database.js';
 
@@ -29,7 +31,7 @@ function token(): string {
 beforeAll(async () => {
   tracing = memoryTracing();
   // Before Express and the HTTP server are loaded, as startTracing() does before the app.
-  registerInstrumentations({ instrumentations: [new HttpInstrumentation()] });
+  registerInstrumentations({ instrumentations: [new HttpInstrumentation(httpConfig)] });
   const { createTestDatabase } = await import('../../../packages/db/test/test-database.js');
   const { SEED, seed } = await import('../../../packages/db/src/seed.js');
   const { labTestCases } = await import('../../../packages/db/src/schema.js');
@@ -96,4 +98,27 @@ it('the judge span has the trace id of the HTTP request that enqueued it', async
   const [sandbox] = tracing.named('judge.sandbox');
   expect(sandbox?.spanContext().traceId).toBe(traceId);
   expect(sandbox?.attributes['leetkob.verdict']).toBe('WA');
+});
+
+it('the server span holds no email from the path or the query, no client address and no user agent', async () => {
+  // Review of #62. Caddy puts the student's address in X-Forwarded-For, and the instrumentation
+  // would copy its first entry to `client.address`.
+  const inPath = 'path.student@example.com';
+  const inQuery = 'query.student@example.com';
+  const address = '203.0.113.77';
+  const agent = 'StudentBrowser/7.7';
+  tracing.reset();
+  const response = await fetch(
+    `${origin}/v1/submissions/${encodeURIComponent(inPath)}?email=${encodeURIComponent(inQuery)}`,
+    { headers: { 'X-Forwarded-For': address, 'User-Agent': agent } },
+  );
+  await response.arrayBuffer();
+
+  const server = tracing.spans().filter((span) => span.attributes['http.request.method'] === 'GET');
+  expect(server).toHaveLength(1);
+  expect(server[0]!.attributes['url.path']).toBe('/v1/submissions/:param');
+  const text = decodeURIComponent(server.map(spanText).join('\n'));
+  for (const secret of [inPath, inQuery, 'example.com', address, agent]) {
+    expect(text).not.toContain(secret);
+  }
 });
