@@ -13,10 +13,11 @@ import type {
   JudgeTask,
 } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
-import { createLogger } from '../../../packages/telemetry/src/logger.ts';
+import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
 import type { Service } from '../../../packages/telemetry/src/logger.ts';
 import { checkNext } from '../src/check-worker.js';
 import { judgeNext } from '../src/judge-worker.js';
+import { runLoop } from '../src/run-loop.js';
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // Fake values only: each one goes through the worker and must not come out in a log line.
@@ -142,4 +143,131 @@ it("never writes the model key, a student's name, email or id, or the prompt", a
     expect(output).not.toContain(secret);
   }
   for (const prompt of prompts) expect(output).not.toContain(prompt.slice(0, 40));
+});
+
+// Review of #61: a retry is a warning and a failure an error, so an alert on level can fire. The
+// entry files pass the same logLine(createLogger(...)) as these tests.
+function leveled(service: Service) {
+  const lines: string[] = [];
+  const sink = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      lines.push(...chunk.toString('utf8').split('\n').filter(Boolean));
+      done();
+    },
+  });
+  const levels = () =>
+    lines.map((line) => {
+      const { msg, level } = JSON.parse(line) as { msg: string; level: string };
+      return `${msg}:${level}`;
+    });
+  return { lines, levels, log: logLine(createLogger(service, sink)) };
+}
+
+it.each([
+  ['retry', 'warn'],
+  ['failed', 'error'],
+] as const)(
+  'a sandbox error that will be tried again is a warning, a last one an error (%s)',
+  async (result, level) => {
+    const claim = claimOf();
+    const queue = {
+      claim: () => Promise.resolve(claim),
+      task: () =>
+        Promise.resolve({
+          source: SOURCE,
+          cases: [{ input: '', expectedOutput: '' }],
+          cpuSeconds: 1,
+          memoryMb: 64,
+        }),
+      renew: () => Promise.resolve(true),
+      giveUp: () => Promise.resolve(result),
+    } as unknown as JudgeQueue;
+    const { levels, log } = leveled('judge');
+    await judgeNext({
+      queue,
+      judge: () => Promise.reject(new Error('sandbox broke')),
+      image: 'judge:test',
+      leaseMs: 60_000,
+      heartbeatMs: 20_000,
+      retryMs: 30_000,
+      log,
+    });
+    expect(levels()).toEqual([`sandbox-error:${level}`]);
+  },
+);
+
+it('a check error is a warning, and its error text, which may quote the prompt, is not logged', async () => {
+  vi.stubEnv('GEMINI_API_KEY', MODEL_KEY);
+  const claim = claimOf();
+  const task: CheckTask = {
+    labId: randomUUID(),
+    source: SOURCE,
+    statement: STATEMENT,
+    constraints: [{ id: randomUUID(), text: CONSTRAINT, deduction: 1 }],
+    student: { name: NAME, email: EMAIL },
+  };
+  const prompts: string[] = [];
+  const queue = {
+    claim: () => Promise.resolve(claim),
+    task: () => Promise.resolve(task),
+    renew: () => Promise.resolve(true),
+    // The worst case: storing fails with everything the call had in its message.
+    complete: () =>
+      Promise.reject(new Error(`could not store ${prompts.join(' ')} key ${MODEL_KEY} ${EMAIL}`)),
+    giveUp: () => Promise.resolve('retry'),
+  } as unknown as CheckQueue;
+  const calls = {
+    start: () => Promise.resolve(randomUUID()),
+    finish: () => Promise.resolve(),
+  } as unknown as ModelCallLog;
+  const model: Model = {
+    name: 'fake-model',
+    complete: (request) => {
+      prompts.push(request.prompt);
+      return Promise.resolve({
+        text: JSON.stringify({ verdict: 'pass', evidence: [], reason: 'fine' }),
+        requestId: 'req-1',
+        model: 'fake-model',
+        tokensIn: 1,
+        tokensOut: 1,
+      });
+    },
+  };
+  const { lines, levels, log } = leveled('check');
+  await checkNext({
+    queue,
+    calls,
+    model,
+    timeoutMs: 1000,
+    maxCallsPerLab: 10,
+    maxCallsPerDay: 10,
+    leaseMs: 60_000,
+    heartbeatMs: 20_000,
+    retryMs: 30_000,
+    log,
+  });
+  vi.unstubAllEnvs();
+
+  expect(prompts).toHaveLength(1);
+  expect(levels()).toEqual(['check-error:warn']);
+  const output = lines.join('\n');
+  for (const secret of [MODEL_KEY, EMAIL, NAME, prompts[0]!.slice(0, 40)]) {
+    expect(output).not.toContain(secret);
+  }
+});
+
+it('a loop step that throws is an error', async () => {
+  const stop = new AbortController();
+  const { levels, log } = leveled('judge');
+  let calls = 0;
+  await runLoop(
+    () => {
+      calls++;
+      if (calls === 1) return Promise.reject(new Error('database down'));
+      stop.abort();
+      return Promise.resolve('idle');
+    },
+    { idleMs: 1, signal: stop.signal, log },
+  );
+  expect(levels()).toEqual(['step failed; trying again:error']);
 });
