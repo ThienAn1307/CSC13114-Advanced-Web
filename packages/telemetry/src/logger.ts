@@ -16,7 +16,7 @@ export interface LogFields {
   method?: string;
   /** The matched route pattern, such as `/v1/submissions/:id`; never the path as sent. */
   route?: string;
-  /** HTTP status, or a judge or queue status such as `AC` or `retry`. */
+  /** HTTP status, `aborted`, or a judge or queue status such as `AC` or `retry`. */
   status?: number | string;
   /** Duration in milliseconds. */
   ms?: number;
@@ -42,10 +42,26 @@ const FIELDS: readonly (keyof LogFields)[] = [
   'model',
 ];
 
+/**
+ * `msg` is a fixed word or phrase written in the code, such as `request` or `queue-deferred`: never
+ * a template string, an error's text or anything read from a request, a row or the environment. The
+ * allowlist checks field names, not values, so the same holds for `cause`, `status` and `model`:
+ * a code, a status or a configured name only. A value that varies goes in a field.
+ */
 export interface Logger {
   info(msg: string, fields?: LogFields): void;
   warn(msg: string, fields?: LogFields): void;
   error(msg: string, fields?: LogFields): void;
+}
+
+export type Level = keyof Logger;
+
+/** What the workers take: one function, `info` unless the call says otherwise. */
+export type LogLine = (msg: string, fields?: LogFields, level?: Level) => void;
+
+/** A retry is `warn` and a failure `error`, so that an alert on the level can fire. */
+export function logLine(logger: Logger): LogLine {
+  return (msg, fields, level = 'info') => logger[level](msg, fields);
 }
 
 /** Copies the known fields only, and only as strings or finite numbers. */
