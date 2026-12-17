@@ -24,6 +24,7 @@ import { PublishController } from './reviews/publish.controller.js';
 import { REVIEWS, ReviewsController } from './reviews/reviews.controller.js';
 import type { ReviewReader } from './reviews/reviews.controller.js';
 import { SubmissionsModule } from './submissions/submissions.module.js';
+import { VersionController } from './version.controller.js';
 
 export interface ApiDependencies {
   config: ApiConfig;
@@ -124,6 +125,7 @@ export class AppModule {
         StudentSubmissionsController,
         ReviewsController,
         PublishController,
+        VersionController,
       ],
     };
   }

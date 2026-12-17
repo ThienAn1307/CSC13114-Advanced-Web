@@ -51,6 +51,7 @@ services:
       DATABASE_URL: *database-url
       JWT_SECRET: ${JWT_SECRET:?}
       TRUST_PROXY_IP: 172.31.251.2
+      GIT_SHA: ${GIT_SHA-}
     networks: [db, front]
     mem_limit: 512m
     depends_on:
