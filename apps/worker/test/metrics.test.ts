@@ -226,3 +226,32 @@ it('judging, model calls and verdicts are counted, with no student in any label'
     expect(labels).not.toContain(text);
   }
 });
+
+it('the time from submitting to the judge result is recorded for the SLO', async () => {
+  await submission(42);
+  expect(
+    await judgeNext({
+      queue: new JudgeQueue(database.db),
+      judge: () =>
+        Promise.resolve({
+          status: 'WA',
+          tests: [{ status: 'WA', wallTimedOut: false, outputExceeded: false }],
+        }),
+      image: 'judge:test',
+      leaseMs: 60_000,
+      heartbeatMs: 20_000,
+      retryMs: 30_000,
+      log: () => {},
+    }),
+  ).toBe('judged');
+
+  // The SLO (D22): 95% of submissions get a judge result within 60 s. This one waited 42 s.
+  const results = await meters.named('leetkob_submission_result_seconds');
+  const total = results.reduce((sum, point) => sum + (point.sum ?? 0), 0);
+  expect(results.reduce((count, point) => count + point.value, 0)).toBeGreaterThanOrEqual(1);
+  expect(total).toBeGreaterThanOrEqual(42);
+  expect(total).toBeLessThan(42 + 30);
+  expect(results.map((point) => point.attributes)).not.toContainEqual(
+    expect.objectContaining({ verdict: expect.anything() as unknown }),
+  );
+});
