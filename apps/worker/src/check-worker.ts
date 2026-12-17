@@ -1,9 +1,12 @@
+import { context } from '@opentelemetry/api';
 import { check } from '../../../packages/checker/src/check.ts';
 import type { Constraint, Verdict } from '../../../packages/checker/src/check.ts';
+import { banListNames } from '../../../packages/checker/src/hard-rules.ts';
 import type { Model } from '../../../packages/checker/src/model.ts';
 import type { CheckQueue, CheckTask, Claim } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
 import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
+import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.ts';
 
 export interface CheckWorkerOptions {
   queue: CheckQueue;
@@ -45,31 +48,56 @@ async function checkOne(
     source: task.source,
     identity: identityOf(task.student),
   };
+  // A ban list is decided by the hard rules whatever the model; check() never calls it for one.
+  if (banListNames(constraint.text) !== null) {
+    return inSpan('checker.hard_rules', {}, async (span) => {
+      const verdict = (await check(input, { modelOff: true })).verdicts[0]!;
+      span.setAttribute('leetkob.verdict', verdict.verdict);
+      return verdict;
+    });
+  }
   if (!model) return (await check(input, { modelOff: true })).verdicts[0]!;
 
   let callId: string | null = null;
   let overCap = false;
   const counted: Model = {
     name: model.name,
-    async complete(request) {
-      callId = await calls.start(
-        {
-          submissionId: claim.submissionId,
-          labId: task.labId,
-          constraintId: constraint.id,
-          attempt: claim.attempts,
-          model: model.name,
-          prompt: request.prompt,
-        },
-        options.maxCallsPerLab,
-        options.maxCallsPerDay,
-      );
-      if (callId === null) {
-        overCap = true;
-        throw new Error('The lab or the deployment has used its model calls.');
-      }
-      return model.complete(request);
-    },
+    complete: (request) =>
+      // Model, tokens, cost and outcome only: never the prompt, which holds the source (A7).
+      inSpan('model.call', { 'gen_ai.request.model': model.name }, async (span) => {
+        callId = await calls.start(
+          {
+            submissionId: claim.submissionId,
+            labId: task.labId,
+            constraintId: constraint.id,
+            attempt: claim.attempts,
+            model: model.name,
+            prompt: request.prompt,
+          },
+          options.maxCallsPerLab,
+          options.maxCallsPerDay,
+        );
+        if (callId === null) {
+          overCap = true;
+          span.setAttribute('leetkob.outcome', 'cost-cap');
+          throw new Error('The lab or the deployment has used its model calls.');
+        }
+        try {
+          const response = await model.complete(request);
+          span.setAttributes({
+            'gen_ai.usage.input_tokens': response.tokensIn,
+            'gen_ai.usage.output_tokens': response.tokensOut,
+            'leetkob.outcome': 'ok',
+          });
+          if (response.costNanoUsd !== undefined) {
+            span.setAttribute('leetkob.cost_usd', response.costNanoUsd / 1e9);
+          }
+          return response;
+        } catch (error) {
+          span.setAttribute('leetkob.outcome', request.signal.aborted ? 'timeout' : 'error');
+          throw error;
+        }
+      }),
   };
   const result = await check(input, {
     modelOff: false,
@@ -85,10 +113,16 @@ async function checkOne(
 
 /** Claims one Accepted submission, checks it and stores the verdicts in the TA's queue (D12, D18). */
 export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep> {
-  const { queue, log } = options;
-  const claim = await queue.claim(options.leaseMs);
+  const claim = await options.queue.claim(options.leaseMs);
   if (!claim) return 'idle';
+  // The trace of the judge run that created the job (A7).
+  const parent = contextFrom(claim.traceParent);
+  recordWait('queue.wait', parent, claim.queuedAt);
+  return context.with(parent, () => checkClaimed(options, claim));
+}
 
+async function checkClaimed(options: CheckWorkerOptions, claim: Claim): Promise<CheckStep> {
+  const { queue, log } = options;
   const heartbeat = setInterval(() => {
     queue
       .renew(claim, options.leaseMs)
@@ -100,7 +134,7 @@ export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep>
     for (const constraint of task.constraints) {
       verdicts.push(await checkOne(options, claim, task, constraint));
     }
-    const stored = await queue.complete(claim, verdicts);
+    const stored = await inSpan('verdict.store', {}, () => queue.complete(claim, verdicts));
     log(stored ? 'checked' : 'lost', { submissionId: claim.submissionId, count: verdicts.length });
     return stored ? 'checked' : 'lost';
   } catch {
