@@ -8,9 +8,17 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 
 const SOCKET = '/var/run/docker.sock';
+const LOGS = '/var/lib/docker/containers';
+// Bind sources are absolute after `docker compose config`; the Alloy config lies in deploy/.
+const ALLOY_CONFIG = 'observability/alloy.config';
+// D22: the only address api, judge and check may send telemetry to.
+const ALLOY = 'http://alloy:4318';
+// Pulled, not built: each pinned by sha256.
+const PULLED = new Set(['postgres', 'alloy']);
 
 // D12: `check` alone has the model key, `judge` alone has the Docker socket, `api` alone signs
-// tokens. D16: `web` alone is reachable from outside, and only `check` and `web` can reach out.
+// tokens. D16: `web` alone is reachable from outside, and only `check`, `web` and `alloy` can reach
+// out. D22: `alloy` alone has the Grafana token, and reads the container logs read-only.
 const SERVICES = {
   postgres: {
     env: ['POSTGRES_DB', 'POSTGRES_PASSWORD', 'POSTGRES_USER'],
@@ -19,12 +27,12 @@ const SERVICES = {
   },
   migrate: { env: ['DATABASE_URL'], networks: ['db'] },
   api: {
-    env: ['DATABASE_URL', 'GIT_SHA', 'JWT_SECRET', 'TRUST_PROXY_IP'],
-    networks: ['db', 'front'],
+    env: ['DATABASE_URL', 'GIT_SHA', 'GRAFANA_OTLP_ENDPOINT', 'JWT_SECRET', 'TRUST_PROXY_IP'],
+    networks: ['db', 'front', 'telemetry'],
   },
   judge: {
-    env: ['DATABASE_URL', 'JUDGE_IMAGE'],
-    networks: ['db'],
+    env: ['DATABASE_URL', 'GRAFANA_OTLP_ENDPOINT', 'JUDGE_IMAGE'],
+    networks: ['db', 'telemetry'],
     mounts: [`bind ${SOCKET} ${SOCKET}`],
     groupAdd: true,
   },
@@ -33,11 +41,12 @@ const SERVICES = {
       'DATABASE_URL',
       'GEMINI_API_KEY',
       'GEMINI_MODEL',
+      'GRAFANA_OTLP_ENDPOINT',
       'MAX_MODEL_CALLS_PER_LAB',
       'MAX_MODEL_CALLS_PER_DAY',
       'MODEL_OFF',
     ],
-    networks: ['db', 'egress'],
+    networks: ['db', 'egress', 'telemetry'],
   },
   web: {
     env: ['SITE_ADDRESS'],
@@ -46,7 +55,18 @@ const SERVICES = {
     ports: ['443', '80'],
     capAdd: ['NET_BIND_SERVICE'],
   },
+  alloy: {
+    env: ['GRAFANA_OTLP_ENDPOINT', 'GRAFANA_OTLP_TOKEN'],
+    networks: ['egress', 'telemetry'],
+    mounts: [
+      `bind ${ALLOY_CONFIG} /etc/alloy/config.alloy ro`,
+      `bind ${LOGS} ${LOGS} ro`,
+      'volume alloy-data /var/lib/alloy/data',
+    ],
+  },
 };
+// The apps send telemetry to alloy and nowhere else.
+const SENDS_TO_ALLOY = new Set(['api', 'judge', 'check']);
 // Everything else a service could set (pid, ipc, userns_mode, devices, secrets, configs,
 // volumes_from, privileged, env_file, network_mode, user, sysctls, ...) is refused by name.
 // prettier-ignore
@@ -56,7 +76,7 @@ const SERVICE_OPTIONS = new Set([
   'read_only', 'restart', 'security_opt', 'stop_grace_period', 'tmpfs', 'volumes',
 ]);
 const BUILD_OPTIONS = new Set(['context', 'dockerfile', 'target']);
-const NETWORKS = { db: true, front: true, public: false, egress: false }; // true: internal
+const NETWORKS = { db: true, front: true, public: false, egress: false, telemetry: true }; // true: internal
 const NETWORK_OPTIONS = new Set(['name', 'ipam', 'internal']);
 const TOP_LEVEL = new Set(['name', 'services', 'networks', 'volumes']);
 
@@ -91,6 +111,11 @@ export function composeProblems(config) {
       same(Object.keys(service.networks ?? {}), allowed.networks),
       `${name} must be on the networks ${allowed.networks} only`,
     );
+    if (SENDS_TO_ALLOY.has(name))
+      must(
+        service.environment?.GRAFANA_OTLP_ENDPOINT === ALLOY,
+        `${name}: telemetry must go to alloy`,
+      );
     if (name === 'api')
       must(
         service.environment?.TRUST_PROXY_IP === '172.31.251.2',
@@ -113,8 +138,15 @@ export function composeProblems(config) {
     const ports = (service.ports ?? []).map((port) => String(port.published));
     must(same(ports, allowed.ports ?? []), `${name} publishes the ports ${ports}`);
 
-    // A mount is a named volume of this file or, for the judge alone, the Docker socket.
-    const mounts = (service.volumes ?? []).map((m) => `${m.type} ${m.source} ${m.target}`);
+    // A mount is a named volume of this file, the Docker socket for the judge alone, or for alloy
+    // alone its config and the container logs, both read-only.
+    const mounts = (service.volumes ?? []).map((m) => {
+      const source =
+        m.type === 'bind' && String(m.source).endsWith(`/deploy/${ALLOY_CONFIG}`)
+          ? ALLOY_CONFIG
+          : m.source;
+      return `${m.type} ${source} ${m.target}${m.read_only === true ? ' ro' : ''}`;
+    });
     must(same(mounts, allowed.mounts ?? []), `${name} has a mount it must not have, or lacks one`);
     must(same(service.tmpfs, service.tmpfs ? ['/tmp'] : []), `${name} has a tmpfs other than /tmp`);
 
@@ -127,16 +159,19 @@ export function composeProblems(config) {
       `${name}: cap_add must be ${allowed.capAdd ?? 'empty'}`,
     );
     must(allowed.groupAdd || service.group_add === undefined, `${name} sets group_add`);
-    if (name === 'postgres') {
-      // The official image starts as root and needs a writable root; it is on `db` only.
+    if (PULLED.has(name)) {
       must(
         /@sha256:[0-9a-f]{64}$/.test(service.image ?? ''),
-        'postgres: the image must be pinned by sha256',
+        `${name}: the image must be pinned by sha256`,
       );
-      must(service.build === undefined, 'postgres must not be built here');
-    } else {
+      must(service.build === undefined, `${name} must not be built here`);
+    }
+    if (name !== 'postgres') {
+      // The official PostgreSQL image starts as root and needs a writable root; it is on `db` only.
       must(service.read_only === true, `${name} must be read-only`);
       must(same(service.cap_drop, ['ALL']), `${name}: cap_drop must be ALL`);
+    }
+    if (!PULLED.has(name)) {
       must(service.image === undefined, `${name} must be built from this repository, not pulled`);
       // No args and no secrets: a value given at build time stays in the image.
       const options = extra(service.build, BUILD_OPTIONS);

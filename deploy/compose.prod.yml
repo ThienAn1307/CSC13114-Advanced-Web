@@ -15,6 +15,8 @@ x-service: &service
     options: { max-size: 10m, max-file: '3' }
 
 x-database-url: &database-url postgresql://leetkob:${POSTGRES_PASSWORD:?}@postgres:5432/leetkob
+# api, judge and check send traces and metrics to alloy, never to Grafana directly (D22).
+x-alloy: &alloy http://alloy:4318
 
 services:
   postgres:
@@ -52,7 +54,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?}
       TRUST_PROXY_IP: 172.31.251.2
       GIT_SHA: ${GIT_SHA-}
-    networks: [db, front]
+      GRAFANA_OTLP_ENDPOINT: *alloy
+    networks: [db, front, telemetry]
     mem_limit: 512m
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -75,12 +78,13 @@ services:
     environment:
       DATABASE_URL: *database-url
       JUDGE_IMAGE: ${JUDGE_IMAGE:?}
+      GRAFANA_OTLP_ENDPOINT: *alloy
     group_add: ['${DOCKER_GID:?}']
     volumes:
       - type: bind
         source: /var/run/docker.sock
         target: /var/run/docker.sock
-    networks: [db]
+    networks: [db, telemetry]
     mem_limit: 512m
     # On SIGTERM the judge finishes the submission it is judging, every test of it. A long one can
     # outlast this; Docker then kills the judge, the lease brings the submission back (D11), and
@@ -100,7 +104,8 @@ services:
       MAX_MODEL_CALLS_PER_LAB: ${MAX_MODEL_CALLS_PER_LAB:-200}
       MAX_MODEL_CALLS_PER_DAY: ${MAX_MODEL_CALLS_PER_DAY:-160}
       MODEL_OFF: ${MODEL_OFF-}
-    networks: [db, egress]
+      GRAFANA_OTLP_ENDPOINT: *alloy
+    networks: [db, egress, telemetry]
     mem_limit: 256m
     stop_grace_period: 70s
     depends_on:
@@ -121,6 +126,35 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # D22: sends logs, metrics and traces to Grafana Cloud. It holds the Grafana endpoint and token
+  # and nothing else: no model key, no database, no Docker socket. It reads the containers' logs
+  # from a read-only mount; a socket, even mounted read-only, would serve the whole Docker API.
+  alloy:
+    <<: *service
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=127.0.0.1:12345
+    environment:
+      GRAFANA_OTLP_ENDPOINT: ${GRAFANA_OTLP_ENDPOINT-}
+      GRAFANA_OTLP_TOKEN: ${GRAFANA_OTLP_TOKEN-}
+    volumes:
+      - type: bind
+        source: ./observability/alloy.config
+        target: /etc/alloy/config.alloy
+        read_only: true
+      - type: bind
+        source: /var/lib/docker/containers
+        target: /var/lib/docker/containers
+        read_only: true
+      - type: volume
+        source: alloy-data
+        target: /var/lib/alloy/data
+    networks: [telemetry, egress]
+    mem_limit: 256m
+
 networks:
   db: { internal: true }
   front:
@@ -131,8 +165,11 @@ networks:
           ip_range: 172.31.251.128/25
   public: {}
   egress: {}
+  # Only alloy is on both telemetry and egress; judge still reaches nothing outside the VM (D12).
+  telemetry: { internal: true }
 
 volumes:
   pgdata:
   caddy-data:
   caddy-config:
+  alloy-data:
