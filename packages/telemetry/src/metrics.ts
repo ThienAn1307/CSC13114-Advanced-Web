@@ -3,6 +3,7 @@
 // `lab` is a lab's id, and every other label is a fixed word.
 import { metrics } from '@opentelemetry/api';
 import type { Counter, Histogram } from '@opentelemetry/api';
+import type { LogLine } from './logger.js';
 
 export type QueueName = 'judge' | 'check';
 
@@ -92,12 +93,19 @@ export function recordVerdict(verdict: 'pass' | 'violation' | 'unsure'): void {
   instruments().verdicts.add(1, { verdict });
 }
 
+/** Fixed words only: a driver's error may contain the connection string. */
+function readFailed<T>(log: LogLine | undefined, cause: string): T[] {
+  log?.('metrics-read-failed', { cause }, 'error');
+  return [];
+}
+
 /**
  * `leetkob_queue_depth{queue}` and `leetkob_queue_oldest_age_seconds{queue}`, read from the
  * database at each export, so they keep growing while a worker is stopped. A failed read reports
- * nothing for that export rather than a wrong zero.
+ * nothing for that export rather than a wrong zero, and is logged: the gauge vanishing from the
+ * dashboard then has a line that says why.
  */
-export function observeQueues(read: () => Promise<QueueReading[]>): void {
+export function observeQueues(read: () => Promise<QueueReading[]>, log?: LogLine): void {
   const meter = metrics.getMeter('leetkob');
   const depth = meter.createObservableGauge('leetkob_queue_depth', {
     description: 'Jobs not finished, per queue.',
@@ -108,7 +116,7 @@ export function observeQueues(read: () => Promise<QueueReading[]>): void {
   });
   meter.addBatchObservableCallback(
     async (observer) => {
-      const readings = await read().catch(() => []);
+      const readings = await read().catch(() => readFailed<QueueReading>(log, 'queues'));
       for (const { queue, depth: jobs, oldestAgeSeconds } of readings) {
         observer.observe(depth, jobs, { queue });
         observer.observe(oldest, oldestAgeSeconds, { queue });
@@ -123,7 +131,11 @@ export function observeQueues(read: () => Promise<QueueReading[]>): void {
  * calls the cap counts) and `cap` (MAX_MODEL_CALLS_PER_LAB), so the dashboard shows one against
  * the other.
  */
-export function observeModelSpend(read: () => Promise<LabSpend[]>, capCallsPerLab: number): void {
+export function observeModelSpend(
+  read: () => Promise<LabSpend[]>,
+  capCallsPerLab: number,
+  log?: LogLine,
+): void {
   const meter = metrics.getMeter('leetkob');
   const spend = meter.createObservableGauge('leetkob_model_spend_usd', {
     description: 'Model spend per lab, in US dollars at list price.',
@@ -133,7 +145,7 @@ export function observeModelSpend(read: () => Promise<LabSpend[]>, capCallsPerLa
   });
   meter.addBatchObservableCallback(
     async (observer) => {
-      const labs = await read().catch(() => []);
+      const labs = await read().catch(() => readFailed<LabSpend>(log, 'model-spend'));
       for (const { labId, calls, spendUsd } of labs) {
         observer.observe(spend, spendUsd, { lab: labId });
         observer.observe(cap, calls, { lab: labId, kind: 'used' });

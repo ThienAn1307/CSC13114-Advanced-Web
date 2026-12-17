@@ -19,8 +19,8 @@ const calls = new ModelCallLog(handle.db);
 const model = config.gemini && geminiModel(config.gemini);
 const log = logLine(createLogger('check'));
 // The gauges read from the database (A8). One process reports them: this worker, of which one runs.
-observeQueues(() => readQueues(handle.db));
-observeModelSpend(() => readModelSpend(handle.db), config.maxCallsPerLab);
+observeQueues(() => readQueues(handle.db), log);
+observeModelSpend(() => readModelSpend(handle.db), config.maxCallsPerLab, log);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
