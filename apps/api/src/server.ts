@@ -29,6 +29,7 @@ try {
     members: new PostgresMembers(handle.db),
     labs: new PostgresLabs(handle.db),
     studentSubmissions: new PostgresStudentSubmissions(handle.db),
+    appealsDb: handle.db,
     reviews: new PostgresReviewQueue(handle.db, Math.random),
   });
 } catch (error) {
