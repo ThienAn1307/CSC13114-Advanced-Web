@@ -3,6 +3,7 @@ import type { Constraint, Verdict } from '../../../packages/checker/src/check.ts
 import type { Model } from '../../../packages/checker/src/model.ts';
 import type { CheckQueue, CheckTask, Claim } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
+import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
 
 export interface CheckWorkerOptions {
   queue: CheckQueue;
@@ -18,7 +19,8 @@ export interface CheckWorkerOptions {
   heartbeatMs: number;
   /** How long a job waits after an error before the next try. */
   retryMs: number;
-  log: (line: string) => void;
+  /** One line: a fixed message, and only ids, codes and numbers in `fields` (A6). */
+  log: (msg: string, fields?: LogFields) => void;
 }
 
 export type CheckStep = 'idle' | 'checked' | 'retry' | 'failed' | 'lost';
@@ -88,7 +90,9 @@ export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep>
   if (!claim) return 'idle';
 
   const heartbeat = setInterval(() => {
-    queue.renew(claim, options.leaseMs).catch(() => log(`${claim.submissionId} renew failed`));
+    queue
+      .renew(claim, options.leaseMs)
+      .catch(() => log('renew failed', { submissionId: claim.submissionId }));
   }, options.heartbeatMs);
   try {
     const task = await queue.task(claim.submissionId);
@@ -97,12 +101,16 @@ export async function checkNext(options: CheckWorkerOptions): Promise<CheckStep>
       verdicts.push(await checkOne(options, claim, task, constraint));
     }
     const stored = await queue.complete(claim, verdicts);
-    log(`${claim.submissionId} ${stored ? `${verdicts.length} verdicts` : 'lost'}`);
+    log(stored ? 'checked' : 'lost', { submissionId: claim.submissionId, count: verdicts.length });
     return stored ? 'checked' : 'lost';
   } catch {
     // The error text may quote the student's code, so only the cause is kept.
     const result = await queue.giveUp(claim, 'check-error', options.retryMs);
-    log(`${claim.submissionId} check-error, attempt ${claim.attempts}: ${result}`);
+    log('check-error', {
+      submissionId: claim.submissionId,
+      attempt: claim.attempts,
+      status: result,
+    });
     return result;
   } finally {
     clearInterval(heartbeat);

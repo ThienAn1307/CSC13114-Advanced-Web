@@ -4,6 +4,8 @@ import { geminiModel } from '../../../packages/checker/src/gemini.ts';
 import { createDb } from '../../../packages/db/src/client.js';
 import { CheckQueue } from '../../../packages/db/src/job-queue.js';
 import { ModelCallLog } from '../../../packages/db/src/model-calls.js';
+import { createLogger } from '../../../packages/telemetry/src/logger.ts';
+import type { LogFields } from '../../../packages/telemetry/src/logger.ts';
 import { checkConfig } from './check-config.js';
 import { checkNext } from './check-worker.js';
 import { runLoop } from './run-loop.js';
@@ -13,12 +15,13 @@ const handle = createDb(config.databaseUrl);
 const queue = new CheckQueue(handle.db);
 const calls = new ModelCallLog(handle.db);
 const model = config.gemini && geminiModel(config.gemini);
-const log = (line: string) => console.log(`${new Date().toISOString()} check ${line}`);
+const logger = createLogger('check');
+const log = (msg: string, fields?: LogFields) => logger.info(msg, fields);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
 
-log(`started, ${model ? model.name : 'model off'}`);
+log('started', { model: model ? model.name : 'off' });
 await runLoop(
   () =>
     checkNext({

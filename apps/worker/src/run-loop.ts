@@ -5,7 +5,7 @@ export interface LoopOptions {
   idleMs: number;
   /** Aborted on SIGTERM: the current step finishes, and no new one starts. */
   signal: AbortSignal;
-  log: (line: string) => void;
+  log: (msg: string) => void;
 }
 
 /** Repeats `step` until the signal is aborted. A step that fails is logged and tried again. */
