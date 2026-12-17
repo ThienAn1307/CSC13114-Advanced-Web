@@ -18,8 +18,8 @@ interface Service extends Json {
 }
 type Named<K extends string, V> = Record<K, V> & Record<string, V>;
 interface Config extends Json {
-  services: Named<'api' | 'check' | 'judge' | 'migrate' | 'postgres' | 'web', Service>;
-  networks: Named<'db' | 'front', Json>;
+  services: Named<'alloy' | 'api' | 'check' | 'judge' | 'migrate' | 'postgres' | 'web', Service>;
+  networks: Named<'db' | 'front' | 'telemetry', Json>;
   volumes: Named<'pgdata', Json>;
 }
 
@@ -37,6 +37,8 @@ beforeAll(async () => {
     JUDGE_IMAGE: `sha256:${'a'.repeat(64)}`,
     DOCKER_GID: '999',
     GEMINI_API_KEY: 'fake-key',
+    GRAFANA_OTLP_ENDPOINT: 'https://otlp.example.invalid/otlp',
+    GRAFANA_OTLP_TOKEN: 'not-a-token',
   };
   // An empty variables file: without it compose would read a real deploy/.env that lies next to
   // the compose file, and a test must never read one.
@@ -77,7 +79,7 @@ describe('deploy/check-compose.mjs', () => {
       c.services.web.environment.OTHER = 'not-a-secret';
     });
     expect(problems).not.toBe('');
-    expect(problems).not.toMatch(/fake-key|not-a-secret|not-a-password/);
+    expect(problems).not.toMatch(/fake-key|not-a-secret|not-a-password|not-a-token/);
   });
 
   // What the first version already refused.
@@ -150,6 +152,69 @@ describe('deploy/check-compose.mjs', () => {
     ['user root named', (c) => (c.services.api.user = '0:0'), /api.*user/],
     ['an unpinned image', (c) => (c.services.postgres.image = 'postgres:16'), /postgres.*image/],
     ['one more service', (c) => (c.services.shell = c.services.judge), /services/],
+  ])('refuses %s', (_name, change, problem) => {
+    expect(after(change)).toMatch(problem);
+  });
+  // A8 and D22: Grafana Alloy forwards logs, metrics and traces, and holds nothing else.
+  it('sends api, judge and check to alloy, and gives alloy only the Grafana endpoint and token', () => {
+    const config = JSON.parse(base) as Config;
+    for (const name of ['api', 'judge', 'check'] as const) {
+      expect(config.services[name].environment.GRAFANA_OTLP_ENDPOINT).toBe('http://alloy:4318');
+      expect(config.services[name].environment).not.toHaveProperty('GRAFANA_OTLP_TOKEN');
+    }
+    expect(Object.keys(config.services.alloy.environment).sort()).toEqual([
+      'GRAFANA_OTLP_ENDPOINT',
+      'GRAFANA_OTLP_TOKEN',
+    ]);
+  });
+
+  it.each<[string, (c: Config) => void, RegExp]>([
+    [
+      'a model key in alloy',
+      (c) => (c.services.alloy.environment.GEMINI_API_KEY = 'x'),
+      /alloy.*GEMINI_API_KEY/,
+    ],
+    [
+      'a database URL in alloy',
+      (c) => (c.services.alloy.environment.DATABASE_URL = 'x'),
+      /alloy.*DATABASE_URL/,
+    ],
+    [
+      'the Docker socket in alloy',
+      (c) => c.services.alloy.volumes!.push(c.services.judge.volumes![0]!),
+      /alloy.*mount/,
+    ],
+    [
+      'the Docker socket in alloy, read-only',
+      (c) => c.services.alloy.volumes!.push({ ...c.services.judge.volumes![0]!, read_only: true }),
+      /alloy.*mount/,
+    ],
+    [
+      'the container logs writable',
+      (c) => {
+        for (const mount of c.services.alloy.volumes!) delete mount.read_only;
+      },
+      /alloy.*mount/,
+    ],
+    [
+      'the Grafana token in api',
+      (c) => (c.services.api.environment.GRAFANA_OTLP_TOKEN = 'x'),
+      /api.*GRAFANA_OTLP_TOKEN/,
+    ],
+    [
+      'the Grafana token in check',
+      (c) => (c.services.check.environment.GRAFANA_OTLP_TOKEN = 'x'),
+      /check.*GRAFANA_OTLP_TOKEN/,
+    ],
+    ['alloy on db', (c) => (c.services.alloy.networks.db = null), /alloy.*network/],
+    ['telemetry not internal', (c) => delete c.networks.telemetry.internal, /telemetry.*internal/],
+    [
+      'an unpinned alloy image',
+      (c) => (c.services.alloy.image = 'grafana/alloy:latest'),
+      /alloy.*image/,
+    ],
+    ['alloy not read-only', (c) => (c.services.alloy.read_only = false), /alloy.*read-only/],
+    ['alloy with a port', (c) => (c.services.alloy.ports = [{ published: '4318' }]), /alloy.*port/],
   ])('refuses %s', (_name, change, problem) => {
     expect(after(change)).toMatch(problem);
   });
