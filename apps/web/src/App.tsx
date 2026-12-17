@@ -4,6 +4,7 @@ import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
+import { VersionFooter } from './VersionFooter.js';
 import { request } from './api.js';
 import './style.css';
 
@@ -131,29 +132,32 @@ export function App() {
 
   if (!session)
     return (
-      <main className="login">
-        <div className="brand">
-          LEE<span>TKOB</span>
-        </div>
-        <h1>Welcome back</h1>
-        <p>Sign in to manage your C++ labs.</p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <form onSubmit={login} className="stack">
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button>Sign in</button>
-        </form>
-      </main>
+      <>
+        <main className="login">
+          <div className="brand">
+            LEE<span>TKOB</span>
+          </div>
+          <h1>Welcome back</h1>
+          <p>Sign in to manage your C++ labs.</p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <form onSubmit={login} className="stack">
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="username" required />
+            </label>
+            <label>
+              Password
+              <input name="password" type="password" autoComplete="current-password" required />
+            </label>
+            <button>Sign in</button>
+          </form>
+        </main>
+        <VersionFooter />
+      </>
     );
 
   function createClass(event: FormEvent<HTMLFormElement>) {
@@ -474,6 +478,7 @@ export function App() {
           </div>
         </div>
       </main>
+      <VersionFooter />
     </>
   );
 }
