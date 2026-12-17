@@ -49,13 +49,13 @@ it('the queue says how many items are not reviewed yet', async () => {
   stub([item, recursion, decided]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
 
-  expect(await screen.findByText('2 of 3 not reviewed')).toBeTruthy();
+  expect(await screen.findByText('Not reviewed: 2 of 3')).toBeTruthy();
 });
 
 it('each item says Not reviewed or Reviewed in words', async () => {
   stub([item, decided]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
-  await screen.findByText('1 of 2 not reviewed');
+  await screen.findByText('Not reviewed: 1 of 2');
 
   expect(within(card(/merge sort/)).getByText('Not reviewed')).toBeTruthy();
   expect(within(card(/a loop/)).getByText('Reviewed')).toBeTruthy();
@@ -64,11 +64,11 @@ it('each item says Not reviewed or Reviewed in words', async () => {
 it('saving a decision updates the count', async () => {
   stub([item, recursion, decided], [{ ...item, decision: 'pass' }, recursion, decided]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
-  await screen.findByText('2 of 3 not reviewed');
+  await screen.findByText('Not reviewed: 2 of 3');
 
   const merge = card(/merge sort/);
   fireEvent.change(within(merge).getByLabelText('Decision'), { target: { value: 'pass' } });
   fireEvent.click(within(merge).getByRole('button', { name: 'Save decision' }));
 
-  expect(await screen.findByText('1 of 3 not reviewed')).toBeTruthy();
+  expect(await screen.findByText('Not reviewed: 1 of 3')).toBeTruthy();
 });
