@@ -100,7 +100,24 @@ read -rs -p 'Admin password: ' p && printf '%s\n' "$p" | docker exec -i leetkob-
 docker logs leetkob-prod-judge-1   # or -check-1, -api-1
 ```
 
+`up.sh` also sets `GIT_SHA` to the commit it deploys (`git rev-parse HEAD`) and passes it to the API alone; it does not go in `deploy/.env`. `GET /v1/version` ([contract](docs/contract/get-version.md)) and the footer of the web app show that commit; to check a deployment, compare `curl -s https://<SITE_ADDRESS>/v1/version` with `git rev-parse pa5^{commit}`. A deployment started without `up.sh` answers `"commit": "unknown"`.
+
 `up.sh` stops unless every service has only what [`deploy/check-compose.mjs`](deploy/check-compose.mjs) names for it: its variables, mounts, networks, ports and capabilities. So only `check` has the model key, only `judge` has the Docker socket, only `web` publishes ports, and an option the list does not name (`privileged`, `pid`, `devices`, `secrets`, `volumes_from`, a build argument, ...) is refused whatever it is. `npm run test:deploy` runs the same check on the compose file and on the file with one change at a time. It needs `docker compose`, so it is its own command and not part of `npm test`; CI runs it in the job `gates`. Other `docker compose` commands need `--file deploy/compose.prod.yml` and the variables `JUDGE_IMAGE` and `DOCKER_GID`, which `up.sh` sets.
+
+### Configuration and rollback
+
+Each environment keeps its configuration in one file that git ignores: `deploy/.env` on the VM (the table above) and `.env` at the repository root on a developer's machine ([`.env.example`](.env.example) lists the names). Nothing else differs between them; `GIT_SHA` is set by `up.sh`, never by hand.
+
+A release is a tag (`pa4`, `pa5`, ...). To go back to the previous one, on the VM:
+
+```bash
+git fetch --tags
+git checkout pa4      # the previous release
+deploy/up.sh          # rebuilds the images of that commit and restarts
+curl -s https://<SITE_ADDRESS>/v1/version   # commit must equal: git rev-parse pa4^{commit}
+```
+
+Then `git checkout main` before the next `git pull`. Migrations only go forward: the `migrate` step applies the migrations the database has not seen and never runs one backwards, so after a rollback the database keeps the newer schema. A migration must therefore leave the schema usable by the previous release (expand, then contract in a later release): add tables and nullable columns, and drop or rename only once no released commit reads them.
 
 ## Initial administrator and web app
 
