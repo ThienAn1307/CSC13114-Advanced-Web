@@ -67,8 +67,8 @@ export function incomingUrlAttributes(url: string | undefined): Attributes {
 }
 
 /**
- * Starts the OpenTelemetry Node SDK for one service: http and pg instrumentation, spans exported
- * over OTLP/HTTP to `GRAFANA_OTLP_ENDPOINT` (Grafana Alloy on the VM, A8). Without that variable
+ * Starts the OpenTelemetry Node SDK for one service: http and pg instrumentation, spans and
+ * metrics exported over OTLP/HTTP to `GRAFANA_OTLP_ENDPOINT` (Grafana Alloy on the VM, A8). Without that variable
  * nothing is started and nothing fails; the helpers above then do nothing.
  *
  * Call it before the app's own modules are imported (entry files import them dynamically after),
@@ -82,16 +82,32 @@ export async function startTracing(
   if (!endpoint) return;
   const { register } = await import('node:module');
   register('@opentelemetry/instrumentation/hook.mjs', import.meta.url);
-  const [{ NodeSDK }, { OTLPTraceExporter }, { HttpInstrumentation }, { PgInstrumentation }] =
-    await Promise.all([
-      import('@opentelemetry/sdk-node'),
-      import('@opentelemetry/exporter-trace-otlp-proto'),
-      import('@opentelemetry/instrumentation-http'),
-      import('@opentelemetry/instrumentation-pg'),
-    ]);
+  const [
+    { NodeSDK },
+    { OTLPTraceExporter },
+    { OTLPMetricExporter },
+    { PeriodicExportingMetricReader },
+    { HttpInstrumentation },
+    { PgInstrumentation },
+  ] = await Promise.all([
+    import('@opentelemetry/sdk-node'),
+    import('@opentelemetry/exporter-trace-otlp-proto'),
+    import('@opentelemetry/exporter-metrics-otlp-proto'),
+    import('@opentelemetry/sdk-metrics'),
+    import('@opentelemetry/instrumentation-http'),
+    import('@opentelemetry/instrumentation-pg'),
+  ]);
+  const base = endpoint.replace(/\/+$/, '');
   const sdk = new NodeSDK({
     serviceName: `leetkob-${service}`,
-    traceExporter: new OTLPTraceExporter({ url: `${endpoint.replace(/\/+$/, '')}/v1/traces` }),
+    traceExporter: new OTLPTraceExporter({ url: `${base}/v1/traces` }),
+    // The leetkob_* metrics (metrics.ts) and the HTTP server metrics, every 15 s (A8).
+    metricReaders: [
+      new PeriodicExportingMetricReader({
+        exporter: new OTLPMetricExporter({ url: `${base}/v1/metrics` }),
+        exportIntervalMillis: 15_000,
+      }),
+    ],
     instrumentations: [
       // No headers or bodies (the defaults), and the path and query scrubbed.
       new HttpInstrumentation({

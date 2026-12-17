@@ -7,6 +7,7 @@ import type {
 } from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
 import type { LogFields } from '../../../packages/telemetry/src/logger.js';
+import { recordJudgeDuration } from '../../../packages/telemetry/src/metrics.js';
 import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.js';
 
 export interface JudgeWorkerOptions {
@@ -76,8 +77,10 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   let outcome: JudgeOutcome;
   try {
     const result = await inSpan('judge.sandbox', {}, async (span) => {
+      const started = performance.now();
       const judged = await options.judge({ image: options.image, ...task });
       span.setAttribute('leetkob.verdict', judged.status);
+      recordJudgeDuration((performance.now() - started) / 1000, judged.status);
       return judged;
     });
     outcome = toOutcome(result);
