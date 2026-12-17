@@ -214,7 +214,10 @@ it('judging, model calls and verdicts are counted, with no student in any label'
   ]);
   expect((await meters.named('leetkob_model_call_duration_seconds'))[0]?.value).toBe(1);
   const verdicts = Object.fromEntries(
-    (await meters.named('leetkob_verdicts_total')).map((p) => [p.attributes.verdict, p.value]),
+    (await meters.named('leetkob_verdicts_total')).map((p) => [
+      String(p.attributes.verdict),
+      p.value,
+    ]),
   );
   expect(verdicts).toMatchObject({ violation: 1, pass: 1 });
 
