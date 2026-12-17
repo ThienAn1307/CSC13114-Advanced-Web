@@ -18,7 +18,10 @@ const SERVICES = {
     mounts: ['volume pgdata /var/lib/postgresql/data'],
   },
   migrate: { env: ['DATABASE_URL'], networks: ['db'] },
-  api: { env: ['DATABASE_URL', 'JWT_SECRET', 'TRUST_PROXY_IP'], networks: ['db', 'front'] },
+  api: {
+    env: ['DATABASE_URL', 'GIT_SHA', 'JWT_SECRET', 'TRUST_PROXY_IP'],
+    networks: ['db', 'front'],
+  },
   judge: {
     env: ['DATABASE_URL', 'JUDGE_IMAGE'],
     networks: ['db'],

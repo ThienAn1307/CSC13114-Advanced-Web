@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
+import { VersionFooter } from './VersionFooter.js';
 import { request } from './api.js';
 import './style.css';
 
@@ -130,29 +132,32 @@ export function App() {
 
   if (!session)
     return (
-      <main className="login">
-        <div className="brand">
-          LEE<span>TKOB</span>
-        </div>
-        <h1>Welcome back</h1>
-        <p>Sign in to manage your C++ labs.</p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <form onSubmit={login} className="stack">
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button>Sign in</button>
-        </form>
-      </main>
+      <>
+        <main className="login">
+          <div className="brand">
+            LEE<span>TKOB</span>
+          </div>
+          <h1>Welcome back</h1>
+          <p>Sign in to manage your C++ labs.</p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <form onSubmit={login} className="stack">
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="username" required />
+            </label>
+            <label>
+              Password
+              <input name="password" type="password" autoComplete="current-password" required />
+            </label>
+            <button>Sign in</button>
+          </form>
+        </main>
+        <VersionFooter />
+      </>
     );
 
   function createClass(event: FormEvent<HTMLFormElement>) {
@@ -334,7 +339,8 @@ export function App() {
                                 <ul>
                                   {lab.constraints.map((constraint) => (
                                     <li key={constraint.id}>
-                                      {constraint.text} · {constraint.deduction} points
+                                      {constraint.text} · {constraint.deduction} points{' '}
+                                      <ConstraintKind text={constraint.text} />
                                     </li>
                                   ))}
                                 </ul>
@@ -360,7 +366,9 @@ export function App() {
                   )}
                   {session.role === 'ta' && <LabForm onSubmit={createLab} />}
                 </section>
-                {session.role === 'ta' && <ReviewQueue classId={classId} token={session.token} />}
+                {session.role === 'ta' && (
+                  <ReviewQueue classId={classId} token={session.token} labs={labs} />
+                )}
                 {session.role !== 'student' && (
                   <section className="card">
                     <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>
@@ -470,6 +478,7 @@ export function App() {
           </div>
         </div>
       </main>
+      <VersionFooter />
     </>
   );
 }
