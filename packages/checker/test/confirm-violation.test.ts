@@ -67,24 +67,39 @@ describe('a violation stands only when the model says it twice', () => {
     expect(calls.map((c) => c.outcome)).toEqual(['answered', 'answered']);
   });
 
-  it('turns it into unsure when the second call says unsure', async () => {
+  it("keeps the model's own unsure cause when the second call says unsure", async () => {
     const { verdicts } = await run(inTurn(answer('violation'), answer('unsure')));
-    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'unconfirmed' });
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'model-unsure' });
   });
 
-  it('turns it into unsure when the second violation quotes a line that is not in the code', async () => {
+  it('keeps cause evidence-mismatch when the second violation quotes a line that is not in the code', async () => {
     const invented = [{ line: 3, text: 'std::sort(w.begin(), w.end());' }];
     const { verdicts, calls } = await run(
       inTurn(answer('violation'), answer('violation', invented)),
     );
-    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'unconfirmed' });
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'evidence-mismatch' });
     expect(calls.map((c) => c.outcome)).toEqual(['answered', 'evidence-mismatch']);
   });
 
-  it('turns it into unsure when the second call runs out of time', async () => {
+  it('keeps cause timeout when the second call runs out of time', async () => {
     const { verdicts, calls } = await run(inTurn(answer('violation'), never), 50);
-    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'unconfirmed' });
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'timeout' });
     expect(calls.map((c) => c.outcome)).toEqual(['answered', 'timeout']);
+  });
+
+  it('keeps cause model-error when the provider fails on the second call', async () => {
+    const providerDown = () => Promise.reject(new Error('503 UNAVAILABLE'));
+    const { verdicts, calls } = await run(inTurn(answer('violation'), providerDown));
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'model-error' });
+    expect(calls.map((c) => c.outcome)).toEqual(['answered', 'model-error']);
+  });
+
+  it('keeps cause bad-schema when the second answer is not the JSON asked for', async () => {
+    const { verdicts, calls } = await run(
+      inTurn(answer('violation'), 'I think it breaks the rule.'),
+    );
+    expect(verdicts[0]).toMatchObject({ verdict: 'unsure', unsureCause: 'bad-schema' });
+    expect(calls.map((c) => c.outcome)).toEqual(['answered', 'bad-schema']);
   });
 
   it('asks once for a pass', async () => {
