@@ -1,6 +1,6 @@
 import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
-import { classMembers, classes, labTestCases, labs, users } from './schema.js';
+import { classMembers, classes, labConstraints, labTestCases, labs, users } from './schema.js';
 import type { Database } from './submission-data.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -23,6 +23,20 @@ const CASES = [
   { input: '1 2\n', expectedOutput: '3\n' },
   { input: '-7 7\n', expectedOutput: '0\n' },
   { input: '1000000000 1000000000\n', expectedOutput: '2000000000\n' },
+];
+
+/**
+ * One constraint for each path of the checker, so the run measures both: a ban list that the hard
+ * rules decide from the tokens (packages/checker/src/hard-rules.ts), and one only the model can
+ * decide, so each submission needs a model call (counted against the D8 caps, per lab and per
+ * day: a call over a cap is not made, and the verdict is `unsure` with the cause `cost-cap`).
+ */
+const CONSTRAINTS = [
+  { text: 'Do not use `std::sort`.', deductionHundredths: 50 },
+  {
+    text: 'Store a and b in a type wide enough to hold their sum without overflow.',
+    deductionHundredths: 50,
+  },
 ];
 
 const pad = (n: number) => String(n).padStart(3, '0');
@@ -108,6 +122,17 @@ export async function seedLoadStudents(
           id: `00000000-0000-4000-8000-0000000e0${pad(i + 1)}`,
           labId: LOAD.lab,
           position: i + 1,
+          ...c,
+        })),
+      )
+      .onConflictDoNothing();
+    await tx
+      .insert(labConstraints)
+      .values(
+        CONSTRAINTS.map((c, i) => ({
+          id: `00000000-0000-4000-8000-0000000e1${pad(i + 1)}`,
+          labId: LOAD.lab,
+          position: i,
           ...c,
         })),
       )
