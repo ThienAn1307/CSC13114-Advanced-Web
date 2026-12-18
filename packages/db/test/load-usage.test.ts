@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOAD, seedLoadStudents } from '../src/load-seed.js';
 import { formatModelUsage, modelUsage, sinceFlag } from '../src/load-usage.js';
-import { labConstraints, modelCalls, submissions } from '../src/schema.js';
+import { checkJobs, labConstraints, modelCalls, submissions } from '../src/schema.js';
 import { SEED, seed } from '../src/seed.js';
 import { createTestDatabase } from './test-database.js';
 import type { TestDatabase } from './test-database.js';
@@ -73,6 +73,14 @@ async function call(
   });
 }
 
+async function checkJob(submissionId: string, status: 'queued' | 'checking' | 'done') {
+  await database.db.insert(checkJobs).values({
+    submissionId,
+    status,
+    leaseUntil: status === 'checking' ? new Date(Date.now() + 60_000) : null,
+  });
+}
+
 const at = (seconds: number) => new Date(RUN.getTime() + seconds * 1000);
 
 describe('model usage of a load run, counted from the call log', () => {
@@ -102,6 +110,25 @@ describe('model usage of a load run, counted from the call log', () => {
       outcomes: { answered: 2, 'model-error': 1 },
       costNanoUsd: 4000,
       callsWithoutCost: 1,
+      checksPending: 0,
+      neverChecked: 3,
+    });
+  });
+
+  it('counts the checks not finished yet, so the numbers are read only once they are 0', async () => {
+    // The judge marks a submission judged before its check runs (job-queue.ts), so the run can end
+    // while checks still wait for the model; only an AC submission is checked at all (FAQ-04).
+    const run = at(3600);
+    const after = (seconds: number) => new Date(run.getTime() + seconds * 1000);
+    await checkJob(await submission(LOAD.lab, after(1)), 'done');
+    await checkJob(await submission(LOAD.lab, after(2)), 'queued');
+    await checkJob(await submission(LOAD.lab, after(3)), 'checking');
+    await submission(LOAD.lab, after(4));
+
+    expect(await modelUsage(database.db, LOAD.lab, run)).toMatchObject({
+      submissions: 4,
+      checksPending: 2,
+      neverChecked: 1,
     });
   });
 
@@ -115,6 +142,8 @@ describe('model usage of a load run, counted from the call log', () => {
       outcomes: { answered: 77, 'model-error': 4 },
       costNanoUsd: 1_234_567,
       callsWithoutCost: 4,
+      checksPending: 3,
+      neverChecked: 1,
     }).split('\n');
 
     expect(lines).toContain(
@@ -125,12 +154,20 @@ describe('model usage of a load run, counted from the call log', () => {
     expect(lines).toContain(
       'model cost:              $0.001235 (1234567 nano-USD; 4 calls with no cost recorded)',
     );
+    expect(lines).toContain('checks not finished:     3 (run this again until it is 0)');
+    expect(lines).toContain('never checked (not AC):  1');
   });
 
   it('reads --since as a UTC time and refuses anything else', () => {
     expect(sinceFlag(['--since', '2026-12-16T10:05:00.000Z'])).toEqual(RUN);
     expect(sinceFlag(['--since=2026-12-16T10:05:00.000Z'])).toEqual(RUN);
-    for (const bad of [[], ['--since'], ['--since', 'yesterday'], ['--since', '2026-12-16']]) {
+    for (const bad of [
+      [],
+      ['--since'],
+      ['--since', 'yesterday'],
+      ['--since', '2026-12-16'],
+      ['--since', '2026-02-30T00:00:00Z'],
+    ]) {
       expect(() => sinceFlag(bad)).toThrow();
     }
   });
