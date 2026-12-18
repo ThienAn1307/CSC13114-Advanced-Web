@@ -159,7 +159,9 @@ describe('deploy/check-compose.mjs', () => {
   it('alloy mounts its config and its own data, and reads no file of the host', () => {
     const config = JSON.parse(base) as Config;
     expect(
-      config.services.alloy.volumes!.map((mount) => `${mount.type} ${mount.target}`).sort(),
+      config.services.alloy
+        .volumes!.map((mount) => `${String(mount.type)} ${String(mount.target)}`)
+        .sort(),
     ).toEqual(['bind /etc/alloy/config.alloy', 'volume /var/lib/alloy/data']);
     const alloy = readFileSync(join(DEPLOY, 'observability/alloy.config'), 'utf8');
     expect(alloy).not.toMatch(/local\.file_match|loki\.source\.file|\/var\/lib\/docker/);
