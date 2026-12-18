@@ -21,13 +21,13 @@ The whole output of `docker run`, unchanged, including the exit code.
 
 ## Model calls of the run
 
-How many submissions of the run reached the model, and what those calls cost. A student cannot see either (the result never says who proposed a verdict; Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08), so the load container cannot count them. They come from the deployment's call log (`model_calls`, D14): the `reached the model, cost` line of the output above gives the command to run on the server right after the run, with the time to pass it. Paste its output here, unchanged.
+How many submissions of the run reached the model, and what those calls cost. A student cannot see either (the result never says who proposed a verdict; Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08), so the load container cannot count them. They come from the deployment's call log (`model_calls`, D14): the `reached the model, cost` line of the output above gives the command to run on the server after the run, with the time to pass it. The judge marks a submission judged before its check runs, so checks can still be waiting for the model when the run ends: run the command again until `checks not finished` is 0, then paste that output here, unchanged.
 
 ```text
 
 ```
 
-The load lab has two constraints: ``Do not use `std::sort`.``, which the hard rules decide with no model call, and one that only the model can decide, so each submission needs one model call (more when its check job is retried). A call over a cap is not made and the verdict is `unsure` with the cause `cost-cap`: `MAX_MODEL_CALLS_PER_LAB` (default 200) counts every run ever made on the load lab, and `MAX_MODEL_CALLS_PER_DAY` (default 160) counts every lab in the last 24 hours, so compare "reached the model" with "submissions received" before reading the rate limit from it. The cost is the paid list price; the free tier bills $0.
+The load lab has two constraints: ``Do not use `std::sort`.``, which the hard rules decide with no model call, and one that only the model can decide, so each submission needs one model call (more when its check job is retried). A call over a cap is not made and the verdict is `unsure` with the cause `cost-cap`: `MAX_MODEL_CALLS_PER_LAB` (default 200) counts every run ever made on the load lab, and `MAX_MODEL_CALLS_PER_DAY` (default 160) counts every lab in the last 24 hours, and only an AC submission is checked at all (`never checked (not AC)`), so compare "reached the model" with "submissions received" minus "never checked" before reading the rate limit from it. The cost is the paid list price; the free tier bills $0.
 
 ## Dashboard
 

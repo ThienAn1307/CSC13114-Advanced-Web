@@ -117,7 +117,8 @@ describe('model usage of a load run, counted from the call log', () => {
 
   it('counts the checks not finished yet, so the numbers are read only once they are 0', async () => {
     // The judge marks a submission judged before its check runs (job-queue.ts), so the run can end
-    // while checks still wait for the model; only an AC submission is checked at all (FAQ-04).
+    // while checks still wait for the model; only an AC submission is checked at all.
+    // Theo FAQ-04: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-04
     const run = at(3600);
     const after = (seconds: number) => new Date(run.getTime() + seconds * 1000);
     await checkJob(await submission(LOAD.lab, after(1)), 'done');
