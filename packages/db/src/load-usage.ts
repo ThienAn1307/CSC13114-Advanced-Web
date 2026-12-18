@@ -93,8 +93,14 @@ const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 /** `--since 2026-12-16T10:05:00.000Z` or `--since=...`: the time load/run.mjs printed. */
 export function sinceFlag(argv: string[]): Date {
   const index = argv.findIndex((arg) => arg.split('=')[0] === '--since');
-  const arg = index === -1 ? undefined : argv[index]!;
-  const value = arg?.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[index + 1];
+  const arg = argv[index];
+  // With no --since, index is -1 and argv[index + 1] would be the first argument, flag or not.
+  const value =
+    arg === undefined
+      ? undefined
+      : arg.includes('=')
+        ? arg.slice(arg.indexOf('=') + 1)
+        : argv[index + 1];
   const time = value && UTC_TIME.test(value) ? new Date(value) : null;
   // Date rolls 30 February over to 2 March; a time that does not round-trip did not exist.
   if (!time || time.toISOString().slice(0, 19) !== value!.slice(0, 19)) {
