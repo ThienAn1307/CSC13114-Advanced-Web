@@ -2,7 +2,7 @@ import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifyPassword } from '../../../apps/api/src/auth/password.js';
 import { LOAD, loadStudentsFlag, seedLoadStudents } from '../src/load-seed.js';
-import { classMembers, labTestCases, labs, users } from '../src/schema.js';
+import { classMembers, labConstraints, labTestCases, labs, users } from '../src/schema.js';
 import { SEED, seed } from '../src/seed.js';
 import { createTestDatabase } from './test-database.js';
 import type { TestDatabase } from './test-database.js';
@@ -89,6 +89,24 @@ describe('seed --load-students', () => {
       .from(labs)
       .where(and(eq(labs.id, LOAD.lab), eq(labs.classId, LOAD.class)));
     expect(lab!.deadlineAt.getTime()).toBeGreaterThan(later.getTime());
+  });
+
+  it('gives the load lab one hard-rule constraint and one that only the model can check', async () => {
+    await seedLoadStudents(database.db, NOW, 3, PASSWORD);
+    await seedLoadStudents(database.db, NOW, 3, PASSWORD);
+
+    const constraints = await database.db
+      .select({ text: labConstraints.text, position: labConstraints.position })
+      .from(labConstraints)
+      .where(eq(labConstraints.labId, LOAD.lab))
+      .orderBy(labConstraints.position);
+    // Seeding twice writes them once.
+    expect(constraints).toHaveLength(2);
+    // packages/checker/src/hard-rules.ts: "Do not use" with names in backticks is a ban list,
+    // decided from the tokens without the model.
+    expect(constraints[0]!.text).toBe('Do not use `std::sort`.');
+    // Any other constraint goes to the model, so the load run makes model calls.
+    expect(constraints[1]!.text).not.toMatch(/^do not (use|call)\b/i);
   });
 
   it('keeps the load lab open for at least 60 days, so a run weeks after seeding is not 409', async () => {
