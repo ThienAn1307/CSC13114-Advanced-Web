@@ -19,7 +19,7 @@ const PULLED = new Set(['postgres', 'alloy']);
 
 // D12: `check` alone has the model key, `judge` alone has the Docker socket, `api` alone signs
 // tokens. D16: `web` alone is reachable from outside, and only `check`, `web` and `alloy` can reach
-// out. D22: `alloy` alone has the Grafana token, and reads the container logs read-only.
+// out. D22: `alloy` alone has the Grafana token, and mounts nothing of the host but its own config.
 const SERVICES = {
   postgres: {
     env: ['POSTGRES_DB', 'POSTGRES_PASSWORD', 'POSTGRES_USER'],

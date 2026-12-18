@@ -687,7 +687,7 @@
       },
       "targets": [
         {
-          "expr": "{service_name=~\"leetkob-(api|judge|check)\"} |= \"$submission\"",
+          "expr": "{service_name=~\"leetkob-(api|judge|check)\"} | submissionId=\"$submission\"",
           "queryType": "range",
           "refId": "A",
           "datasource": {

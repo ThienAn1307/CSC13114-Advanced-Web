@@ -60,7 +60,8 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   }
   if (task.cases.length === 0) {
     const result = await queue.fail(claim, 'lab-has-no-tests');
-    recordSubmissionFailed(ageSeconds(claim));
+    // 'lost': another worker has the row now, and it is the one to count it.
+    if (result === 'failed') recordSubmissionFailed(ageSeconds(claim));
     log('lab-has-no-tests', { submissionId: claim.submissionId, status: result });
     return result;
   }
