@@ -8,7 +8,8 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 
 const SOCKET = '/var/run/docker.sock';
-const LOGS = '/var/lib/docker/containers';
+// Docker's own directory: containers/<id>/config.v2.json holds each container's environment.
+const DOCKER_DATA = '/var/lib/docker';
 // Bind sources are absolute after `docker compose config`; the Alloy config lies in deploy/.
 const ALLOY_CONFIG = 'observability/alloy.config';
 // D22: the only address api, judge and check may send telemetry to.
@@ -60,7 +61,6 @@ const SERVICES = {
     networks: ['egress', 'telemetry'],
     mounts: [
       `bind ${ALLOY_CONFIG} /etc/alloy/config.alloy ro`,
-      `bind ${LOGS} ${LOGS} ro`,
       'volume alloy-data /var/lib/alloy/data',
     ],
   },
@@ -139,7 +139,15 @@ export function composeProblems(config) {
     must(same(ports, allowed.ports ?? []), `${name} publishes the ports ${ports}`);
 
     // A mount is a named volume of this file, the Docker socket for the judge alone, or for alloy
-    // alone its config and the container logs, both read-only.
+    // alone its config, read-only. Nothing binds Docker's own directory, read-only or not: any root
+    // in a container that sees it reads the secrets of every other container (D22).
+    for (const m of service.volumes ?? []) {
+      const source = String(m.source ?? '');
+      must(
+        !(m.type === 'bind' && (source === DOCKER_DATA || source.startsWith(`${DOCKER_DATA}/`))),
+        `${name} binds ${source}: ${DOCKER_DATA} holds every container's environment`,
+      );
+    }
     const mounts = (service.volumes ?? []).map((m) => {
       const source =
         m.type === 'bind' && String(m.source).endsWith(`/deploy/${ALLOY_CONFIG}`)
