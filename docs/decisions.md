@@ -192,17 +192,18 @@ The judge compiles and runs inside the sandbox: one container to compile and a f
 Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose service, `alloy` (Grafana Alloy, image pinned by sha256), runs on the VM:
 
 - It receives OTLP from `api`, `judge` and `check` on an internal network `telemetry`. `startTracing` sends traces and metrics to `http://alloy:4318`.
-- It reads the JSON logs of every container from `/var/lib/docker/containers`, mounted read-only. It never mounts the Docker socket: a socket mounted read-only still serves the whole Docker API.
+- It receives logs the same way. `createLogger` writes each line to stdout, for `docker logs` on the VM, and also sends it over OTLP; only what the logger's field allowlist lets through leaves the VM, and no other container's output does (PostgreSQL's errors can quote a row, and a sandbox runs a student's program).
+- It mounts nothing of the host but its own config file: not the Docker socket, since a socket mounted read-only still serves the whole Docker API, and not `/var/lib/docker/containers`. That directory holds each container's `config.v2.json` with its environment (the model key, the JWT secret, the database password), readable by root in any container that mounts it, and `alloy` is on `egress`. `deploy/check-compose.mjs` refuses a bind under `/var/lib/docker` in any service.
 - It forwards logs, metrics and traces to the Grafana Cloud OTLP endpoint.
 
 `alloy` alone is on both `telemetry` and `egress`, and it gets only `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`. It gets no model key, no database URL and no Docker socket; `deploy/check-compose.mjs` refuses anything more.
 
 `telemetry` is internal, so `judge` can still reach nothing outside the VM (D12). Markers get a Grafana Viewer account, given in `ACCESS.md`, which is never committed; there is no public dashboard.
 
-The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour window. Two conditions alert by email:
+The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour window. A submission the judge gives up on (out of attempts, or a lab with no tests) counts as not within 60 seconds, so a broken sandbox lowers the ratio. Two conditions alert by email:
 
 - the ratio is below 95% for 5 minutes;
-- `leetkob_queue_oldest_age_seconds` is above 60.
+- `leetkob_queue_oldest_age_seconds{queue="judge"}` is above 60 for 1 minute. The `check` queue is left out: at 15 model calls per minute (D8) it is expected to wait longer than that under load.
 
 A synthetic check calls `/v1/version` every 5 minutes and emails all three of us after 2 failures in a row.
 
