@@ -26,11 +26,14 @@ groups:
         annotations:
           summary: Fewer than 95% of submissions got a judge result within 60 s over the last hour.
       - alert: QueueOldestJobTooOld
-        expr: max by (queue) (leetkob_queue_oldest_age_seconds) > 60
+        # The judge queue only: at 15 model calls a minute (D8) the check queue is expected to wait
+        # longer than this under load.
+        expr: max(leetkob_queue_oldest_age_seconds{queue="judge"}) > 60
+        for: 1m
         labels:
           severity: page
         annotations:
-          summary: The oldest job in the {{ $labels.queue }} queue has waited more than 60 s.
+          summary: The oldest submission in the judge queue has waited more than 60 s.
       - alert: MetricsMissing
         expr: absent(leetkob_queue_depth)
         for: 5m
