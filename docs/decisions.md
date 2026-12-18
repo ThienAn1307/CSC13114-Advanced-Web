@@ -198,7 +198,7 @@ Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose 
 
 `alloy` alone is on both `telemetry` and `egress`, and it gets only `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`. It gets no model key, no database URL and no Docker socket; `deploy/check-compose.mjs` refuses anything more.
 
-`telemetry` is internal, so `judge` can still reach nothing outside the VM (D12). Markers get a Grafana Viewer account, given in `ACCESS.md`, which is never committed; there is no public dashboard.
+`telemetry` is internal, so `judge` still cannot open a connection to anything outside the VM (D12): the one way its telemetry leaves is as OTLP to `alloy`, which forwards it. Markers get a Grafana Viewer account, given in `ACCESS.md`, which is never committed; there is no public dashboard.
 
 The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour window. A submission the judge gives up on (out of attempts, or a lab with no tests) counts as not within 60 seconds, so a broken sandbox lowers the ratio. Two conditions alert by email:
 
