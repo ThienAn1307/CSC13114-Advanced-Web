@@ -143,6 +143,41 @@ describe('load report', () => {
     expect(text).toMatch(/server-side.*2026-12-16T10:00:00\.390Z \(spread 350 ms\)/);
   });
 
+  it('names the server-side command that counts the model calls of this run, and from when', () => {
+    // A student cannot see whether a check reached the model or what it cost (FAQ-08), so the
+    // report gives the command that reads the call log, from 10 s before the first 202 received.
+    const received = (ms) => new Date(T0 + ms).toISOString();
+    const events = [
+      { type: 'send', student: 's1', key: 'k1', at: T0, status: 429 },
+      {
+        type: 'send',
+        student: 's1',
+        key: 'k1',
+        at: T0,
+        status: 202,
+        id: 'a',
+        receivedAt: received(5 * SECOND),
+      },
+      {
+        type: 'send',
+        student: 's2',
+        key: 'k2',
+        at: T0,
+        status: 202,
+        id: 'b',
+        receivedAt: received(15 * SECOND),
+      },
+    ];
+
+    const summary = summarize(events);
+
+    expect(summary.modelUsageSince).toBe('2026-12-16T09:59:55.000Z');
+    expect(formatSummary(summary)).toContain(
+      'npm run load-usage --workspace @leetkob/db -- --since 2026-12-16T09:59:55.000Z',
+    );
+    expect(formatSummary(summarize([]))).toMatch(/reached the model.*no submission accepted/);
+  });
+
   it('the duplicate check counts only the lists it could read', () => {
     const events = [
       { type: 'list', student: 's1', at: T0, status: 200, extraIds: [], verdict: 'AC' },
