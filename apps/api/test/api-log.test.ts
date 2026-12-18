@@ -10,6 +10,7 @@ import { createLogger } from '../../../packages/telemetry/src/logger.js';
 import { createApp } from '../src/app.js';
 import { logRequests } from '../src/main.js';
 import { FakeSubmissionData, LAB_ID, STUDENT_ID } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const signingMaterial = randomBytes(32).toString('hex');
 const data = new FakeSubmissionData();
@@ -44,7 +45,7 @@ beforeAll(async () => {
     log,
   });
   logRequests(app, log);
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   port = Number(new URL(await app.getUrl()).port);
 });
 afterAll(async () => {

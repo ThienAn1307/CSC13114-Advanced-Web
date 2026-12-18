@@ -1,7 +1,7 @@
 import { context } from '@opentelemetry/api';
 import { check } from '../../../packages/checker/src/check.ts';
 import type { Constraint, Verdict } from '../../../packages/checker/src/check.ts';
-import { banListNames } from '../../../packages/checker/src/hard-rules.ts';
+import { banListNames, decideBanList } from '../../../packages/checker/src/hard-rules.ts';
 import type { Model } from '../../../packages/checker/src/model.ts';
 import type { CheckQueue, CheckTask, Claim } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
@@ -49,13 +49,16 @@ async function checkOne(
     source: task.source,
     identity: identityOf(task.student),
   };
-  // A ban list is decided by the hard rules whatever the model; check() never calls it for one.
+  // A ban list goes to the hard rules first. What they decide stands whatever the model, and
+  // check() never calls it then. What they cannot decide (`##` in a macro can spell a banned name)
+  // goes on to the model below, as check() does.
   if (banListNames(constraint.text) !== null) {
-    return inSpan('checker.hard_rules', {}, async (span) => {
-      const verdict = (await check(input, { modelOff: true })).verdicts[0]!;
-      span.setAttribute('leetkob.verdict', verdict.verdict);
-      return verdict;
+    const decided = await inSpan('checker.hard_rules', {}, (span) => {
+      const byRule = decideBanList(constraint.text, task.source);
+      span.setAttribute('leetkob.verdict', byRule?.verdict ?? 'undecided');
+      return Promise.resolve(byRule);
     });
+    if (decided !== null) return (await check(input, { modelOff: true })).verdicts[0]!;
   }
   if (!model) return (await check(input, { modelOff: true })).verdicts[0]!;
 

@@ -9,6 +9,7 @@ import { createApp } from '../src/app.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresSubmissionData } from '../src/postgres-submission-data.js';
 import { PostgresStudentSubmissions } from '../src/submissions/postgres-student-submissions.js';
+import { listenForFetch } from './listen.js';
 
 const secret = randomBytes(32).toString('hex');
 const submissionId = randomUUID();
@@ -48,7 +49,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     studentSubmissions: new PostgresStudentSubmissions(database.db),
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
