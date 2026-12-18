@@ -161,6 +161,8 @@ describe('one word of the name, alone in a string', () => {
     ['puts("say \\"an\\" now");', 'puts("say \\"<STUDENT_NAME>\\" now");'],
     ['printf("%s", an); puts("AN");', 'printf("%s", an); puts("<STUDENT_NAME>");'],
     ['puts("by An <STUDENT>");', 'puts("by <STUDENT_NAME> <STUDENT>");'],
+    ['puts("\\nAn");', 'puts("\\n<STUDENT_NAME>");'],
+    ['if (c == \'"\') puts("An");', 'if (c == \'"\') puts("<STUDENT_NAME>");'],
   ])('is replaced in %s', (source, expected) => {
     expect(line(source)).toBe(expected);
   });
