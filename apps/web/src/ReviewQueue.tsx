@@ -210,6 +210,7 @@ function ReviewItem({
       <h3>
         {proposal.labTitle}: {proposal.constraint}
       </h3>
+      <p className="review-status">{proposal.decision ? 'Reviewed' : 'Not reviewed'}</p>
       <p>
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
       </p>
@@ -368,6 +369,13 @@ export function ReviewQueue({
   return (
     <section className="card">
       <h2>Review queue</h2>
+      {loaded && items.length > 0 && (
+        <p>
+          <strong>
+            Not reviewed: {items.filter((item) => !item.decision).length} of {items.length}
+          </strong>
+        </p>
+      )}
       <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
       <div>
         <button type="button" className="secondary" onClick={() => void load()}>
