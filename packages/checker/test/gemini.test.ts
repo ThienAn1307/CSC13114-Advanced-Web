@@ -79,6 +79,14 @@ describe('the request', () => {
     ]);
   });
 
+  it('asks at temperature 0, so two calls on the same prompt differ as little as they can (D24)', async () => {
+    const { fetch, sent } = fakeFetch(() => answered());
+    await client(fetch).complete({ prompt: 'P', signal: new AbortController().signal });
+    const [{ init }] = sent as [Sent];
+    const body = JSON.parse(init.body as string) as { generationConfig: { temperature?: number } };
+    expect(body.generationConfig.temperature).toBe(0);
+  });
+
   it('never puts the key in the URL or the body', async () => {
     const { fetch, sent } = fakeFetch(() => answered());
     await client(fetch).complete({ prompt: 'p', signal: new AbortController().signal });
