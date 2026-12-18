@@ -219,7 +219,7 @@ describe('deploy/check-compose.mjs', () => {
           target: '/var/lib/docker/containers',
           read_only: true,
         }),
-      /alloy.*mount/,
+      /alloy binds \/var\/lib\/docker/,
     ],
     [
       'anything under /var/lib/docker in api',

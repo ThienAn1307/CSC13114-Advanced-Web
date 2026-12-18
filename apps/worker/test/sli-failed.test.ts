@@ -73,3 +73,9 @@ it('a submission that will be tried again is not counted yet', async () => {
   expect(await judgeOnce({ giveUp: () => Promise.resolve('retry') })).toBe('retry');
   expect(await sli()).toEqual(before);
 });
+
+it('a lab with no tests whose lease was lost is not counted: another worker has the row', async () => {
+  const before = await sli();
+  expect(await judgeOnce({ fail: () => Promise.resolve('lost') }, 0)).toBe('lost');
+  expect(await sli()).toEqual(before);
+});
