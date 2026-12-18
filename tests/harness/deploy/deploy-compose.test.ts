@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -156,6 +156,17 @@ describe('deploy/check-compose.mjs', () => {
     expect(after(change)).toMatch(problem);
   });
   // A8 and D22: Grafana Alloy forwards logs, metrics and traces, and holds nothing else.
+  it('alloy mounts its config and its own data, and reads no file of the host', () => {
+    const config = JSON.parse(base) as Config;
+    expect(
+      config.services.alloy.volumes!.map((mount) => `${mount.type} ${mount.target}`).sort(),
+    ).toEqual(['bind /etc/alloy/config.alloy', 'volume /var/lib/alloy/data']);
+    const alloy = readFileSync(join(DEPLOY, 'observability/alloy.config'), 'utf8');
+    expect(alloy).not.toMatch(/local\.file_match|loki\.source\.file|\/var\/lib\/docker/);
+    // Logs arrive over OTLP with the traces and metrics.
+    expect(alloy).toMatch(/logs\s*=\s*\[otelcol\.processor\.memory_limiter\.out\.input\]/);
+  });
+
   it('sends api, judge and check to alloy, and gives alloy only the Grafana endpoint and token', () => {
     const config = JSON.parse(base) as Config;
     for (const name of ['api', 'judge', 'check'] as const) {
@@ -195,6 +206,26 @@ describe('deploy/check-compose.mjs', () => {
         for (const mount of c.services.alloy.volumes!) delete mount.read_only;
       },
       /alloy.*mount/,
+    ],
+    [
+      // Review of #63: its config.v2.json files hold every container's environment.
+      'the container directory in alloy, read-only',
+      (c) =>
+        c.services.alloy.volumes!.push({
+          type: 'bind',
+          source: '/var/lib/docker/containers',
+          target: '/var/lib/docker/containers',
+          read_only: true,
+        }),
+      /alloy.*mount/,
+    ],
+    [
+      'anything under /var/lib/docker in api',
+      (c) =>
+        (c.services.api.volumes = [
+          { type: 'bind', source: '/var/lib/docker', target: '/host', read_only: true },
+        ]),
+      /\/var\/lib\/docker/,
     ],
     [
       'the Grafana token in api',
