@@ -135,6 +135,8 @@ export const submissions = pgTable(
     claimToken: uuid('claim_token'),
     /** For the TA only: why the row could not be judged. */
     failureCause: text('failure_cause'),
+    /** W3C `traceparent` of the request that enqueued the row (A7); the worker continues it. */
+    traceParent: text('trace_parent'),
   },
   (t) => [
     check('submissions_size_check', sql`${t.sizeBytes} between 1 and 65536`),
@@ -206,6 +208,8 @@ export const checkJobs = pgTable(
     leaseUntil: timestamp('lease_until', ms),
     claimToken: uuid('claim_token'),
     failureCause: text('failure_cause'),
+    /** W3C `traceparent` of the judge run that enqueued the job (A7). */
+    traceParent: text('trace_parent'),
   },
   (t) => [
     check('check_jobs_status_check', sql`${t.status} in ('queued', 'checking', 'done', 'failed')`),
