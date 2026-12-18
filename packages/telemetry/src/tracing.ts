@@ -94,8 +94,8 @@ export async function stopTracing(): Promise<void> {
 }
 
 /**
- * Starts the OpenTelemetry Node SDK for one service: http and pg instrumentation, spans and
- * metrics exported over OTLP/HTTP to `GRAFANA_OTLP_ENDPOINT` (Grafana Alloy on the VM, A8). Without that variable
+ * Starts the OpenTelemetry Node SDK for one service: http and pg instrumentation, spans,
+ * metrics and logs exported over OTLP/HTTP to `GRAFANA_OTLP_ENDPOINT` (Grafana Alloy on the VM, A8). Without that variable
  * nothing is started and nothing fails; the helpers above then do nothing.
  *
  * Call it before the app's own modules are imported (entry files import them dynamically after),
@@ -114,6 +114,8 @@ export async function startTracing(
     { OTLPTraceExporter },
     { OTLPMetricExporter },
     { PeriodicExportingMetricReader },
+    { OTLPLogExporter },
+    { BatchLogRecordProcessor },
     { HttpInstrumentation },
     { PgInstrumentation },
   ] = await Promise.all([
@@ -121,6 +123,8 @@ export async function startTracing(
     import('@opentelemetry/exporter-trace-otlp-proto'),
     import('@opentelemetry/exporter-metrics-otlp-proto'),
     import('@opentelemetry/sdk-metrics'),
+    import('@opentelemetry/exporter-logs-otlp-proto'),
+    import('@opentelemetry/sdk-logs'),
     import('@opentelemetry/instrumentation-http'),
     import('@opentelemetry/instrumentation-pg'),
   ]);
@@ -134,6 +138,10 @@ export async function startTracing(
         exporter: new OTLPMetricExporter({ url: `${base}/v1/metrics` }),
         exportIntervalMillis: 15_000,
       }),
+    ],
+    // The lines createLogger() writes (logger.ts), so Alloy reads no log file of the host (D22).
+    logRecordProcessors: [
+      new BatchLogRecordProcessor({ exporter: new OTLPLogExporter({ url: `${base}/v1/logs` }) }),
     ],
     instrumentations: [
       new HttpInstrumentation(httpConfig),
