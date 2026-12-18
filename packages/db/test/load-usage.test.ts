@@ -168,6 +168,8 @@ describe('model usage of a load run, counted from the call log', () => {
       ['--since', 'yesterday'],
       ['--since', '2026-12-16'],
       ['--since', '2026-02-30T00:00:00Z'],
+      // A time with no --since in front of it is not the flag.
+      ['2026-12-16T10:05:00Z'],
     ]) {
       expect(() => sinceFlag(bad)).toThrow();
     }
