@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { request } from './api.js';
 
@@ -6,6 +6,8 @@ interface Evidence {
   line: number;
   text: string;
 }
+const REFRESH_MS = 10_000;
+
 interface LabRef {
   id: string;
   title: string;
@@ -254,29 +256,49 @@ export function ReviewQueue({
   const [published, setPublished] = useState<Record<string, Published>>({});
   const url = `/v1/classes/${classId}/reviews`;
 
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // Only the newest reload may change the screen: an older answer that arrives late (a slow poll
+  // overtaken by the reload after a save, or one for a class the TA has left) is dropped.
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const sequence = ++latest.current;
+    try {
+      const result = await request<Proposal[]>(url, token);
+      if (sequence !== latest.current) return;
+      setItems(result);
+      setLoaded(true);
+      setLoadError('');
+      setUpdatedAt(new Date());
+    } catch {
+      if (sequence === latest.current) setLoadError('Unable to load the review queue.');
+    }
+  }, [url, token]);
+
   useEffect(() => {
-    let active = true;
+    latest.current += 1;
     setItems([]);
+    setLoaded(false);
+    setLoadError('');
+    setUpdatedAt(null);
     setError('');
     setNotice('');
-    void request<Proposal[]>(url, token)
-      .then((result) => {
-        if (active) setItems(result);
-      })
-      .catch(() => {
-        if (active) setError('Unable to load the review queue.');
-      });
-    return () => {
-      active = false;
-    };
-  }, [url, token]);
+    void load();
+    // New verdicts arrive while the TA watches; a hidden tab does not poll.
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void load();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [url, load]);
 
   async function save(id: string, decision: 'pass' | 'violation', evidence: Evidence[]) {
     setError('');
     setNotice('');
     try {
       await request(`${url}/${id}/decision`, token, { decision, evidence });
-      setItems(await request<Proposal[]>(url, token));
+      await load();
       setNotice('Decision saved.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save the decision.');
@@ -287,6 +309,17 @@ export function ReviewQueue({
     <section className="card">
       <h2>Review queue</h2>
       <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
+      <div>
+        <button type="button" className="secondary" onClick={() => void load()}>
+          Refresh
+        </button>
+        {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}
+      </div>
+      {loadError && (
+        <p className="error" role="alert">
+          {loadError}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -310,12 +343,14 @@ export function ReviewQueue({
               onPublished={(labId, result) =>
                 setPublished((current) => ({ ...current, [labId]: result }))
               }
-              onBlocked={async () => setItems(await request<Proposal[]>(url, token))}
+              onBlocked={load}
             />
           ))}
         </div>
       )}
-      {items.length ? (
+      {!loaded ? (
+        !loadError && <p>Loading…</p>
+      ) : items.length ? (
         items.map((item) => (
           <ReviewItem
             key={item.id}
