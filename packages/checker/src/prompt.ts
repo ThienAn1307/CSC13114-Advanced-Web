@@ -1,7 +1,7 @@
 // The prompt for one (submission, semantic constraint) pair (D14). Line N of the code here is line N
 // of the submission (D15): comments are blanked, never removed, and the identity is replaced in place.
 
-import { blankComments } from './tokenizer.ts';
+import { blankComments, stringLiteralSpans } from './tokenizer.ts';
 
 export interface Identity {
   name?: string;
@@ -100,18 +100,22 @@ function nameWordPattern(identity: Identity): RegExp | null {
   );
 }
 
-/** A character literal or a string literal on one line; a character literal is matched only so `'"'` opens no string. */
-const LITERAL = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g;
-
 /**
  * PA#3 feedback: one word of the name, alone, is a signature too. Inside a string literal, where a
  * student signs, it is replaced; in code it is left, since `an` or `dat` is also an ordinary name.
+ * The tokenizer finds the literals, so a raw string over several lines and `1'000` are read as C++
+ * reads them. A placeholder has no newline, so no line moves (D15).
  */
-function replaceNameWordsInStrings(line: string, pattern: RegExp | null): string {
-  if (!pattern) return line;
-  return line.replace(LITERAL, (literal) =>
-    literal.startsWith('"') ? replaceIdentity(literal, pattern) : literal,
-  );
+function replaceNameWordsInStrings(text: string, pattern: RegExp | null): string {
+  if (!pattern) return text;
+  let result = text;
+  for (const [start, end] of stringLiteralSpans(text).reverse()) {
+    result =
+      result.slice(0, start) +
+      replaceIdentity(result.slice(start, end), pattern) +
+      result.slice(end);
+  }
+  return result;
 }
 
 /** Characters other than LF that a reader may take for the end of a line, for example inside a raw string. */
@@ -123,12 +127,13 @@ const LINE_BREAKS = /[\r\v\f\u0085\u2028\u2029]/g;
  */
 export function promptLines(source: string, identity: Identity = {}): string[] {
   const pattern = identityPattern(identity);
-  const words = nameWordPattern(identity);
-  return blankComments(source)
+  const lines = blankComments(source)
     .replace(/\n$/, '')
     .split('\n')
     .map((line) => line.replace(/\r$/, '').replace(LINE_BREAKS, ' '))
-    .map((line) => replaceNameWordsInStrings(replaceIdentity(line, pattern), words));
+    .map((line) => replaceIdentity(line, pattern));
+  const words = nameWordPattern(identity);
+  return words ? replaceNameWordsInStrings(lines.join('\n'), words).split('\n') : lines;
 }
 
 export function buildPrompt(statement: string, constraintText: string, lines: string[]): string {
