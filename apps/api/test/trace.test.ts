@@ -6,6 +6,7 @@ import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { listenForFetch } from './listen.js';
 import { httpConfig } from '../../../packages/telemetry/src/tracing.js';
 import { memoryTracing, spanText } from '../../../packages/telemetry/test/memory-tracing.js';
 import type { MemoryTracing } from '../../../packages/telemetry/test/memory-tracing.js';
@@ -50,7 +51,7 @@ beforeAll(async () => {
     data: new PostgresSubmissionData(database),
     queue: outboxOnlyQueue,
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 
