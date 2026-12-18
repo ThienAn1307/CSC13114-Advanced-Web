@@ -190,3 +190,34 @@ describe('one word of the name, alone in a string', () => {
     );
   });
 });
+
+describe('one word of the name, in a string the line alone does not close', () => {
+  const lines = (source: string) => promptLines(source, identity);
+
+  it('is replaced on every line of a raw string', () => {
+    expect(lines('puts(R"(\nAuthor: An\n)");\n')).toEqual([
+      'puts(R"(',
+      'Author: <STUDENT_NAME>',
+      ')");',
+    ]);
+    expect(lines('puts(R"(by An\n)");\n')).toEqual(['puts(R"(by <STUDENT_NAME>', ')");']);
+  });
+
+  it('is replaced in a string continued with a backslash', () => {
+    expect(lines('puts("by An \\\nok");\n')).toEqual(['puts("by <STUDENT_NAME> \\', 'ok");']);
+  });
+
+  it("is replaced after a digit separator such as 1'000", () => {
+    expect(lines('int n = 1\'000; puts("by An, it\'s done");\n')).toEqual([
+      'int n = 1\'000; puts("by <STUDENT_NAME>, it\'s done");',
+    ]);
+  });
+
+  it('leaves code after a raw string closes as it was', () => {
+    expect(lines('auto s = R"(\nhi\n)"; int an = 2; puts("y");\n')).toEqual([
+      'auto s = R"(',
+      'hi',
+      ')"; int an = 2; puts("y");',
+    ]);
+  });
+});
