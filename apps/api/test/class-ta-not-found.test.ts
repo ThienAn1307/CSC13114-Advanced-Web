@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { PostgresMembers } from '../src/classes/postgres-members.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresSubmissionData } from '../src/postgres-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const secret = randomBytes(32).toString('hex');
 let database: TestDatabase;
@@ -32,7 +33,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     members: new PostgresMembers(database.db),
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 
