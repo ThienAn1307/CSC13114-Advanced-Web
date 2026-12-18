@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { PostgresReviewQueue } from '../src/review-queue.js';
@@ -11,8 +10,15 @@ const DAY = 86_400_000;
 
 useTestDatabase();
 
-async function student(displayName: string): Promise<string> {
-  const id = randomUUID();
+/**
+ * Fixed ids, in the opposite order to the names: Zoe's id sorts before Anh's, so if the queue
+ * stopped sorting by name, the id tie-break would put Zoe first and the test would fail every
+ * run. With random ids it would pass half the time.
+ */
+const ZOE_ID = '00000000-0000-4000-8000-0000000f0001';
+const ANH_ID = '00000000-0000-4000-8000-0000000f0002';
+
+async function student(id: string, displayName: string): Promise<string> {
   await database.db
     .insert(users)
     .values({ id, email: `${id}@example.test`, displayName, role: 'student' });
@@ -46,8 +52,8 @@ it('the review queue lists items by lab deadline, then student, then constraint 
   // text order ("A loop" < "Use recursion") each give a different list from the one expected.
   const dueLater = await lab('Lab 10', 9);
   const dueFirst = await lab('Lab 2', 2);
-  const zoe = await student('Zoe');
-  const anh = await student('Anh');
+  const zoe = await student(ZOE_ID, 'Zoe');
+  const anh = await student(ANH_ID, 'Anh');
   const reviews = new PostgresReviewQueue(database.db, seeded(3));
 
   for (const { labId, constraintIds } of [dueLater, dueFirst]) {
