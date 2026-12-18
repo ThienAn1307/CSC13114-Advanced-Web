@@ -170,14 +170,19 @@ export async function check(input: CheckInput, options: CheckOptions): Promise<C
         continue;
       }
       // A violation takes points from a student, so it must be said twice: one answer was enough
-      // for five wrongful deductions on the PA#4 held-out set. Anything else from the second call
-      // (pass, unsure, a broken guardrail) leaves the TA an unsure to decide.
+      // for five wrongful deductions on the PA#4 held-out set (D24). A pass the second time is the
+      // model changing its mind: `unconfirmed`. Any other unsure (its own, a broken guardrail, a
+      // timeout, a provider error) keeps its own cause, so the TA sees a flaky provider for what it is.
       const second = await askModel(input, constraint, options.model, options.timeoutMs);
       calls.push(second.call);
+      const confirmed = second.verdict.verdict === 'violation';
+      const changedMind = second.verdict.verdict === 'pass';
       verdicts.push(
-        second.verdict.verdict === 'violation'
+        confirmed
           ? first.verdict
-          : unsure(constraint.id, 'unconfirmed'),
+          : changedMind
+            ? unsure(constraint.id, 'unconfirmed')
+            : second.verdict,
       );
     }
   }
