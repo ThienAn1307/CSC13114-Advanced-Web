@@ -8,6 +8,7 @@ import { createLogger } from '../../../packages/telemetry/src/logger.js';
 import { createApp } from '../src/app.js';
 import { logRequests } from '../src/main.js';
 import { FakeSubmissionData, LAB_ID, STUDENT_ID } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const signingMaterial = randomBytes(32).toString('hex');
@@ -62,7 +63,7 @@ beforeAll(async () => {
     },
   });
   logRequests(app, createLogger('api', sink));
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
