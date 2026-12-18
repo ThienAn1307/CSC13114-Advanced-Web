@@ -139,6 +139,7 @@ const UNSURE_WORDS: Record<string, string> = {
   'evidence-mismatch': "the model's evidence lines do not match the code",
   'evidence-missing': 'the model gave no evidence lines',
   'cost-cap': 'the lab or the deployment has used its model calls',
+  unconfirmed: 'the model found a violation once but not when asked again',
 };
 
 function ReviewItem({
