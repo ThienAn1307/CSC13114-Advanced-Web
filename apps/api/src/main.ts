@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'node:http';
 import type { Request, Response } from 'express';
 import type { Logger } from '../../../packages/telemetry/src/logger.js';
+import { stopTracing } from '../../../packages/telemetry/src/tracing.js';
 import { createApp } from './app.js';
 import type { ApiDependencies } from './app.module.js';
 import { validateConfig } from './config.js';
@@ -57,6 +58,25 @@ export function logRequests(app: INestApplication, log: Logger): void {
   });
 }
 
+/**
+ * On SIGTERM or SIGINT: close Nest, which runs the same hooks as its own shutdown hooks would, then
+ * send the spans and metrics still in memory (A7), then exit. Nest's `enableShutdownHooks()` ends
+ * by signalling the process again, which leaves no moment to flush after the last request.
+ */
+function stopOnSignal(app: INestApplication): void {
+  let stopping = false;
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      if (stopping) return;
+      stopping = true;
+      void app
+        .close()
+        .then(stopTracing)
+        .finally(() => process.exit(0));
+    });
+  }
+}
+
 /** Y's composition root supplies the database adapter; tests supply fakes. */
 export async function bootstrap(
   data: SubmissionData,
@@ -73,6 +93,6 @@ export async function bootstrap(
     ...(log ? { log } : {}),
   });
   if (log) logRequests(app, log);
-  app.enableShutdownHooks();
+  stopOnSignal(app);
   await app.listen(config.port);
 }
