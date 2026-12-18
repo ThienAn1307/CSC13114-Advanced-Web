@@ -4,7 +4,9 @@ import { geminiModel } from '../../../packages/checker/src/gemini.ts';
 import { createDb } from '../../../packages/db/src/client.js';
 import { CheckQueue } from '../../../packages/db/src/job-queue.js';
 import { ModelCallLog } from '../../../packages/db/src/model-calls.js';
+import { readModelSpend, readQueues } from '../../../packages/db/src/telemetry-readings.js';
 import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
+import { observeModelSpend, observeQueues } from '../../../packages/telemetry/src/metrics.ts';
 import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { checkConfig } from './check-config.js';
 import { checkNext } from './check-worker.js';
@@ -16,6 +18,9 @@ const queue = new CheckQueue(handle.db);
 const calls = new ModelCallLog(handle.db);
 const model = config.gemini && geminiModel(config.gemini);
 const log = logLine(createLogger('check'));
+// The gauges read from the database (A8). One process reports them: this worker, of which one runs.
+observeQueues(() => readQueues(handle.db), log);
+observeModelSpend(() => readModelSpend(handle.db), config.maxCallsPerLab, log);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());

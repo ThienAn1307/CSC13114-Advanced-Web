@@ -85,13 +85,15 @@ The internal `front` network reserves `172.31.251.0/24`: Caddy uses `172.31.251.
 
 On the VM, in a clone of this repository, write `deploy/.env` (git ignores it) and give it `chmod 600`:
 
-| Variable                                                                          | Value                                                                             |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`                                                                    | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS. |
-| `POSTGRES_PASSWORD`                                                               | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start) |
-| `JWT_SECRET`                                                                      | `openssl rand -hex 32`                                                            |
-| `GEMINI_API_KEY`                                                                  | the deployment's own free-tier key (D8); only the check service gets it           |
-| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MAX_MODEL_CALLS_PER_DAY`, `MODEL_OFF` | optional, as above                                                                |
+| Variable                                                                          | Value                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                                                                    | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS.                                                                                               |
+| `POSTGRES_PASSWORD`                                                               | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start)                                                                                               |
+| `JWT_SECRET`                                                                      | `openssl rand -hex 32`                                                                                                                                                          |
+| `GEMINI_API_KEY`                                                                  | the deployment's own free-tier key (D8); only the check service gets it                                                                                                         |
+| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MAX_MODEL_CALLS_PER_DAY`, `MODEL_OFF` | optional, as above                                                                                                                                                              |
+| `GRAFANA_OTLP_ENDPOINT`                                                           | Grafana Cloud's OTLP endpoint, ending in `/otlp` (D22); only the alloy service gets it                                                                                          |
+| `GRAFANA_OTLP_TOKEN`                                                              | the base64 `<instance id>:<token>` shown after `Authorization=Basic` on Grafana Cloud's OpenTelemetry page; only alloy gets it. Without these two, alloy runs and sends nothing |
 
 ```bash
 deploy/up.sh          # builds, checks the compose file, migrates, starts; run it again after git pull

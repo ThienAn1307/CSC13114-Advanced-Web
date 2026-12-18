@@ -6,6 +6,7 @@ import type { Model } from '../../../packages/checker/src/model.ts';
 import type { CheckQueue, CheckTask, Claim } from '../../../packages/db/src/job-queue.js';
 import type { ModelCallLog } from '../../../packages/db/src/model-calls.js';
 import type { LogLine } from '../../../packages/telemetry/src/logger.ts';
+import { recordModelCall, recordVerdict } from '../../../packages/telemetry/src/metrics.ts';
 import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.ts';
 
 export interface CheckWorkerOptions {
@@ -83,10 +84,14 @@ async function checkOne(
         if (callId === null) {
           overCap = true;
           span.setAttribute('leetkob.outcome', 'cost-cap');
+          recordModelCall('cost-cap');
           throw new Error('The lab or the deployment has used its model calls.');
         }
+        const started = performance.now();
+        const seconds = () => (performance.now() - started) / 1000;
         try {
           const response = await model.complete(request);
+          recordModelCall('ok', seconds());
           span.setAttributes({
             'gen_ai.usage.input_tokens': response.tokensIn,
             'gen_ai.usage.output_tokens': response.tokensOut,
@@ -97,7 +102,9 @@ async function checkOne(
           }
           return response;
         } catch (error) {
-          span.setAttribute('leetkob.outcome', request.signal.aborted ? 'timeout' : 'error');
+          const outcome = request.signal.aborted ? 'timeout' : 'error';
+          span.setAttribute('leetkob.outcome', outcome);
+          recordModelCall(outcome, seconds());
           throw error;
         }
       }),
@@ -138,6 +145,7 @@ async function checkClaimed(options: CheckWorkerOptions, claim: Claim): Promise<
       verdicts.push(await checkOne(options, claim, task, constraint));
     }
     const stored = await inSpan('verdict.store', {}, () => queue.complete(claim, verdicts));
+    if (stored) for (const { verdict } of verdicts) recordVerdict(verdict);
     log(stored ? 'checked' : 'lost', { submissionId: claim.submissionId, count: verdicts.length });
     return stored ? 'checked' : 'lost';
   } catch {
