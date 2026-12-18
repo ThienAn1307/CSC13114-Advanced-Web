@@ -111,6 +111,13 @@ export function summarize(events) {
   const firstSendAt = firstSends.length ? Math.min(...firstSends) : null;
   const lastSendAt = firstSends.length ? Math.max(...firstSends) : null;
   const firstReceivedAt = firstReceived.length ? Math.min(...firstReceived) : null;
+  // Every 202, retries too, as run.mjs's duplicate check: the run's first submission, with 10 s
+  // of margin, is where the server-side count of model calls starts.
+  const allReceived = events
+    .filter((e) => e.type === 'send' && e.status === 202)
+    .map((e) => Date.parse(e.receivedAt))
+    .filter(Number.isFinite);
+  const usageSince = allReceived.length ? Math.min(...allReceived) - 10_000 : null;
   const lastReceivedAt = firstReceived.length ? Math.max(...firstReceived) : null;
   return {
     loggedIn: loggedIn.size,
@@ -135,6 +142,7 @@ export function summarize(events) {
     firstReceivedAt: iso(firstReceivedAt),
     lastReceivedAt: iso(lastReceivedAt),
     receivedSpreadMs: firstReceivedAt === null ? null : lastReceivedAt - firstReceivedAt,
+    modelUsageSince: iso(usageSince),
   };
 }
 
@@ -168,5 +176,10 @@ export function formatSummary(summary) {
     `last send, client-side:  ${summary.lastSendAt ?? 'n/a'} (spread ${summary.sendSpreadMs ?? 'n/a'} ms)`,
     `first received, server-side (first-attempt 202s): ${summary.firstReceivedAt ?? 'n/a'}`,
     `last received, server-side (first-attempt 202s):  ${summary.lastReceivedAt ?? 'n/a'} (spread ${summary.receivedSpreadMs ?? 'n/a'} ms)`,
+    // A student cannot see whether a check reached the model or its cost; the call log can.
+    // Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
+    summary.modelUsageSince === null
+      ? 'reached the model, cost: n/a (no submission accepted)'
+      : `reached the model, cost: not visible to a student; on the server run\n  npm run load-usage --workspace @leetkob/db -- --since ${summary.modelUsageSince}`,
   ].join('\n');
 }
