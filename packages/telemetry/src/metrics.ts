@@ -34,6 +34,8 @@ interface Instruments {
 }
 
 const SECONDS = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300];
+/** Past the 60 s bound of the SLO (D22), inside the next bucket. */
+const NOT_WITHIN_SLO_SECONDS = 120;
 
 let made: { provider: unknown; instruments: Instruments } | undefined;
 
@@ -80,6 +82,14 @@ export function recordJudgeDuration(seconds: number, verdict: string): void {
 /** A judge result was stored for a submission received `seconds` ago (the SLO's SLI). */
 export function recordSubmissionResult(seconds: number): void {
   instruments().submissionResult.record(seconds);
+}
+
+/**
+ * The judge gave up on a submission for good. The SLI counts it as not within 60 s whatever its
+ * age, or a sandbox that fails fast would leave the ratio at 100%.
+ */
+export function recordSubmissionFailed(seconds: number): void {
+  instruments().submissionResult.record(Math.max(seconds, NOT_WITHIN_SLO_SECONDS));
 }
 
 /** One model call; `seconds` is absent for a call the caps refused before it was made. */
