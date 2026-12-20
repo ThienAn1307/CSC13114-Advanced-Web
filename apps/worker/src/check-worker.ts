@@ -34,7 +34,7 @@ function identityOf({ name, email }: CheckTask['student']) {
   return { name, email, ...(studentId ? { studentId } : {}) };
 }
 
-/** One constraint: the hard rules, else one model call, logged and counted against both caps. */
+/** One constraint: the hard rules, else the model (twice for a violation), each call logged and counted against both caps. */
 async function checkOne(
   options: CheckWorkerOptions,
   claim: Claim,
@@ -61,14 +61,16 @@ async function checkOne(
   }
   if (!model) return (await check(input, { modelOff: true })).verdicts[0]!;
 
-  let callId: string | null = null;
+  // One id per call, in order: a violation is asked twice (check.ts), and each call is logged.
+  const callIds: string[] = [];
   let overCap = false;
   const counted: Model = {
     name: model.name,
     complete: (request) =>
-      // Model, tokens, cost and outcome only: never the prompt, which holds the source (A7).
+      // One span per call, so a violation asked twice shows two. Model, tokens, cost and outcome
+      // only: never the prompt, which holds the source (A7).
       inSpan('model.call', { 'gen_ai.request.model': model.name }, async (span) => {
-        callId = await calls.start(
+        const callId = await calls.start(
           {
             submissionId: claim.submissionId,
             labId: task.labId,
@@ -85,6 +87,7 @@ async function checkOne(
           span.setAttribute('leetkob.outcome', 'cost-cap');
           throw new Error('The lab or the deployment has used its model calls.');
         }
+        callIds.push(callId);
         try {
           const response = await model.complete(request);
           span.setAttributes({
@@ -107,8 +110,11 @@ async function checkOne(
     model: counted,
     timeoutMs: options.timeoutMs,
   });
-  const [call] = result.calls;
-  if (call && callId !== null) await calls.finish(callId, call);
+  // A call the cap refused has no id and comes last, so ids and calls line up from the start.
+  for (const [i, callId] of callIds.entries()) {
+    const call = result.calls[i];
+    if (call) await calls.finish(callId, call);
+  }
   const verdict = result.verdicts[0]!;
   // Theo FAQ-09: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-09
   return overCap ? { ...verdict, unsureCause: 'cost-cap' } : verdict;
