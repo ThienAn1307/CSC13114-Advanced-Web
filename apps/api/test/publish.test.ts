@@ -15,6 +15,7 @@ import { createApp } from '../src/app.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresReviewQueue } from '../src/reviews/postgres-review-queue.js';
 import { FakeSubmissionData } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 useTestDatabase();
 const secret = randomBytes(32).toString('hex');
@@ -63,7 +64,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     reviews: new PostgresReviewQueue(database.db, seeded(1)),
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
