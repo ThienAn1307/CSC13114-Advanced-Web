@@ -59,20 +59,42 @@ export function logRequests(app: INestApplication, log: Logger): void {
 }
 
 /**
- * On SIGTERM or SIGINT: close Nest, which runs the same hooks as its own shutdown hooks would, then
- * send the spans and metrics still in memory (A7), then exit. Nest's `enableShutdownHooks()` ends
- * by signalling the process again, which leaves no moment to flush after the last request.
+ * Close, then send the spans and metrics still in memory (A7), and return the exit code. A step
+ * that fails is logged by a fixed code, never by the error's text (A6), and the next step still
+ * runs: spans of the last requests are worth sending even if a connection would not close.
  */
-function stopOnSignal(app: INestApplication): void {
+export async function shutdown(
+  close: () => Promise<unknown>,
+  flush: () => Promise<unknown>,
+  log?: Logger,
+): Promise<number> {
+  let code = 0;
+  for (const [cause, step] of [
+    ['close', close],
+    ['flush', flush],
+  ] as const) {
+    try {
+      await step();
+    } catch {
+      log?.error('shutdown-failed', { cause });
+      code = 1;
+    }
+  }
+  return code;
+}
+
+/**
+ * On SIGTERM or SIGINT: close Nest, which runs the same hooks as its own shutdown hooks would, then
+ * flush, then exit. Nest's `enableShutdownHooks()` ends by signalling the process again, which
+ * leaves no moment to flush after the last request.
+ */
+function stopOnSignal(app: INestApplication, log?: Logger): void {
   let stopping = false;
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
       if (stopping) return;
       stopping = true;
-      void app
-        .close()
-        .then(stopTracing)
-        .finally(() => process.exit(0));
+      void shutdown(() => app.close(), stopTracing, log).then((code) => process.exit(code));
     });
   }
 }
@@ -93,6 +115,6 @@ export async function bootstrap(
     ...(log ? { log } : {}),
   });
   if (log) logRequests(app, log);
-  stopOnSignal(app);
+  stopOnSignal(app, log);
   await app.listen(config.port);
 }
