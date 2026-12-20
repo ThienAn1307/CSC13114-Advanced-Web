@@ -71,9 +71,10 @@ async function checked(source: string) {
   return { complete, verdict: stored[0]! };
 }
 
-it('a ban list with `##` in the source is sent to the model, once', async () => {
+it('a ban list with `##` in the source is sent to the model', async () => {
   const { complete, verdict } = await checked(PASTED);
-  expect(complete).toHaveBeenCalledTimes(1);
+  // Twice: the fake answers `violation`, and since D24 a violation is asked a second time.
+  expect(complete).toHaveBeenCalledTimes(2);
   expect(verdict).toMatchObject({ verdict: 'violation', decidedBy: 'model' });
   expect(verdict.unsureCause).toBeUndefined();
 });
