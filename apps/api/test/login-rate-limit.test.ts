@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/password.js';
 import { FakeSubmissionData, STUDENT_ID } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 let app: NestExpressApplication;
 let origin: string;
@@ -23,7 +24,7 @@ beforeEach(async () => {
         ),
     },
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 

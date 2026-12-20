@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { FakeSubmissionData, STUDENT_ID } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const secret = randomBytes(32).toString('hex');
 const createClass = vi.fn((code: string, name: string) =>
@@ -32,7 +33,7 @@ beforeAll(async () => {
     queue: { enqueue: () => Promise.resolve() },
     classrooms: { createClass, listClasses },
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
