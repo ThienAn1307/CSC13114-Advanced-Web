@@ -113,6 +113,9 @@ export function geminiModel(options: GeminiOptions): Model {
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
+          // D24: a violation is asked twice; at temperature 0 the second answer differs only
+          // where the model itself is torn, which is where the TA should decide.
+          temperature: 0,
           responseMimeType: 'application/json',
           responseJsonSchema: ANSWER_SCHEMA,
         },
