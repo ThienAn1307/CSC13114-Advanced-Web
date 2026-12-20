@@ -6,6 +6,7 @@ import { validateConfig } from '../src/config.js';
 import type { ApiConfig } from '../src/config.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { FakeSubmissionData } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const COMMIT = '26f1ac6f545c94a0c9183948f0b8ab6b5c3af5db';
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -13,7 +14,7 @@ let app: NestExpressApplication | undefined;
 
 async function versionOf(config: ApiConfig, headers: Record<string, string> = {}) {
   app = await createApp({ config, data: new FakeSubmissionData(), queue: outboxOnlyQueue });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   return fetch(`${await app.getUrl()}/v1/version`, { headers });
 }
 

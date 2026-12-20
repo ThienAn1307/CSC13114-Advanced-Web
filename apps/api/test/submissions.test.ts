@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createApp, MAX_BODY_BYTES } from '../src/app.js';
 import { validateConfig } from '../src/config.js';
 import { FakeSubmissionData, LAB_ID, STUDENT_ID } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 // Ephemeral signing material generated in memory; no real key or .env access.
 const signingMaterial = randomBytes(32).toString('hex');
@@ -69,7 +70,7 @@ beforeAll(async () => {
     data,
     queue: { enqueue },
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
