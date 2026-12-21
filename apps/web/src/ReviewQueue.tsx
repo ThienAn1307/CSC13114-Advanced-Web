@@ -346,11 +346,19 @@ export function ReviewQueue({
     setLoadError('');
     setUpdatedAt(null);
     void load();
-    // New verdicts arrive while the TA watches; a hidden tab does not poll.
-    const timer = setInterval(() => {
+    // New verdicts arrive while the TA watches; a hidden tab does not poll. The browser may also
+    // slow the timer while the window sits behind others, so coming back reloads at once.
+    const reload = () => {
       if (document.visibilityState !== 'hidden') void load();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
+    };
+    const timer = setInterval(reload, REFRESH_MS);
+    window.addEventListener('focus', reload);
+    document.addEventListener('visibilitychange', reload);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', reload);
+      document.removeEventListener('visibilitychange', reload);
+    };
   }, [url, load]);
 
   async function save(id: string, decision: 'pass' | 'violation', evidence: Evidence[]) {
