@@ -1,5 +1,5 @@
 import { and, eq, isNotNull } from 'drizzle-orm';
-import { isLatestSubmission } from './review-sample.js';
+import { isLatestPublishedSubmission } from './published-submission.js';
 import {
   classMembers,
   judgeResults,
@@ -37,7 +37,11 @@ export async function readLabResult(
     )
     .leftJoin(
       submissions,
-      and(eq(submissions.labId, labs.id), eq(submissions.studentId, studentId), isLatestSubmission),
+      and(
+        eq(submissions.labId, labs.id),
+        eq(submissions.studentId, studentId),
+        isLatestPublishedSubmission,
+      ),
     )
     .leftJoin(judgeResults, eq(judgeResults.submissionId, submissions.id))
     .leftJoin(reviewProposals, eq(reviewProposals.submissionId, submissions.id))
