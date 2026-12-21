@@ -13,6 +13,7 @@ import {
   users,
 } from './schema.js';
 import type { Database } from './submission-data.js';
+import { currentTraceParent } from '../../telemetry/src/tracing.js';
 
 /** A row claimed this many times is not tried again (D11). */
 export const MAX_ATTEMPTS = 3;
@@ -24,6 +25,10 @@ export interface Claim {
   submissionId: string;
   token: string;
   attempts: number;
+  /** W3C `traceparent` stored when the job was enqueued (A7); the worker continues that trace. */
+  traceParent?: string | null;
+  /** When the job entered the queue, for the `queue.wait` span. */
+  queuedAt?: Date;
 }
 
 export interface JudgeOutcome {
@@ -99,8 +104,8 @@ export class JudgeQueue {
           attempts: sql`${t.attempts} + 1`,
         })
         .where(eq(t.id, next.id))
-        .returning({ attempts: t.attempts });
-      return { submissionId: next.id, token, attempts: row!.attempts };
+        .returning({ attempts: t.attempts, traceParent: t.traceParent, queuedAt: t.receivedAt });
+      return { submissionId: next.id, token, ...row! };
     });
   }
 
@@ -157,7 +162,10 @@ export class JudgeQueue {
           .values(outcome.tests.map((status, i) => ({ submissionId, position: i + 1, status })));
       }
       // Theo FAQ-04: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-04
-      if (outcome.status === 'AC') await tx.insert(checkJobs).values({ submissionId });
+      // The check job continues the judge's trace (A7), so its spans join the same request.
+      if (outcome.status === 'AC') {
+        await tx.insert(checkJobs).values({ submissionId, traceParent: currentTraceParent() });
+      }
       return true;
     });
   }
@@ -233,8 +241,8 @@ export class CheckQueue {
           attempts: sql`${t.attempts} + 1`,
         })
         .where(eq(t.submissionId, next.id))
-        .returning({ attempts: t.attempts });
-      return { submissionId: next.id, token, attempts: row!.attempts };
+        .returning({ attempts: t.attempts, traceParent: t.traceParent, queuedAt: t.createdAt });
+      return { submissionId: next.id, token, ...row! };
     });
   }
 
