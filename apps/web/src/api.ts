@@ -1,3 +1,13 @@
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly title: string,
+    readonly detail: string,
+  ) {
+    super(detail || title || 'The request could not be completed.');
+  }
+}
+
 export async function request<T>(
   path: string,
   token?: string,
@@ -14,9 +24,14 @@ export async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) {
-    const problem = (await response.json().catch(() => ({}))) as { detail?: unknown };
-    throw new Error(
-      typeof problem.detail === 'string' ? problem.detail : 'The request could not be completed.',
+    const problem = (await response.json().catch(() => ({}))) as {
+      title?: unknown;
+      detail?: unknown;
+    };
+    throw new ApiError(
+      response.status,
+      typeof problem?.title === 'string' ? problem.title : '',
+      typeof problem?.detail === 'string' ? problem.detail : '',
     );
   }
   return response.json() as Promise<T>;
