@@ -92,13 +92,13 @@ it('an action button is disabled while its request runs', async () => {
   fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Lab class' } });
   fireEvent.submit(form);
   fireEvent.submit(form);
-  expect(
-    (within(form).getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled,
-  ).toBe(true);
+  expect(within(form).getByRole<HTMLButtonElement>('button', { name: 'Saving…' }).disabled).toBe(
+    true,
+  );
   expect(calls.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   resolve(reply({ id: 'new-class' }));
   expect(await within(form.closest('section')!).findByText('Class created.')).toBeTruthy();
-  expect((within(form).getByLabelText('Class code') as HTMLInputElement).value).toBe('');
+  expect(within(form).getByLabelText<HTMLInputElement>('Class code').value).toBe('');
 });
 
 it('after Add member the card lists the added email', async () => {
