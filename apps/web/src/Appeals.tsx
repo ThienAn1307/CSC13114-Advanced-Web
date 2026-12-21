@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { request } from './api.js';
+import { ApiError, request } from './api.js';
 
 export interface AppealView {
   appealId: string;
@@ -150,8 +150,10 @@ function Queue({ token, classId }: TaProps) {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState('');
 
-  function refresh() {
+  function refresh(message = '') {
+    setConflict(message);
     setLoading(true);
     setRevision((value) => value + 1);
   }
@@ -188,6 +190,9 @@ function Queue({ token, classId }: TaProps) {
       const body = action === 'reopen' ? { reason } : { decision: action, reason };
       await request(`/v1/appeals/${appealId}/${route}`, token, body);
       refresh();
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.status !== 409) throw cause;
+      refresh(problem(cause));
     } finally {
       setSaving(false);
     }
@@ -196,10 +201,20 @@ function Queue({ token, classId }: TaProps) {
   return (
     <section className="card" aria-busy={loading}>
       <h2>Appeals ({rows.filter((row) => row.status === 'pending').length} pending)</h2>
-      <button className="secondary" type="button" disabled={loading || saving} onClick={refresh}>
+      <button
+        className="secondary"
+        type="button"
+        disabled={loading || saving}
+        onClick={() => refresh()}
+      >
         Refresh
       </button>
       {loading && <p>Loading appeals…</p>}
+      {conflict && (
+        <p className="error" role="alert">
+          {conflict}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -280,7 +295,10 @@ function TaItem({
       </h3>
       <p className="preformatted">{row.constraintText}</p>
       <p>
-        TA decision: {row.decision} · {row.decision === 'pass' ? 'Deduction removed' : deduction}
+        TA decision:{' '}
+        {row.decision === 'pass'
+          ? 'Requirement met · Deduction removed'
+          : `Violation confirmed · ${deduction}`}
       </p>
       {row.evidence.length > 0 && (
         <ul>
