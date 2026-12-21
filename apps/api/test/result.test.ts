@@ -7,6 +7,7 @@ import {
   labs,
   labConstraints,
   reviewProposals,
+  submissions,
 } from '../../../packages/db/src/schema.js';
 import { SEED } from '../../../packages/db/src/seed.js';
 import {
@@ -20,6 +21,7 @@ import { createApp } from '../src/app.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresReviewQueue } from '../src/reviews/postgres-review-queue.js';
 import { FakeSubmissionData } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 useTestDatabase();
 const secret = randomBytes(32).toString('hex');
@@ -50,7 +52,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     reviews,
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
@@ -164,6 +166,19 @@ describe('GET /v1/labs/:labId/result', () => {
       mark: 0,
       constraints: [],
     });
+  });
+
+  it('a submission after Publish does not change the published result', async () => {
+    const { labId, submissionId, publishedAt } = await published();
+    const later = await submit(labId, 0, studentId);
+    await database.db
+      .update(submissions)
+      .set({ receivedAt: new Date(Date.parse(publishedAt) + 1_000) })
+      .where(eq(submissions.id, later));
+
+    const response = await getResult(labId);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ submissionId, mark: 950 });
   });
 
   it("never carries the model's verdict, its reason, who proposed it or the cause of an unsure", async () => {

@@ -10,6 +10,7 @@ import {
   labs,
   reviewDecisionEvents,
   reviewProposals,
+  submissions,
   users,
 } from '../src/schema.js';
 import { SEED } from '../src/seed.js';
@@ -34,7 +35,14 @@ async function example(
 ) {
   const { labId, constraintIds } = await newLab(options.pair ? 2 : 1);
   const submissionId = await submit(labId, 1000, studentId);
-  if (options.stale) await submit(labId, 0, studentId);
+  const beforePublish = async (id: string, offset: number) => {
+    await database.db
+      .update(submissions)
+      .set({ receivedAt: new Date(publishedAt.getTime() - offset) })
+      .where(eq(submissions.id, id));
+  };
+  await beforePublish(submissionId, 2_000);
+  if (options.stale) await beforePublish(await submit(labId, 0, studentId), 1_000);
   await database.db
     .update(labConstraints)
     .set({ deductionHundredths: options.pair ? 600 : 50 })

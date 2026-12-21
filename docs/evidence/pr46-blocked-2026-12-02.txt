@@ -1,0 +1,14 @@
+captured 2026-12-02T08:38:12Z
+PR #46 https://github.com/ThienAn1307/CSC13114-Advanced-Web/pull/46
+{"head":"8fc7461","mergeStateStatus":"BLOCKED","mergeable":"MERGEABLE","number":46,"reviewDecision":"APPROVED","reviews":[{"author":"d1nhnguyen","commit":"8fc7461","state":"APPROVED"}]}
+-- checks --
+checker-real-model fail 4m32s https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/46839725106/job/143316947981
+checker-model-off pass 29s https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/46839725106/job/143316947553
+gates pass 1m27s https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/46839725106/job/143316947170
+sandbox pass 56s https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/46839725106/job/143316947626
+-- required contexts --
+gates, checker-model-off, sandbox, checker-real-model
+-- merge attempt refused? --
+X Pull request ThienAn1307/CSC13114-Advanced-Web#46 is not mergeable: the base branch policy prohibits the merge.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+To use administrator privileges to immediately merge the pull request, add the `--admin` flag.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { request } from './api.js';
 
@@ -6,9 +6,22 @@ interface Evidence {
   line: number;
   text: string;
 }
+const REFRESH_MS = 10_000;
+
+interface LabRef {
+  id: string;
+  title: string;
+}
+/** The 200 body of POST /v1/labs/{labId}/publish (docs/contract/post-lab-publish.md, section 4). */
+interface Published {
+  publishedAt: string;
+  decisions: number;
+  deductedConstraints: number;
+}
 interface Proposal {
   id: string;
   submissionId: string;
+  labId: string;
   studentName?: string;
   labTitle: string;
   constraint: string;
@@ -29,38 +42,169 @@ interface Proposal {
   }[];
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+function PublishRow({
+  lab,
+  token,
+  published,
+  onPublished,
+  onBlocked,
+}: {
+  lab: LabRef;
+  token: string;
+  published: Published | undefined;
+  onPublished: (labId: string, result: Published) => void;
+  onBlocked: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function publish() {
+    setBusy(true);
+    setError('');
+    try {
+      onPublished(lab.id, await request<Published>(`/v1/labs/${lab.id}/publish`, token, {}));
+      setConfirming(false);
+    } catch (cause) {
+      // A 409 publish-blocked detail already names both counts (publish.controller.ts).
+      setError(cause instanceof Error ? cause.message : 'Unable to publish the lab.');
+      setConfirming(false);
+      await onBlocked().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack" role="group" aria-label={lab.title}>
+      <strong>{lab.title}</strong>
+      {published ? (
+        <p className="notice" role="status">
+          Published at {new Date(published.publishedAt).toLocaleString()} ·{' '}
+          {plural(published.decisions, 'decision')},{' '}
+          {plural(published.deductedConstraints, 'deduction')}.
+        </p>
+      ) : confirming ? (
+        <div className="stack">
+          <p>Grades become final, students can read them, and the lab takes no more submissions.</p>
+          <div>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </button>
+            <button type="button" disabled={busy} onClick={() => void publish()}>
+              {busy ? 'Publishing…' : 'Confirm publish'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button
+            type="button"
+            className="secondary"
+            aria-label={`Publish ${lab.title}`}
+            onClick={() => setConfirming(true)}
+          >
+            Publish
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const VERDICT_WORDS = { pass: 'Pass', violation: 'Violation', unsure: 'Unsure' } as const;
+const DECIDED_BY_WORDS: Record<string, string> = {
+  model: 'by the model',
+  'hard-rule': 'by a hard rule',
+  guardrail: 'by a guardrail',
+};
+const UNSURE_WORDS: Record<string, string> = {
+  'model-off': 'the model is turned off',
+  'model-unsure': 'the model was not sure',
+  'model-error': 'the model call failed',
+  timeout: 'the model call hit its timeout',
+  'bad-schema': 'the model answered in the wrong format',
+  'evidence-mismatch': "the model's evidence lines do not match the code",
+  'evidence-missing': 'the model gave no evidence lines',
+  'cost-cap': 'the lab or the deployment has used its model calls',
+  unconfirmed: 'the model found a violation once but not when asked again',
+};
+
 function ReviewItem({
   proposal,
   save,
+  locked,
 }: {
   proposal: Proposal;
+  /** Saves the decision and reloads the queue; throws when the server refuses. */
   save: (id: string, decision: 'pass' | 'violation', evidence: Evidence[]) => Promise<void>;
+  locked: boolean;
 }) {
   const [decision, setDecision] = useState('');
-  const [lineNumbers, setLineNumbers] = useState('');
+  const [lineNumbers, setLineNumbers] = useState(() =>
+    proposal.evidence.map((item) => item.line).join(', '),
+  );
+  const [lineError, setLineError] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
   const lines = proposal.source.split('\n');
+  const lineErrorId = `line-error-${proposal.id}`;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  /** The first problem with the typed line numbers, in words, or '' when they are fine. */
+  function lineProblem(values: string[]): string {
+    if (decision === 'violation' && values.length === 0)
+      return 'A violation needs at least one source line.';
+    const wrong = values.find((value) => {
+      const line = Number(value);
+      return !/^\d+$/.test(value) || !Number.isSafeInteger(line) || line < 1 || line > lines.length;
+    });
+    return wrong === undefined
+      ? ''
+      : `Line ${wrong} is not in the source (lines 1 to ${lines.length}).`;
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (decision !== 'pass' && decision !== 'violation') return;
-    const values = lineNumbers.trim() ? lineNumbers.split(',').map((value) => value.trim()) : [];
-    const numbers = values.map(Number);
-    if (
-      (decision === 'violation' && numbers.length === 0) ||
-      values.some((value) => !/^\d+$/.test(value)) ||
-      numbers.some((line) => !Number.isSafeInteger(line) || line < 1 || line > lines.length)
-    ) {
-      setError('Provide valid source line numbers for a violation.');
-      return;
-    }
+    // A pass confirms nothing in the code: prefilled lines would reach the student's result.
+    const values =
+      decision === 'violation' && lineNumbers.trim()
+        ? lineNumbers.split(',').map((value) => value.trim())
+        : [];
+    const problem = lineProblem(values);
+    setLineError(problem);
     setError('');
-    void save(
-      proposal.id,
-      decision,
-      numbers.map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
-    );
+    setNotice('');
+    if (problem) return;
+    setSaving(true);
+    try {
+      await save(
+        proposal.id,
+        decision,
+        values.map(Number).map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
+      );
+      setNotice('Decision saved.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save the decision.');
+    } finally {
+      setSaving(false);
+    }
   }
+
+  const deduction = `${proposal.deduction} point${proposal.deduction === 1 ? '' : 's'}`;
 
   return (
     <article className="review-item">
@@ -71,10 +215,13 @@ function ReviewItem({
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
       </p>
       <p>
-        Proposed: <strong>{proposal.verdict}</strong> · {proposal.decidedBy} · Deduction:{' '}
-        {proposal.deduction} points
+        Proposed: {VERDICT_WORDS[proposal.verdict]},{' '}
+        {DECIDED_BY_WORDS[proposal.decidedBy] ?? `by ${proposal.decidedBy}`}
+        {proposal.verdict !== 'pass' && ` · Deduction: ${deduction}`}
       </p>
-      {proposal.unsureCause && <p>Unsure: {proposal.unsureCause}</p>}
+      {proposal.unsureCause && (
+        <p>Unsure because {UNSURE_WORDS[proposal.unsureCause] ?? proposal.unsureCause}.</p>
+      )}
       {proposal.reason && <p>{proposal.reason}</p>}
       {proposal.evidence.length > 0 && (
         <ul>
@@ -115,12 +262,7 @@ function ReviewItem({
         <summary>Submission source</summary>
         <pre>{lines.map((line, index) => `${index + 1}: ${line}`).join('\n')}</pre>
       </details>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <form className="stack" onSubmit={submit}>
+      <form className="stack" onSubmit={(event) => void submit(event)}>
         <label>
           Decision
           <select value={decision} onChange={(event) => setDecision(event.target.value)}>
@@ -135,65 +277,131 @@ function ReviewItem({
             value={lineNumbers}
             onChange={(event) => setLineNumbers(event.target.value)}
             placeholder="For example, 2, 5"
+            aria-invalid={lineError !== ''}
+            aria-describedby={lineError ? lineErrorId : undefined}
           />
         </label>
-        <button disabled={!decision}>Save decision</button>
+        {lineError && (
+          <p className="error" role="alert" id={lineErrorId}>
+            {lineError}
+          </p>
+        )}
+        {locked && <p>Lab published: decisions are final.</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        <button disabled={!decision || locked || saving}>
+          {saving ? 'Saving…' : 'Save decision'}
+        </button>
       </form>
     </article>
   );
 }
 
-export function ReviewQueue({ classId, token }: { classId: string; token: string }) {
+export function ReviewQueue({
+  classId,
+  token,
+  labs = [],
+}: {
+  classId: string;
+  token: string;
+  labs?: LabRef[];
+}) {
   const [items, setItems] = useState<Proposal[]>([]);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [published, setPublished] = useState<Record<string, Published>>({});
   const url = `/v1/classes/${classId}/reviews`;
 
-  useEffect(() => {
-    let active = true;
-    setItems([]);
-    setError('');
-    setNotice('');
-    void request<Proposal[]>(url, token)
-      .then((result) => {
-        if (active) setItems(result);
-      })
-      .catch(() => {
-        if (active) setError('Unable to load the review queue.');
-      });
-    return () => {
-      active = false;
-    };
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  // Only the newest reload may change the screen: an older answer that arrives late (a slow poll
+  // overtaken by the reload after a save, or one for a class the TA has left) is dropped.
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const sequence = ++latest.current;
+    try {
+      const result = await request<Proposal[]>(url, token);
+      if (sequence !== latest.current) return;
+      setItems(result);
+      setLoaded(true);
+      setLoadError('');
+      setUpdatedAt(new Date());
+    } catch {
+      if (sequence === latest.current) setLoadError('Unable to load the review queue.');
+    }
   }, [url, token]);
 
+  useEffect(() => {
+    latest.current += 1;
+    setItems([]);
+    setLoaded(false);
+    setLoadError('');
+    setUpdatedAt(null);
+    void load();
+    // New verdicts arrive while the TA watches; a hidden tab does not poll.
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void load();
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [url, load]);
+
   async function save(id: string, decision: 'pass' | 'violation', evidence: Evidence[]) {
-    setError('');
-    setNotice('');
-    try {
-      await request(`${url}/${id}/decision`, token, { decision, evidence });
-      setItems(await request<Proposal[]>(url, token));
-      setNotice('Decision saved.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to save the decision.');
-    }
+    await request(`${url}/${id}/decision`, token, { decision, evidence });
+    await load();
   }
 
   return (
     <section className="card">
       <h2>Review queue</h2>
       <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
-      {error && (
+      <div>
+        <button type="button" className="secondary" onClick={() => void load()}>
+          Refresh
+        </button>
+        {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}
+      </div>
+      {loadError && (
         <p className="error" role="alert">
-          {error}
+          {loadError}
         </p>
       )}
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
+      {labs.length > 0 && (
+        <div className="stack">
+          <h3>Publish</h3>
+          <p>The server refuses while any verdict has no TA decision.</p>
+          {labs.map((lab) => (
+            <PublishRow
+              key={lab.id}
+              lab={lab}
+              token={token}
+              published={published[lab.id]}
+              onPublished={(labId, result) =>
+                setPublished((current) => ({ ...current, [labId]: result }))
+              }
+              onBlocked={load}
+            />
+          ))}
+        </div>
       )}
-      {items.length ? (
-        items.map((item) => <ReviewItem key={item.id} proposal={item} save={save} />)
+      {!loaded ? (
+        !loadError && <p>Loading…</p>
+      ) : items.length ? (
+        items.map((item) => (
+          <ReviewItem
+            key={item.id}
+            proposal={item}
+            save={save}
+            locked={published[item.labId] !== undefined}
+          />
+        ))
       ) : (
         <p>No proposals to review.</p>
       )}
