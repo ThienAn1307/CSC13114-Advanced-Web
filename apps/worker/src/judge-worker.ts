@@ -1,3 +1,4 @@
+import { context } from '@opentelemetry/api';
 import type {
   Claim,
   JudgeOutcome,
@@ -5,6 +6,8 @@ import type {
   JudgeTask,
 } from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
+import type { LogLine } from '../../../packages/telemetry/src/logger.js';
+import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.js';
 
 export interface JudgeWorkerOptions {
   queue: JudgeQueue;
@@ -15,7 +18,8 @@ export interface JudgeWorkerOptions {
   heartbeatMs: number;
   /** How long a submission waits after an error before the next try. */
   retryMs: number;
-  log: (line: string) => void;
+  /** One line: a fixed message, and only ids, codes and numbers in `fields` (A6). */
+  log: LogLine;
 }
 
 export type JudgeStep = 'idle' | 'judged' | 'retry' | 'failed' | 'lost';
@@ -32,10 +36,16 @@ function toOutcome(result: JudgeResult): JudgeOutcome {
 
 /** Claims one submission, judges it in the sandbox and stores the result (D11, D12). */
 export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep> {
-  const { queue, log } = options;
-  const claim = await queue.claim(options.leaseMs);
+  const claim = await options.queue.claim(options.leaseMs);
   if (!claim) return 'idle';
+  // The trace of the request that enqueued the row, read from the row (A7).
+  const parent = contextFrom(claim.traceParent);
+  recordWait('queue.wait', parent, claim.queuedAt);
+  return context.with(parent, () => judgeClaimed(options, claim));
+}
 
+async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<JudgeStep> {
+  const { queue, log } = options;
   let task: JudgeTask;
   try {
     task = await queue.task(claim.submissionId);
@@ -45,7 +55,7 @@ export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep>
   }
   if (task.cases.length === 0) {
     const result = await queue.fail(claim, 'lab-has-no-tests');
-    log(`${claim.submissionId} lab-has-no-tests: ${result}`);
+    log('lab-has-no-tests', { submissionId: claim.submissionId, status: result });
     return result;
   }
 
@@ -59,13 +69,18 @@ export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep>
         // Another worker judges it now. This run cannot be stopped, but it can write nothing.
         lost = true;
         clearInterval(heartbeat);
-        log(`${claim.submissionId} lease lost`);
+        log('lease lost', { submissionId: claim.submissionId }, 'warn');
       })
-      .catch(() => log(`${claim.submissionId} renew failed`));
+      .catch(() => log('renew failed', { submissionId: claim.submissionId }, 'warn'));
   }, options.heartbeatMs);
   let outcome: JudgeOutcome;
   try {
-    outcome = toOutcome(await options.judge({ image: options.image, ...task }));
+    const result = await inSpan('judge.sandbox', {}, async (span) => {
+      const judged = await options.judge({ image: options.image, ...task });
+      span.setAttribute('leetkob.verdict', judged.status);
+      return judged;
+    });
+    outcome = toOutcome(result);
   } catch {
     // The error text may quote the student's code, so only the cause is kept.
     return await giveUp(options, claim, 'sandbox-error');
@@ -73,8 +88,11 @@ export async function judgeNext(options: JudgeWorkerOptions): Promise<JudgeStep>
     clearInterval(heartbeat);
   }
 
-  const stored = await queue.complete(claim, outcome);
-  log(`${claim.submissionId} ${stored ? outcome.status : 'lost'}`);
+  // Inside this span the check job is created, so the check worker continues from it.
+  const stored = await inSpan('verdict.store', { 'leetkob.verdict': outcome.status }, () =>
+    queue.complete(claim, outcome),
+  );
+  log(stored ? 'judged' : 'lost', { submissionId: claim.submissionId, status: outcome.status });
   return stored ? 'judged' : 'lost';
 }
 
@@ -84,6 +102,11 @@ async function giveUp(
   cause: string,
 ): Promise<JudgeStep> {
   const result = await options.queue.giveUp(claim, cause, options.retryMs);
-  options.log(`${claim.submissionId} ${cause}, attempt ${claim.attempts}: ${result}`);
+  // Tried again later: a warning. Out of attempts: an error.
+  options.log(
+    cause,
+    { submissionId: claim.submissionId, attempt: claim.attempts, status: result },
+    result === 'retry' ? 'warn' : 'error',
+  );
   return result;
 }

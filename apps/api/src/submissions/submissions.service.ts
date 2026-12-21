@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { createLogger } from '../../../../packages/telemetry/src/logger.js';
+import { API_LOG } from '../api-log.js';
+import type { ApiLog } from '../api-log.js';
 import { sourceSizeBytes } from '../../../../packages/shared/src/index.js';
 import { Problem } from '../common/problem.js';
 import { isUuid } from '../common/request.js';
@@ -19,11 +22,11 @@ export interface SubmissionResult {
 
 @Injectable()
 export class SubmissionsService {
-  private readonly logger = new Logger(SubmissionsService.name);
-
   constructor(
     @Inject(SUBMISSION_DATA) private readonly data: SubmissionData,
     @Inject(SUBMISSION_QUEUE) private readonly queue: SubmissionQueue,
+    // The default is for a service built by hand, as some tests do; Nest always injects one.
+    @Inject(API_LOG) private readonly log: ApiLog = createLogger('api'),
   ) {}
 
   async submit(
@@ -69,7 +72,8 @@ export class SubmissionsService {
       await this.queue.enqueue(result.stored.receipt.id);
     } catch {
       // The durable queued row is the outbox; never expose queue errors or lose the 202.
-      this.logger.warn('Submission saved; queue delivery deferred to the outbox sweep.');
+      // Saved; the outbox sweep delivers it. The error's text may hold the connection string.
+      this.log.warn('queue-deferred', { submissionId: result.stored.receipt.id });
     }
     return { receipt: result.stored.receipt, replayed: false };
   }

@@ -9,6 +9,7 @@ import { createApp } from '../src/app.js';
 import { PostgresReviewQueue } from '../src/reviews/postgres-review-queue.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresSubmissionData } from '../src/postgres-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 const signingMaterial = randomBytes(32).toString('hex');
 const submissionId = randomUUID();
@@ -56,7 +57,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     reviews,
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {

@@ -209,7 +209,7 @@ export class PostgresReviewQueue {
     proposalId: string,
     decision: 'pass' | 'violation',
     evidence: Evidence[],
-  ): Promise<'unavailable' | 'invalid' | { decision: 'pass' | 'violation' }> {
+  ): Promise<'unavailable' | 'invalid' | 'published' | { decision: 'pass' | 'violation' }> {
     if (principal.role !== 'ta') return 'unavailable';
     if (decision !== 'pass' && decision !== 'violation') return 'invalid';
     return this.db.transaction(async (tx) => {
@@ -219,6 +219,26 @@ export class PostgresReviewQueue {
         .where(and(eq(classMembers.classId, classId), eq(classMembers.userId, principal.id)))
         .limit(1);
       if (!membership.length) return 'unavailable';
+      // Lock the lab row before the proposal row, in the order publishLab and storeProposals take
+      // them, so a decision and a Publish take turns and the decision sees `published_at`.
+      const [lab] = await tx
+        .select({ id: labs.id, publishedAt: labs.publishedAt })
+        .from(labs)
+        .where(
+          and(
+            eq(labs.classId, classId),
+            inArray(
+              labs.id,
+              tx
+                .select({ labId: submissions.labId })
+                .from(reviewProposals)
+                .innerJoin(submissions, eq(reviewProposals.submissionId, submissions.id))
+                .where(eq(reviewProposals.id, proposalId)),
+            ),
+          ),
+        )
+        .for('update');
+      if (!lab) return 'unavailable';
       const [proposal] = await tx
         .select({
           id: reviewProposals.id,
@@ -246,6 +266,9 @@ export class PostgresReviewQueue {
         !matchesSource(evidence, proposal.source)
       )
         return 'invalid';
+      // A published lab's decisions are final (post-lab-publish.md, section 5). Like `lab-closed`
+      // in post-lab-submissions.md 4.4, this state check comes after 404 and 422.
+      if (lab.publishedAt) return 'published';
       const reviewedAt = new Date();
       const revision = proposal.revision + 1;
       const cleanEvidence = evidence.map(({ line, text }) => ({ line, text }));

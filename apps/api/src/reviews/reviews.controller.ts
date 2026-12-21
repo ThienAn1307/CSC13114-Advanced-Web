@@ -68,6 +68,8 @@ export class ReviewsController {
       throw new Problem('validation-failed', 'Invalid review evidence.', [
         { pointer: '/evidence', detail: 'violation requires matching source lines' },
       ]);
+    if (result === 'published')
+      throw new Problem('lab-published', 'The lab is published; its decisions are final.');
     return result;
   }
 }
