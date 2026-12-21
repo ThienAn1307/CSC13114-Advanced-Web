@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import type { PoolClient } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { idempotencyKeys, submissions } from '../src/schema.js';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { idempotencyKeys, labs, submissions } from '../src/schema.js';
 import { SEED, seed } from '../src/seed.js';
 import { DrizzleSubmissionData } from '../src/submission-data.js';
 import type { InsertSubmission } from '../src/submission-data.js';
@@ -112,6 +112,50 @@ describe('findLabForStudent', () => {
   it('returns null for an id that is not a UUID instead of raising a database error', async () => {
     await expect(data.findLabForStudent(U.student, 'not-a-uuid')).resolves.toBeNull();
     await expect(data.findLabForStudent('not-a-uuid', L.open)).resolves.toBeNull();
+  });
+});
+
+describe('insertSubmission in a published lab', () => {
+  const refused = { name: 'LabPublishedError' };
+  const publish = (publishedAt: Date | null) =>
+    database.db.update(labs).set({ publishedAt }).where(eq(labs.id, L.open));
+  afterEach(() => publish(null));
+
+  it('stores nothing once the lab is published, even before its deadline', async () => {
+    await publish(NOW);
+    await expect(data.insertSubmission(submission())).rejects.toMatchObject(refused);
+    expect(await countRows()).toEqual({ submissions: 0, keys: 0 });
+  });
+
+  it('still replays a key that was stored before Publish', async () => {
+    const first = submission();
+    await data.insertSubmission(first);
+    await publish(NOW);
+    const retry = await data.insertSubmission(submission());
+    expect(retry.created).toBe(false);
+    expect(retry.stored.receipt.id).toBe(first.receipt.id);
+    expect(await countRows()).toEqual({ submissions: 1, keys: 1 });
+  });
+
+  it('a submission racing a Publish waits for it and is refused', async () => {
+    const client = await database.pool.connect();
+    try {
+      await client.query('begin');
+      // What publishLab does: lock the lab row, then set published_at.
+      await client.query('select id from labs where id = $1 for update', [L.open]);
+      const pending = data.insertSubmission(submission()).then(
+        () => 'stored',
+        (error: unknown) => error,
+      );
+      await waitForBlockedBackends(client, 1);
+      await client.query('update labs set published_at = now() where id = $1', [L.open]);
+      await client.query('commit');
+      expect(await pending).toMatchObject(refused);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+    expect(await countRows()).toEqual({ submissions: 0, keys: 0 });
   });
 });
 
