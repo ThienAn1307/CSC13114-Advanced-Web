@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { isLatestSubmission } from './review-sample.js';
+import { isLatestPublishedSubmission } from './published-submission.js';
 import {
   appealEvents,
   appeals,
@@ -91,11 +91,12 @@ export async function fileAppeal(db: Database, input: FileInput): Promise<Change
       .select({ id: reviewProposals.id })
       .from(reviewProposals)
       .innerJoin(submissions, eq(submissions.id, reviewProposals.submissionId))
+      .innerJoin(labs, eq(labs.id, submissions.labId))
       .innerJoin(judgeResults, eq(judgeResults.submissionId, submissions.id))
       .where(
         and(
           eq(submissions.id, submissionId),
-          isLatestSubmission,
+          isLatestPublishedSubmission,
           eq(judgeResults.status, 'AC'),
           eq(reviewProposals.constraintId, constraintId),
           eq(reviewProposals.decision, 'violation'),
