@@ -1,5 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
+import { createLogger } from '../../../packages/telemetry/src/logger.js';
+import type { Logger } from '../../../packages/telemetry/src/logger.js';
+import { API_LOG } from './api-log.js';
 import { API_CONFIG } from './config.js';
 import type { ApiConfig } from './config.js';
 import { SUBMISSION_DATA, SUBMISSION_QUEUE } from './submissions/submission-data.js';
@@ -25,6 +28,7 @@ import { PublishController } from './reviews/publish.controller.js';
 import { REVIEWS, ReviewsController } from './reviews/reviews.controller.js';
 import type { ReviewReader } from './reviews/reviews.controller.js';
 import { SubmissionsModule } from './submissions/submissions.module.js';
+import { VersionController } from './version.controller.js';
 
 export interface ApiDependencies {
   config: ApiConfig;
@@ -36,6 +40,8 @@ export interface ApiDependencies {
   labs?: Labs;
   studentSubmissions?: StudentSubmissions;
   reviews?: ReviewReader;
+  /** Nest's own logger is off (app.ts), so anything the API logs goes through this one. */
+  log?: Logger;
 }
 
 @Global()
@@ -51,6 +57,7 @@ class ApiDependenciesModule {
     labs,
     studentSubmissions,
     reviews,
+    log,
   }: ApiDependencies): DynamicModule {
     return {
       module: ApiDependenciesModule,
@@ -58,6 +65,7 @@ class ApiDependenciesModule {
         { provide: API_CONFIG, useValue: config },
         { provide: SUBMISSION_DATA, useValue: data },
         { provide: SUBMISSION_QUEUE, useValue: queue },
+        { provide: API_LOG, useValue: log ?? createLogger('api') },
         { provide: ACCOUNTS, useValue: accounts ?? { findByEmail: () => Promise.resolve(null) } },
         {
           provide: CLASSROOMS,
@@ -101,6 +109,7 @@ class ApiDependenciesModule {
         API_CONFIG,
         SUBMISSION_DATA,
         SUBMISSION_QUEUE,
+        API_LOG,
         ACCOUNTS,
         CLASSROOMS,
         MEMBERS,
@@ -127,6 +136,7 @@ export class AppModule {
         ReviewsController,
         PublishController,
         ResultController,
+        VersionController,
       ],
     };
   }

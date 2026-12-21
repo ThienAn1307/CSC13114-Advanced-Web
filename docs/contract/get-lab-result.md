@@ -1,11 +1,11 @@
 # `GET /v1/labs/{labId}/result`: contract, version 2
 
-Version 2 adds the mark, judge status, counted submission and per-constraint appeal so a student can check the published mark and identify a deduction to appeal. Existing names, units and the `/v1` route stay unchanged.
+Version 2 adds the mark, judge status, counted submission and per-constraint appeal so a student can check the published mark and identify a deduction to appeal. Existing names, units and the `/v1` route stay unchanged. Unlike v1, ordinary passes are not listed: students see deductions, not routine passes. Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
 
 A student reads the TA's decisions on their own work in a published lab. Authentication, conventions and problem details follow [post-lab-submissions.md](post-lab-submissions.md), sections 1 and 2. The lab is published by [post-lab-publish.md](post-lab-publish.md).
 
 - **Role:** `student` only. Another role gets `403 forbidden-role` for any `labId`.
-- **Own result only:** the result is that of the caller's latest submission in the lab. There is no way to name another student.
+- **Own result only:** the result is that of the caller's latest submission in the lab received at or before Publish. There is no way to name another student.
 - **Before Publish:** the answer is the same `404 lab-not-found` as for an unknown lab, a `labId` that is not a UUID or a lab of a class the student is not in. The response does not say that a lab exists but is not published.
 - **After Publish:** `200 application/json`.
 
@@ -37,7 +37,7 @@ A student reads the TA's decisions on their own work in a published lab. Authent
 | `decision`     | `"pass"` or `"violation"` | the current TA decision; corrections after Publish go through an appeal                                         |
 | `evidence`     | array of `{ line, text }` | the lines the TA confirmed (`review_evidence`); `[]` when there are none                                        |
 | `deduction`    | integer                   | hundredths of a point (50 is 0.50), the deduction the TA set for the constraint; only for `violation`, else `0` |
-| `submissionId` | UUID or null              | same latest submission as Publish, breaking equal arrival times by the greater UUID                             |
+| `submissionId` | UUID or null              | latest at or before Publish, breaking equal arrival times by the greater UUID                                   |
 | `judgeStatus`  | string or null            | judge result (`AC`, `WA`, `CE`, `RE`, `MLE`, `TLE`), or `failed` if judging failed                              |
 | `mark`         | integer                   | hundredths of a point, from 0 through 1000; calculated by the server                                            |
 | `appeal`       | object or null            | per constraint: `{ appealId, status, reason, decisionReason }` when filed, otherwise null                       |

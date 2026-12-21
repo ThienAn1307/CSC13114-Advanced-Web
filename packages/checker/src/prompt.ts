@@ -1,7 +1,7 @@
 // The prompt for one (submission, semantic constraint) pair (D14). Line N of the code here is line N
 // of the submission (D15): comments are blanked, never removed, and the identity is replaced in place.
 
-import { blankComments } from './tokenizer.ts';
+import { blankComments, stringLiteralSpans } from './tokenizer.ts';
 
 export interface Identity {
   name?: string;
@@ -77,10 +77,45 @@ function replaceIdentity(line: string, pattern: RegExp | null): string {
   let done = 0;
   for (const match of folded.matchAll(pattern)) {
     const found = Object.entries(match.groups!).find(([, text]) => text !== undefined);
-    result += `${line.slice(done, at[match.index])}<${found![0]}>`;
+    if (!found) continue; // a placeholder already in the line: left as it is
+    result += `${line.slice(done, at[match.index])}<${found[0]}>`;
     done = at[match.index + match[0].length]!;
   }
   return result + line.slice(done);
+}
+
+/**
+ * Each word of the name of two letters or more, alone and whole (after `\n` too). A placeholder
+ * matches first, with no group, so a word inside it is never replaced. One letter is ordinary text.
+ */
+function nameWordPattern(identity: Identity): RegExp | null {
+  const words = fold(identity.name ?? '')
+    .folded.split(/\s+/)
+    .filter((word) => word.length >= 2);
+  if (words.length === 0) return null;
+  const word = `(?i:${words.map(escapeRegExp).join('|')})`;
+  return new RegExp(
+    `<STUDENT_[A-Z]+>|(?:(?<![\\p{L}\\p{N}])|(?<=\\\\[nrt]))(?<STUDENT_NAME>${word})(?![\\p{L}\\p{N}])`,
+    'gu',
+  );
+}
+
+/**
+ * PA#3 feedback: one word of the name, alone, is a signature too. Inside a string literal, where a
+ * student signs, it is replaced; in code it is left, since `an` or `dat` is also an ordinary name.
+ * The tokenizer finds the literals, so a raw string over several lines and `1'000` are read as C++
+ * reads them. A placeholder has no newline, so no line moves (D15).
+ */
+function replaceNameWordsInStrings(text: string, pattern: RegExp | null): string {
+  if (!pattern) return text;
+  let result = text;
+  for (const [start, end] of stringLiteralSpans(text).reverse()) {
+    result =
+      result.slice(0, start) +
+      replaceIdentity(result.slice(start, end), pattern) +
+      result.slice(end);
+  }
+  return result;
 }
 
 /** Characters other than LF that a reader may take for the end of a line, for example inside a raw string. */
@@ -92,11 +127,13 @@ const LINE_BREAKS = /[\r\v\f\u0085\u2028\u2029]/g;
  */
 export function promptLines(source: string, identity: Identity = {}): string[] {
   const pattern = identityPattern(identity);
-  return blankComments(source)
+  const lines = blankComments(source)
     .replace(/\n$/, '')
     .split('\n')
     .map((line) => line.replace(/\r$/, '').replace(LINE_BREAKS, ' '))
     .map((line) => replaceIdentity(line, pattern));
+  const words = nameWordPattern(identity);
+  return words ? replaceNameWordsInStrings(lines.join('\n'), words).split('\n') : lines;
 }
 
 export function buildPrompt(statement: string, constraintText: string, lines: string[]): string {

@@ -1,285 +1,9 @@
 {
-  "id": "1649bf6f-81f4-4176-bd88-a5e8025ca90c",
+  "id": "01845ea7-54ef-4b77-8bd0-e22f2fdfe14b",
   "prevId": "ba3d11de-58e8-4bfd-be01-ac0069cff99b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.appeal_events": {
-      "name": "appeal_events",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "identity": {
-            "type": "always",
-            "name": "appeal_events_id_seq",
-            "schema": "public",
-            "increment": "1",
-            "startWith": "1",
-            "minValue": "1",
-            "maxValue": "2147483647",
-            "cache": "1",
-            "cycle": false
-          }
-        },
-        "appeal_id": {
-          "name": "appeal_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "action": {
-          "name": "action",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ta_id": {
-          "name": "ta_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "previous_mark": {
-          "name": "previous_mark",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "new_mark": {
-          "name": "new_mark",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "appeal_events_history": {
-          "name": "appeal_events_history",
-          "columns": [
-            {
-              "expression": "appeal_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "appeal_events_appeal_id_appeals_id_fk": {
-          "name": "appeal_events_appeal_id_appeals_id_fk",
-          "tableFrom": "appeal_events",
-          "tableTo": "appeals",
-          "columnsFrom": [
-            "appeal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "appeal_events_ta_id_users_id_fk": {
-          "name": "appeal_events_ta_id_users_id_fk",
-          "tableFrom": "appeal_events",
-          "tableTo": "users",
-          "columnsFrom": [
-            "ta_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "appeal_events_action": {
-          "name": "appeal_events_action",
-          "value": "\"appeal_events\".\"action\" in ('accepted','rejected','reopened')"
-        },
-        "appeal_events_reason": {
-          "name": "appeal_events_reason",
-          "value": "\"appeal_events\".\"reason\" ~ '[^[:space:]]'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.appeals": {
-      "name": "appeals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "proposal_id": {
-          "name": "proposal_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "student_id": {
-          "name": "student_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "decided_by": {
-          "name": "decided_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decided_at": {
-          "name": "decided_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "decision_reason": {
-          "name": "decision_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "previous_mark": {
-          "name": "previous_mark",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "new_mark": {
-          "name": "new_mark",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "appeals_proposal_id_review_proposals_id_fk": {
-          "name": "appeals_proposal_id_review_proposals_id_fk",
-          "tableFrom": "appeals",
-          "tableTo": "review_proposals",
-          "columnsFrom": [
-            "proposal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "appeals_student_id_users_id_fk": {
-          "name": "appeals_student_id_users_id_fk",
-          "tableFrom": "appeals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "appeals_decided_by_users_id_fk": {
-          "name": "appeals_decided_by_users_id_fk",
-          "tableFrom": "appeals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "decided_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "appeals_proposal_id_unique": {
-          "name": "appeals_proposal_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "proposal_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "appeals_reason": {
-          "name": "appeals_reason",
-          "value": "length(trim(\"appeals\".\"reason\")) > 0 and \"appeals\".\"reason\" ~ '[^[:space:]]'"
-        },
-        "appeals_status": {
-          "name": "appeals_status",
-          "value": "\"appeals\".\"status\" in ('pending','accepted','rejected')"
-        },
-        "appeals_resolution": {
-          "name": "appeals_resolution",
-          "value": "case when \"appeals\".\"status\" = 'pending'\n      then \"appeals\".\"decided_by\" is null and \"appeals\".\"decided_at\" is null and \"appeals\".\"decision_reason\" is null\n      else \"appeals\".\"decided_by\" is not null and \"appeals\".\"decided_at\" is not null\n           and \"appeals\".\"decision_reason\" is not null and \"appeals\".\"decision_reason\" ~ '[^[:space:]]' end"
-        },
-        "appeals_marks": {
-          "name": "appeals_marks",
-          "value": "case when \"appeals\".\"status\" = 'accepted'\n      then \"appeals\".\"previous_mark\" is not null and \"appeals\".\"new_mark\" is not null\n           and \"appeals\".\"previous_mark\" between 0 and 1000 and \"appeals\".\"new_mark\" between \"appeals\".\"previous_mark\" and 1000\n      else \"appeals\".\"previous_mark\" is null and \"appeals\".\"new_mark\" is null end"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.check_jobs": {
       "name": "check_jobs",
       "schema": "",
@@ -325,6 +49,12 @@
         },
         "failure_cause": {
           "name": "failure_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trace_parent": {
+          "name": "trace_parent",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1213,12 +943,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "previous_decision": {
           "name": "previous_decision",
           "type": "text",
@@ -1549,6 +1273,12 @@
         },
         "failure_cause": {
           "name": "failure_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trace_parent": {
+          "name": "trace_parent",
           "type": "text",
           "primaryKey": false,
           "notNull": false

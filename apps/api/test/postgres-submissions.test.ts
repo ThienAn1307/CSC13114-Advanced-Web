@@ -9,6 +9,7 @@ import type { TestDatabase } from '../../../packages/db/test/test-database.js';
 import { createApp } from '../src/app.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresSubmissionData } from '../src/postgres-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 // The composition root's pieces wired together: HTTP -> X's API -> Y's adapter -> PostgreSQL.
 // These tests check the wiring and what only a real database shows; the HTTP contract itself
@@ -66,7 +67,7 @@ beforeAll(async () => {
     data: new PostgresSubmissionData(database),
     queue: outboxOnlyQueue,
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 
