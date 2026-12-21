@@ -219,6 +219,45 @@ describe('checkNext', () => {
     expect(rows[0]!.ms).toBeGreaterThanOrEqual(0);
   });
 
+  const VIOLATION: ModelResponse = {
+    ...ANSWER,
+    text: JSON.stringify({
+      verdict: 'violation',
+      evidence: [{ line: 3, text: 'int main() { int a[2]; std::sort(a, a + 2); }' }],
+      reason: 'calls std::sort',
+    }),
+  };
+
+  it('logs and finishes both calls of a violation the model says twice', async () => {
+    const id = await accepted();
+    let n = 0;
+    const model = fakeModel(() => Promise.resolve({ ...VIOLATION, requestId: `req-${++n}` }));
+    expect(await checkNext(worker(model))).toBe('checked');
+    expect((await proposals()).get(SEMANTIC)).toMatchObject({
+      verdict: 'violation',
+      decidedBy: 'model',
+    });
+    const rows = await database.db.select().from(modelCalls).orderBy(modelCalls.requestId);
+    expect(rows).toMatchObject([
+      { submissionId: id, constraintId: SEMANTIC, requestId: 'req-1', outcome: 'answered' },
+      { submissionId: id, constraintId: SEMANTIC, requestId: 'req-2', outcome: 'answered' },
+    ]);
+  });
+
+  it('leaves a violation unsure, cause cost-cap, when the cap stops the second call', async () => {
+    await accepted();
+    const model = fakeModel(() => Promise.resolve(VIOLATION));
+    expect(await checkNext(worker(model, { maxCallsPerLab: 1 }))).toBe('checked');
+    expect(model.complete).toHaveBeenCalledTimes(1);
+    expect((await proposals()).get(SEMANTIC)).toMatchObject({
+      verdict: 'unsure',
+      unsureCause: 'cost-cap',
+    });
+    expect(await database.db.select().from(modelCalls)).toMatchObject([
+      { requestId: 'req-1', outcome: 'answered' },
+    ]);
+  });
+
   it.each([
     ['bad-schema', () => Promise.resolve({ ...ANSWER, text: 'not json' })],
     ['model-error', () => Promise.reject(new Error('Gemini HTTP 503'))],
