@@ -11,6 +11,7 @@ import { hashPassword } from '../src/auth/password.js';
 import { PostgresAccounts } from '../src/auth/postgres-accounts.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresSubmissionData } from '../src/postgres-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 let database: TestDatabase;
 let app: NestExpressApplication;
@@ -29,7 +30,7 @@ beforeAll(async () => {
     queue: outboxOnlyQueue,
     accounts: new PostgresAccounts(database.db),
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 

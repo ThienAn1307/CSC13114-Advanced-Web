@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { StudentAppeal, TaAppeals } from './Appeals.js';
 import { LabResult } from './LabResult.js';
+import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
+import { VersionFooter } from './VersionFooter.js';
 import { ApiError, request } from './api.js';
 import { observeUnauthorized, saveSession, storedSession } from './session.js';
 import type { Session } from './session.js';
@@ -194,29 +196,32 @@ export function App() {
 
   if (!session)
     return (
-      <main className="login">
-        <div className="brand">
-          LEE<span>TKOB</span>
-        </div>
-        <h1>Welcome back</h1>
-        <p>Sign in to manage your C++ labs.</p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <form onSubmit={login} className="stack">
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="username" required />
-          </label>
-          <label>
-            Password
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button>Sign in</button>
-        </form>
-      </main>
+      <>
+        <main className="login">
+          <div className="brand">
+            LEE<span>TKOB</span>
+          </div>
+          <h1>Welcome back</h1>
+          <p>Sign in to manage your C++ labs.</p>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <form onSubmit={login} className="stack">
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="username" required />
+            </label>
+            <label>
+              Password
+              <input name="password" type="password" autoComplete="current-password" required />
+            </label>
+            <button>Sign in</button>
+          </form>
+        </main>
+        <VersionFooter />
+      </>
     );
 
   function createClass(event: FormEvent<HTMLFormElement>) {
@@ -398,7 +403,8 @@ export function App() {
                                     {lab.constraints.map((constraint) => (
                                       <li key={constraint.id}>
                                         {constraint.text} · {constraint.deduction}{' '}
-                                        {constraint.deduction === 1 ? 'point' : 'points'}
+                                        {constraint.deduction === 1 ? 'point' : 'points'}{' '}
+                                        <ConstraintKind text={constraint.text} />
                                       </li>
                                     ))}
                                   </ul>
@@ -463,7 +469,7 @@ export function App() {
                 {session.role === 'ta' && (
                   <>
                     <TaAppeals classId={classId} token={session.token} />
-                    <ReviewQueue classId={classId} token={session.token} />
+                    <ReviewQueue classId={classId} token={session.token} labs={labs} />
                   </>
                 )}
                 {session.role !== 'student' && (
@@ -580,6 +586,7 @@ export function App() {
           </div>
         </div>
       </main>
+      <VersionFooter />
     </>
   );
 }
