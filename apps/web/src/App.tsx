@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { StudentAppeal, TaAppeals } from './Appeals.js';
 import { LabResult } from './LabResult.js';
@@ -23,6 +23,39 @@ type Lab = {
   testCases?: { input: string; expectedOutput: string }[];
 };
 type Submission = { id: string; labId: string; status: string; receivedAt: string };
+
+type CardAction = 'createClass' | `addMember:${string}` | `submit:${string}`;
+type CardFeedback = { pending: boolean; notice?: string; error?: string };
+
+const submissionLabels: Record<string, string> = {
+  queued: 'Queued',
+  judging: 'Judging…',
+  judged: 'Judged',
+  failed: 'Could not be judged',
+  AC: 'Accepted',
+  WA: 'Wrong answer',
+  CE: 'Compile error',
+  RE: 'Runtime error',
+  TLE: 'Time limit exceeded',
+  MLE: 'Memory limit exceeded',
+};
+
+function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
+  return (
+    <>
+      {feedback?.notice && (
+        <p className="notice" role="status">
+          {feedback.notice}
+        </p>
+      )}
+      {feedback?.error && (
+        <p className="error" role="alert">
+          {feedback.error}
+        </p>
+      )}
+    </>
+  );
+}
 
 function latestSubmission(submissions: Submission[], labId: string): Submission | undefined {
   return submissions.reduce<Submission | undefined>((latest, submission) => {
@@ -51,9 +84,13 @@ export function App() {
   const [initial] = useState(storedSession);
   const [session, setSession] = useState<Session | null>(initial?.session ?? null);
   const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState<Partial<Record<CardAction, CardFeedback>>>({});
+  const pendingActions = useRef(new Set<string>());
   const [notice, setNotice] = useState('');
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [classId, setClassId] = useState(initial?.classId ?? '');
+  const memberAction = `addMember:${classId}` as const;
+  const submitAction = `submit:${classId}` as const;
   const [labReload, setLabReload] = useState(0);
   const [pollError, setPollError] = useState('');
   const [labs, setLabs] = useState<Lab[]>([]);
@@ -71,6 +108,8 @@ export function App() {
     setFile(null);
     setSubmissionKey(crypto.randomUUID());
     setNotice('');
+    setFeedback({});
+    pendingActions.current = new Set();
     setPollError('');
     setError(message);
   }
@@ -104,6 +143,28 @@ export function App() {
     } catch (cause) {
       if (session && cause instanceof ApiError && cause.status === 401) return;
       setError(cause instanceof Error ? cause.message : 'The request failed.');
+    }
+  }
+
+  async function performCard(name: CardAction, action: () => Promise<string>) {
+    const active = pendingActions.current;
+    if (active.has(name)) return;
+    active.add(name);
+    setFeedback((current) => ({ ...current, [name]: { pending: true } }));
+    try {
+      const notice = await action();
+      if (pendingActions.current === active)
+        setFeedback((current) => ({ ...current, [name]: { pending: false, notice } }));
+    } catch (cause) {
+      if (
+        pendingActions.current === active &&
+        !(cause instanceof ApiError && cause.status === 401)
+      ) {
+        const error = cause instanceof Error ? cause.message : 'The request failed.';
+        setFeedback((current) => ({ ...current, [name]: { pending: false, error } }));
+      }
+    } finally {
+      active.delete(name);
     }
   }
 
@@ -225,21 +286,24 @@ export function App() {
     );
 
   function createClass(event: FormEvent<HTMLFormElement>) {
+    const element = event.currentTarget;
     const form = fields(event);
-    void perform(async () => {
+    void performCard('createClass', async () => {
       await request('/v1/classes', session!.token, {
         code: form.get('code'),
         name: form.get('name'),
       });
       await refreshClasses(session!.token);
-      setNotice('Class created.');
+      element.reset();
+      return 'Class created.';
     });
   }
   function addMember(event: FormEvent<HTMLFormElement>) {
+    const element = event.currentTarget;
     const form = fields(event);
     const password = textField(form, 'password');
-    void perform(async () => {
-      await request(
+    void performCard(memberAction, async () => {
+      const result = await request<{ email?: string; displayName?: string }>(
         `/v1/classes/${classId}/${session!.role === 'admin' ? 'tas' : 'students'}`,
         session!.token,
         {
@@ -248,7 +312,10 @@ export function App() {
           ...(password ? { password } : {}),
         },
       );
-      setNotice('Member added.');
+      element.reset();
+      if (!result?.email) return 'Member added.';
+      const label = result.displayName ? ` (${result.displayName})` : '';
+      return `Added: ${result.email}${label}`;
     });
   }
   function createLab(
@@ -281,7 +348,7 @@ export function App() {
   function submit(event: FormEvent<HTMLFormElement>) {
     const element = event.currentTarget;
     const form = fields(event);
-    void perform(async () => {
+    void performCard(submitAction, async () => {
       if (!file || !file.name.toLowerCase().endsWith('.cpp'))
         throw new Error('Choose a C++ source file ending in .cpp.');
       await request(
@@ -293,7 +360,7 @@ export function App() {
       setSubmissionKey(crypto.randomUUID());
       setFile(null);
       element.reset();
-      setNotice('Submission received.');
+      return 'Submission received.';
     });
   }
 
@@ -370,7 +437,10 @@ export function App() {
                   Name
                   <input name="name" required maxLength={200} />
                 </label>
-                <button>Create class</button>
+                <button disabled={feedback.createClass?.pending}>
+                  {feedback.createClass?.pending ? 'Saving…' : 'Create class'}
+                </button>
+                <ActionFeedback feedback={feedback.createClass} />
               </form>
             )}
           </section>
@@ -497,7 +567,10 @@ export function App() {
                           autoComplete="new-password"
                         />
                       </label>
-                      <button>Add member</button>
+                      <button disabled={feedback[memberAction]?.pending}>
+                        {feedback[memberAction]?.pending ? 'Saving…' : 'Add member'}
+                      </button>
+                      <ActionFeedback feedback={feedback[memberAction]} />
                     </form>
                   </section>
                 )}
@@ -516,6 +589,7 @@ export function App() {
                         Lab
                         <select
                           name="labId"
+                          disabled={feedback[submitAction]?.pending}
                           required
                           defaultValue=""
                           onChange={() => setSubmissionKey(crypto.randomUUID())}
@@ -535,6 +609,7 @@ export function App() {
                         <input
                           type="file"
                           accept=".cpp"
+                          disabled={feedback[submitAction]?.pending}
                           required
                           onChange={(event) => {
                             setFile(event.target.files?.[0] ?? null);
@@ -542,7 +617,10 @@ export function App() {
                           }}
                         />
                       </label>
-                      <button disabled={labs.length === 0}>Submit</button>
+                      <button disabled={labs.length === 0 || feedback[submitAction]?.pending}>
+                        {feedback[submitAction]?.pending ? 'Saving…' : 'Submit'}
+                      </button>
+                      <ActionFeedback feedback={feedback[submitAction]} />
                     </form>
                   </section>
                 )}
@@ -563,12 +641,17 @@ export function App() {
                     {submissions.map((submission) => (
                       <li key={submission.id}>
                         <strong>
-                          {submission.status === 'failed'
-                            ? 'Could not be judged'
-                            : submission.status}
+                          {submissionLabels[submission.status] ?? 'Status unavailable'}
                         </strong>
                         <span>
-                          {new Date(submission.receivedAt).toLocaleString()} · {submission.id}
+                          {labs.find((lab) => lab.id === submission.labId)?.title ?? 'Lab'}
+                        </span>
+                        {latestSubmission(submissions, submission.labId)?.id === submission.id && (
+                          <small>Latest submission</small>
+                        )}
+                        <span>
+                          {new Date(submission.receivedAt).toLocaleString()} ·{' '}
+                          <code>{submission.id}</code>
                         </span>
                         {submission.status !== 'failed' && (
                           <SubmissionResults
