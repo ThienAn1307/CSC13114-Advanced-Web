@@ -188,3 +188,18 @@ it('rejects duplicate class codes and NUL characters at the HTTP boundary', asyn
     );
   }
 });
+
+it('returns the normalized member confirmation without returning the password', async () => {
+  const admin = await signIn('admin@leetkob.test');
+  const response = await call(`/v1/classes/${SEED.classes.sorting}/tas`, admin, {
+    email: '  CONFIRM-TA@leetkob.test  ',
+    displayName: '  Confirm TA  ',
+    password,
+  });
+  expect(response.status).toBe(201);
+  expect(await response.json()).toEqual({
+    added: true,
+    email: 'confirm-ta@leetkob.test',
+    displayName: 'Confirm TA',
+  });
+});

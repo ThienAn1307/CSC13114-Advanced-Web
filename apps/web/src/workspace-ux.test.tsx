@@ -32,6 +32,9 @@ function openWorkspace(
   saveSession({ token: 'synthetic-session', email: `${role}@example.test`, role }, classroom.id);
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith('/result')) {
+      return Response.json({ detail: 'Lab not found.' }, { status: 404 });
+    }
     return (
       customize(url, init) ??
       reply(url === '/v1/classes' ? [classroom] : url === '/v1/classes/class-1/labs' ? [lab] : [])
