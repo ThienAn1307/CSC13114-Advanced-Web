@@ -23,6 +23,7 @@ import { LabsController } from './classes/labs.controller.js';
 import { STUDENT_SUBMISSIONS } from './submissions/student-submissions.js';
 import type { StudentSubmissions } from './submissions/student-submissions.js';
 import { StudentSubmissionsController } from './submissions/student-submissions.controller.js';
+import { ResultController } from './reviews/result.controller.js';
 import { PublishController } from './reviews/publish.controller.js';
 import { REVIEWS, ReviewsController } from './reviews/reviews.controller.js';
 import type { ReviewReader } from './reviews/reviews.controller.js';
@@ -99,6 +100,7 @@ class ApiDependenciesModule {
           useValue: reviews ?? {
             list: () => Promise.reject(new Error('Review data is unavailable.')),
             decide: () => Promise.reject(new Error('Review data is unavailable.')),
+            result: () => Promise.reject(new Error('Review data is unavailable.')),
             publish: () => Promise.reject(new Error('Review data is unavailable.')),
           },
         },
@@ -133,6 +135,7 @@ export class AppModule {
         StudentSubmissionsController,
         ReviewsController,
         PublishController,
+        ResultController,
         VersionController,
       ],
     };
