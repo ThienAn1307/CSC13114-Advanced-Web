@@ -91,6 +91,8 @@ interface Scan {
   tokens: Token[];
   /** [start, end) offsets of every comment, in the original source. */
   comments: [number, number][];
+  /** [start, end) offsets of every string literal (not a character literal), raw strings included. */
+  strings: [number, number][];
   /** The index in `tokens` of the `#` that starts each directive. */
   directives: number[];
 }
@@ -114,6 +116,7 @@ function scan(source: string): Scan {
 
   const tokens: Token[] = [];
   const comments: [number, number][] = [];
+  const strings: [number, number][] = [];
   const directives: number[] = [];
   let atLineStart = true;
   let inDirective = false;
@@ -126,6 +129,9 @@ function scan(source: string): Scan {
     atLineStart = false;
     if (inDirective) directiveTokens++;
   };
+
+  /** A quoted literal that ends on its own closing quote; one cut at the end of the line does not compile. */
+  const closed = (quote: number, end: number) => end - quote >= 2 && text[end - 1] === text[quote];
 
   /** End of a quoted literal that opens at `quote`: past the closing quote, or at the end of the line. */
   const quotedEnd = (quote: number) => {
@@ -217,6 +223,7 @@ function scan(source: string): Scan {
         const end = rawEnd(quote);
         push('literal', i, k);
         tokens.at(-1)!.text = word + source.slice(quote, end);
+        strings.push([quote, end]);
         while (origin[k]! < end) k++;
         i = k;
         continue;
@@ -224,6 +231,7 @@ function scan(source: string): Scan {
       if ((text[k] === '"' || text[k] === "'") && STRING_PREFIXES.has(word)) {
         const end = quotedEnd(k);
         push('literal', i, end);
+        if (text[k] === '"' && closed(k, end)) strings.push([origin[k]!, origin[end - 1]! + 1]);
         i = end;
         continue;
       }
@@ -254,6 +262,7 @@ function scan(source: string): Scan {
     if (c === '"' || c === "'") {
       const end = quotedEnd(i);
       push('literal', i, end);
+      if (c === '"' && closed(i, end)) strings.push([origin[i]!, origin[end - 1]! + 1]);
       i = end;
       continue;
     }
@@ -267,7 +276,7 @@ function scan(source: string): Scan {
     i += punct.length;
   }
 
-  return { tokens, comments, directives };
+  return { tokens, comments, strings, directives };
 }
 
 const OPENS_GROUP = new Set(['if', 'ifdef', 'ifndef']);
@@ -305,6 +314,11 @@ function withoutIfZeroGroups(tokens: Token[], directives: number[]): Token[] {
 export function tokenize(source: string): Token[] {
   const { tokens, directives } = scan(source);
   return withoutIfZeroGroups(tokens, directives);
+}
+
+/** [start, end) offsets of every string literal in the source, raw strings and splices included. */
+export function stringLiteralSpans(source: string): [number, number][] {
+  return scan(source).strings;
 }
 
 /**
