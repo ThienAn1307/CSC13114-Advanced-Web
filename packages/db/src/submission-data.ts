@@ -2,6 +2,7 @@ import { and, asc, eq, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from './schema.js';
 import { classMembers, idempotencyKeys, labs, submissions } from './schema.js';
+import { currentTraceParent } from '../../telemetry/src/tracing.js';
 
 // These types mirror `SubmissionData` in apps/api/src/submissions/submission-data.ts
 // (decisions.md D10). They are repeated here because a package must not import from an app;
@@ -166,6 +167,8 @@ export class DrizzleSubmissionData {
         sizeBytes: input.receipt.sizeBytes,
         status: 'queued',
         receivedAt,
+        // The request's trace, so the judge worker continues it (A7).
+        traceParent: currentTraceParent(),
       });
       await tx
         .insert(idempotencyKeys)
