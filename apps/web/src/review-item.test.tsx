@@ -151,3 +151,13 @@ it('a cost-cap unsure is described in words', async () => {
     await screen.findByText('Unsure because the lab or the deployment has used its model calls.'),
   ).toBeTruthy();
 });
+
+it('an unconfirmed unsure says the model did not repeat its violation (D24)', async () => {
+  stub([{ ...unsure, unsureCause: 'unconfirmed' }]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  expect(
+    await screen.findByText(
+      'Unsure because the model found a violation once but not when asked again.',
+    ),
+  ).toBeTruthy();
+});

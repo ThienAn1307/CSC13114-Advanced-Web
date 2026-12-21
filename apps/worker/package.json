@@ -12,7 +12,8 @@
   "dependencies": {
     "@leetkob/checker": "0.0.0",
     "@leetkob/db": "0.0.0",
-    "@leetkob/judge": "0.0.0"
+    "@leetkob/judge": "0.0.0",
+    "@leetkob/telemetry": "0.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.2"
