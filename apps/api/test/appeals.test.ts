@@ -15,6 +15,7 @@ import { createApp } from '../src/app.js';
 import { outboxOnlyQueue } from '../src/outbox-queue.js';
 import { PostgresReviewQueue } from '../src/reviews/postgres-review-queue.js';
 import { FakeSubmissionData } from './fake-submission-data.js';
+import { listenForFetch } from './listen.js';
 
 useTestDatabase();
 const secret = randomBytes(32).toString('hex');
@@ -125,10 +126,10 @@ beforeAll(async () => {
     config: { jwtSecret: secret, port: 3000 },
     data: new FakeSubmissionData(),
     queue: outboxOnlyQueue,
-    ...{ appealsDb: database.db },
+    appealsDb: database.db,
     reviews: new PostgresReviewQueue(database.db, seeded(1)),
   });
-  await app.listen(0, '127.0.0.1');
+  await listenForFetch(app);
   origin = await app.getUrl();
 });
 afterAll(async () => {
@@ -136,6 +137,20 @@ afterAll(async () => {
 });
 
 describe('Appeals HTTP contract on PostgreSQL', () => {
+  it('an ordinary TA review decision after Publish returns 409 and changes nothing', async () => {
+    const f = await fixture();
+    await unchanged(
+      f,
+      () =>
+        request(`/classes/${SEED.classes.sorting}/reviews/${f.proposalId}/decision`, ta, {
+          decision: 'pass',
+          evidence: [],
+        }),
+      409,
+      'lab-published',
+    );
+  });
+
   it('A1: an appeal before Publish gets 409 lab-not-published and nothing is stored', async () => {
     const f = await fixture({ published: false });
     await unchanged(f, () => create(f), 409, 'lab-not-published');
