@@ -106,7 +106,7 @@ textarea,
 select {
   width: 100%;
   padding: 0.7rem;
-  border: 1px solid #becfc6;
+  border: 1px solid #7f978b;
   border-radius: 0.4rem;
   background: white;
   color: #172821;
@@ -131,7 +131,7 @@ button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #70c6a8;
+  outline: 3px solid #176a53;
   outline-offset: 2px;
 }
 .secondary {
@@ -170,9 +170,16 @@ pre {
   color: #24483b;
 }
 .class-button:hover,
-.selected {
+.selected,
+.selected:hover {
   background: #dcefe7;
   color: #123f39;
+}
+.selected {
+  border-inline-start: 4px solid #176a53;
+}
+.login .brand span {
+  color: #397965;
 }
 .class-list small,
 .labs span {
@@ -182,6 +189,9 @@ pre {
   font-weight: 400;
   color: #687b72;
   overflow-wrap: anywhere;
+}
+.class-list small {
+  color: #5b6d65;
 }
 .labs li {
   padding: 0.8rem 0;
