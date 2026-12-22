@@ -32,7 +32,7 @@ const SERVICES = {
     networks: ['db', 'front', 'telemetry'],
   },
   judge: {
-    env: ['DATABASE_URL', 'GRAFANA_OTLP_ENDPOINT', 'JUDGE_IMAGE'],
+    env: ['DATABASE_URL', 'GRAFANA_OTLP_ENDPOINT', 'JUDGE_CONCURRENCY', 'JUDGE_IMAGE'],
     networks: ['db', 'telemetry'],
     mounts: [`bind ${SOCKET} ${SOCKET}`],
     groupAdd: true,
