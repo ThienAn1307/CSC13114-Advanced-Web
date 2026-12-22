@@ -322,6 +322,7 @@ export const reviewDecisionEvents = pgTable(
     reviewerId: uuid('reviewer_id')
       .notNull()
       .references(() => users.id),
+    reason: text('reason'),
     previousDecision: text('previous_decision', { enum: ['pass', 'violation'] }),
     decision: text('decision', { enum: ['pass', 'violation'] }).notNull(),
     revision: integer('revision').notNull(),
@@ -358,5 +359,72 @@ export const idempotencyKeys = pgTable(
     check('idempotency_keys_hash_check', sql`${t.requestHash} ~ '^[0-9a-f]{64}$'`),
     // Contract, section 4.2: 1 to 255 visible ASCII characters.
     check('idempotency_keys_key_check', sql`${t.key} ~ '^[!-~]{1,255}$'`),
+  ],
+);
+
+/** One immutable student request and its current resolution. See D21. */
+export const appeals = pgTable(
+  'appeals',
+  {
+    id: uuid('id').primaryKey(),
+    proposalId: uuid('proposal_id')
+      .notNull()
+      .unique()
+      .references(() => reviewProposals.id),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => users.id),
+    reason: text('reason').notNull(),
+    status: text('status', { enum: ['pending', 'accepted', 'rejected'] })
+      .notNull()
+      .default('pending'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: timestamp('decided_at', ms),
+    decisionReason: text('decision_reason'),
+    previousMark: integer('previous_mark'),
+    newMark: integer('new_mark'),
+    createdAt: timestamp('created_at', ms).notNull().defaultNow(),
+  },
+  (t) => [
+    check('appeals_reason', sql`length(trim(${t.reason})) > 0 and ${t.reason} ~ '[^[:space:]]'`),
+    check('appeals_status', sql`${t.status} in ('pending','accepted','rejected')`),
+    check(
+      'appeals_resolution',
+      sql`case when ${t.status} = 'pending'
+      then ${t.decidedBy} is null and ${t.decidedAt} is null and ${t.decisionReason} is null
+      else ${t.decidedBy} is not null and ${t.decidedAt} is not null
+           and ${t.decisionReason} is not null and ${t.decisionReason} ~ '[^[:space:]]' end`,
+    ),
+    check(
+      'appeals_marks',
+      sql`case when ${t.status} = 'accepted'
+      then ${t.previousMark} is not null and ${t.newMark} is not null
+           and ${t.previousMark} between 0 and 1000 and ${t.newMark} between ${t.previousMark} and 1000
+      else ${t.previousMark} is null and ${t.newMark} is null end`,
+    ),
+  ],
+);
+
+/** Append on each TA action. The identity column resolves ties at millisecond precision. */
+export const appealEvents = pgTable(
+  'appeal_events',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    appealId: uuid('appeal_id')
+      .notNull()
+      .references(() => appeals.id),
+    action: text('action', { enum: ['accepted', 'rejected', 'reopened'] }).notNull(),
+    taId: uuid('ta_id')
+      .notNull()
+      .references(() => users.id),
+    reason: text('reason').notNull(),
+    previousMark: integer('previous_mark'),
+    newMark: integer('new_mark'),
+    recordedAt: timestamp('recorded_at', ms).notNull(),
+  },
+  (t) => [
+    check('appeal_events_action', sql`${t.action} in ('accepted','rejected','reopened')`),
+    check('appeal_events_reason', sql`${t.reason} ~ '[^[:space:]]'`),
+    index('appeal_events_history').on(t.appealId, t.id),
   ],
 );

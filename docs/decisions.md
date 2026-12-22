@@ -187,6 +187,18 @@ The judge compiles and runs inside the sandbox: one container to compile and a f
 
 **Why:** the lecturer runs one command on the held-out set, with no network when the model is off; `eval.mjs` must exit 0 or 1 on its output, never 2.
 
+## D21. One appeal per published deduction
+
+A student may file once per proposal (`unique(proposal_id)`), from Publish up to but not including seven days later. Only the TA of the class can reopen a rejected appeal, giving a reason, and then decide it again. The ordinary review decision route stays closed after Publish (`409 lab-published`); it is not a way to update a mark. See [appeals.md](contract/appeals.md).
+
+**Why:** a student contests one deduction, not the judge's verdict. Reopening preserves the student's original request. A TA action appends an appeal event with who, when and why. Only acceptance changes the grade: the decision becomes `pass`, its revision increases by one, and a review decision event records the reason. The transaction locks the appeal and serializes changes to the submission so the marks before and after acceptance remain meaningful even for simultaneous appeals on different constraints.
+
+**Alternative:** overwriting the last decision alone loses the reason for a rejection after a correction. Recording rejection and reopening as review revisions would invent changes to the underlying deduction. We track those actions separately instead.
+
+Theo FAQ-12: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12
+Theo FAQ-13: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13
+Theo FAQ-14: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14
+
 ## D22. Observability: Grafana Cloud free tier, with Grafana Alloy on the VM
 
 Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose service, `alloy` (Grafana Alloy, image pinned by sha256), runs on the VM:
