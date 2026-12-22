@@ -9,7 +9,7 @@ import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts
 import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
 import { judgeConcurrency, judgeConfig } from './judge-config.js';
 import { judgeNext } from './judge-worker.js';
-import { runLoop } from './run-loop.js';
+import { runLoops } from './run-loop.js';
 import { removeLeftoverSandboxes } from './sandbox-cleanup.js';
 
 const config = judgeConfig(process.env);
@@ -31,22 +31,19 @@ const removed = await removeLeftoverSandboxes(async (args) => {
 log('started', { count: removed });
 log('judge loops', { count: concurrency });
 // D27: `concurrency` loops on one queue; SIGTERM lets each finish its current submission.
-await Promise.all(
-  Array.from({ length: concurrency }, () =>
-    runLoop(
-      () =>
-        judgeNext({
-          queue,
-          judge,
-          image: config.image,
-          leaseMs: 60_000,
-          heartbeatMs: 20_000,
-          retryMs: 30_000,
-          log,
-        }),
-      { idleMs: 1000, signal: stop.signal, log },
-    ),
-  ),
+await runLoops(
+  concurrency,
+  () =>
+    judgeNext({
+      queue,
+      judge,
+      image: config.image,
+      leaseMs: 60_000,
+      heartbeatMs: 20_000,
+      retryMs: 30_000,
+      log,
+    }),
+  { idleMs: 1000, signal: stop.signal, log },
 );
 await handle.close();
 log('stopped');
