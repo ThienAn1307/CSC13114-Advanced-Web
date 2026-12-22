@@ -206,7 +206,8 @@ Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose 
 - It receives OTLP from `api`, `judge` and `check` on an internal network `telemetry`. `startTracing` sends traces and metrics to `http://alloy:4318`.
 - It receives logs the same way. `createLogger` writes each line to stdout, for `docker logs` on the VM, and also sends it over OTLP; only what the logger's field allowlist lets through leaves the VM, and no other container's output does (PostgreSQL's errors can quote a row, and a sandbox runs a student's program).
 - It mounts nothing of the host but its own config file: not the Docker socket, since a socket mounted read-only still serves the whole Docker API, and not `/var/lib/docker/containers`. That directory holds each container's `config.v2.json` with its environment (the model key, the JWT secret, the database password), readable by root in any container that mounts it, and `alloy` is on `egress`. `deploy/check-compose.mjs` refuses a bind under `/var/lib/docker` in any service.
-- It forwards logs, metrics and traces to the Grafana Cloud OTLP endpoint.
+- It forwards logs, metrics and traces to the Grafana Cloud OTLP endpoint. With no endpoint set it still starts: the exporter then points at a closed port on its own loopback, and what arrives is retried, then dropped.
+- It runs as uid and gid 473, the `alloy` user of the image, not as root. The image sets no `USER`, and its data directory belongs to 473; root with every capability dropped cannot write there, so on the first deployment (22/12) it restarted without end. `deploy/check-compose.mjs` lets `alloy` alone set `user`, and only to `473:473`.
 
 `alloy` alone is on both `telemetry` and `egress`, and it gets only `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`. It gets no model key, no database URL and no Docker socket; `deploy/check-compose.mjs` refuses anything more.
 
