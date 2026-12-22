@@ -2,7 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { count, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { idempotencyKeys, submissions } from '../../../packages/db/src/schema.js';
+import { idempotencyKeys, labs, submissions } from '../../../packages/db/src/schema.js';
 import { SEED, seed } from '../../../packages/db/src/seed.js';
 import { createTestDatabase } from '../../../packages/db/test/test-database.js';
 import type { TestDatabase } from '../../../packages/db/test/test-database.js';
@@ -133,6 +133,22 @@ describe('submissions through PostgreSQL', () => {
     await expectProblem(await post({ labId: L.notOpen }), 409, 'lab-not-open');
     await expectProblem(await post({ labId: L.closed }), 409, 'lab-closed');
     expect(await rows()).toEqual({ submissions: 0, keys: 0 });
+  });
+
+  it('refuses a new submission once the lab is published, but still replays a stored one', async () => {
+    const first = (await (await post()).json()) as Record<string, unknown>;
+    const publish = (publishedAt: Date | null) =>
+      database.db.update(labs).set({ publishedAt }).where(eq(labs.id, L.open));
+    await publish(new Date());
+    try {
+      await expectProblem(await post({ key: 'key-2' }), 409, 'lab-closed');
+      const retry = await post();
+      expect(retry.status).toBe(202);
+      expect(await retry.json()).toEqual(first);
+      expect(await rows()).toEqual({ submissions: 1, keys: 1 });
+    } finally {
+      await publish(null);
+    }
   });
 
   it('creates one submission when the same request arrives eight times at once', async () => {

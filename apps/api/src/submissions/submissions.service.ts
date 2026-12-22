@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { createLogger } from '../../../../packages/telemetry/src/logger.js';
 import { API_LOG } from '../api-log.js';
 import type { ApiLog } from '../api-log.js';
+import { LabPublishedError } from '../../../../packages/db/src/submission-data.js';
 import { sourceSizeBytes } from '../../../../packages/shared/src/index.js';
 import { Problem } from '../common/problem.js';
 import { isUuid } from '../common/request.js';
@@ -60,13 +61,19 @@ export class SubmissionsService {
       receivedAt: receivedAt.toISOString(),
       sizeBytes: sourceSizeBytes(source),
     };
-    const result = await this.data.insertSubmission({
-      ...scope,
-      source,
-      requestHash,
-      receipt,
-      expiresAt: new Date(receivedAt.getTime() + 24 * 60 * 60 * 1000),
-    });
+    const result = await this.data
+      .insertSubmission({
+        ...scope,
+        source,
+        requestHash,
+        receipt,
+        expiresAt: new Date(receivedAt.getTime() + 24 * 60 * 60 * 1000),
+      })
+      .catch((error: unknown) => {
+        if (error instanceof LabPublishedError)
+          throw new Problem('lab-closed', 'The lab is published and takes no new submission.');
+        throw error;
+      });
     if (!result.created) return this.replay(result.stored, requestHash);
     try {
       await this.queue.enqueue(result.stored.receipt.id);
