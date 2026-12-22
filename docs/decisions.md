@@ -159,7 +159,7 @@ Comments are replaced by spaces and every newline is kept, so line N of the prom
 
 ## D16. Deployment: one VM from Azure for Students
 
-An Ubuntu VM running `docker compose`. Only the web ports (80 and 443) are open to everyone; SSH accepts only the team's keys (no password login); PostgreSQL is not reachable from outside. The VM has at least 2 GiB of memory, because it runs PostgreSQL, the API, two workers and the sandboxes; the 1 GiB sizes are not used. The VM is `Standard_B2ls_v2` (2 vCPU, 4 GiB) in `koreacentral`, with a 30 GB Standard SSD disk and one public IP. It was first created in `eastasia`, which is Hong Kong; Gemini does not serve Hong Kong (`400 FAILED_PRECONDITION, User location is not supported for the API use`), so on 29/11 it was created again in Seoul and the first VM was deleted. Cost Management has no figure for the new VM yet, since it was created on 29/11; the first VM (`Standard_B2als_v2` in Hong Kong) cost about 1 USD per day, so the credit lasts until 31/12. A budget of 50 USD per month sends an email at 50% and 80%. With nothing to judge, the five containers use 137 to 180 MiB together (29/11); while judging they stay about the same and one sandbox adds up to 169 MiB, with 1,082 of 3,905 MiB used on the VM (`free -m`). The limits in the compose file add up to 1920 MiB, which leaves 2 GiB for the sandboxes. Azure for Students gives credit without a card, verified with the school email (to be confirmed at sign-up). It runs from PA#3 until the PA#6 oral; the PA#4 red team attacks it.
+An Ubuntu VM running `docker compose`. Only the web ports (80 and 443) are open to everyone; SSH accepts only the team's keys (no password login); PostgreSQL is not reachable from outside. The VM has at least 2 GiB of memory, because it runs PostgreSQL, the API, two workers and the sandboxes; the 1 GiB sizes are not used. The VM is `Standard_B2ls_v2` (2 vCPU, 4 GiB) in `koreacentral`, with a 30 GB Standard SSD disk and one public IP. It was first created in `eastasia`, which is Hong Kong; Gemini does not serve Hong Kong (`400 FAILED_PRECONDITION, User location is not supported for the API use`), so on 29/11 it was created again in Seoul and the first VM was deleted. Cost Management has no figure for the new VM yet, since it was created on 29/11; the first VM (`Standard_B2als_v2` in Hong Kong) cost about 1 USD per day, so the credit lasts until 31/12. A budget of 50 USD per month sends an email at 50% and 80%. With nothing to judge, the five containers use 137 to 180 MiB together (29/11); while judging they stay about the same and one sandbox adds up to 169 MiB, with 1,082 of 3,905 MiB used on the VM (`free -m`). The limits in the compose file add up to 2176 MiB (1920 MiB before Alloy, D22), which leaves about 1.7 GiB of the 3,905 MiB for the sandboxes. Azure for Students gives credit without a card, verified with the school email (to be confirmed at sign-up). It runs from PA#3 until the PA#6 oral; the PA#4 red team attacks it.
 
 Caddy serves the web app, passes `/v1` to the API, and gets and renews the HTTPS certificate for the VM's DNS name. The compose services are `web`, `api`, `judge`, `check`, `postgres` and a one-time `migrate`; PostgreSQL and `judge` are on a network with no way out. `deploy/up.sh` refuses to start a compose file that gives the key or the Docker socket to the wrong service.
 
@@ -186,6 +186,32 @@ The judge compiles and runs inside the sandbox: one container to compile and a f
 `npm run checker -- --data <folder> --out <file.jsonl>` reads a folder with the dev set's layout and writes one prediction line per (solution, constraint). It needs only `statement.md` and `constraints.json` of each problem. `checker/Dockerfile` builds an image that runs the same command. With `MODEL_OFF=1` it creates no model client and opens no network connection, so it runs under `docker run --network none`; the hard rules decide the ban lists (D13) and every semantic pair is `unsure`. Our own cases live in `eval/own/` with the same layout: at least 5, each labelled and tagged, at least one `trap` and one `injection`, each compiled with `g++ -std=c++17 -O2` and run against the tests before it is labelled.
 
 **Why:** the lecturer runs one command on the held-out set, with no network when the model is off; `eval.mjs` must exit 0 or 1 on its output, never 2.
+
+## D22. Observability: Grafana Cloud free tier, with Grafana Alloy on the VM
+
+Logs, metrics and traces go to Grafana Cloud on the free tier. One more compose service, `alloy` (Grafana Alloy, image pinned by sha256), runs on the VM:
+
+- It receives OTLP from `api`, `judge` and `check` on an internal network `telemetry`. `startTracing` sends traces and metrics to `http://alloy:4318`.
+- It receives logs the same way. `createLogger` writes each line to stdout, for `docker logs` on the VM, and also sends it over OTLP; only what the logger's field allowlist lets through leaves the VM, and no other container's output does (PostgreSQL's errors can quote a row, and a sandbox runs a student's program).
+- It mounts nothing of the host but its own config file: not the Docker socket, since a socket mounted read-only still serves the whole Docker API, and not `/var/lib/docker/containers`. That directory holds each container's `config.v2.json` with its environment (the model key, the JWT secret, the database password), readable by root in any container that mounts it, and `alloy` is on `egress`. `deploy/check-compose.mjs` refuses a bind under `/var/lib/docker` in any service.
+- It forwards logs, metrics and traces to the Grafana Cloud OTLP endpoint.
+
+`alloy` alone is on both `telemetry` and `egress`, and it gets only `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_TOKEN`. It gets no model key, no database URL and no Docker socket; `deploy/check-compose.mjs` refuses anything more.
+
+`telemetry` is internal, so `judge` still cannot open a connection to anything outside the VM (D12): the one way its telemetry leaves is as OTLP to `alloy`, which forwards it. Markers get a Grafana Viewer account, given in `ACCESS.md`, which is never committed; there is no public dashboard.
+
+The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour window. A submission the judge gives up on (out of attempts, or a lab with no tests) counts as not within 60 seconds, so a broken sandbox lowers the ratio. Two conditions alert by email:
+
+- the ratio is below 95% for 5 minutes;
+- `leetkob_queue_oldest_age_seconds{queue="judge"}` is above 60 for 1 minute. The `check` queue is left out: at 15 model calls per minute (D8) it is expected to wait longer than that under load.
+
+A synthetic check calls `/v1/version` every 5 minutes and emails all three of us after 2 failures in a row.
+
+Metric labels hold no student id or name: `lab` is the lab's id, `queue` is `judge` or `check`, `outcome` and `verdict` are fixed words.
+
+**Why:** PA#5 criterion 3 asks for logs, a trace through the queue, a dashboard, an SLO and an alert that has fired.
+
+**Alternative:** a self-hosted Grafana, Loki, Tempo and Mimir (LGTM) stack on the VM. Rejected because the VM has 4 GiB (D16), the compose limits held 1920 MiB before this decision and hold 2176 MiB with Alloy's 256 MiB, and the sandboxes need the remaining 1.7 GiB or so during the 80-submission load test. Alloy is one process with a small memory limit, and the free tier holds two weeks of data, more than the marking window needs.
 
 ## D24. A violation is asked twice
 
