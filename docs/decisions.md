@@ -246,6 +246,6 @@ Departs from FAQ-12, which allows Publish only when the deadline has passed and 
 
 ## D27. The VM runs two judge loops
 
-The judge process runs `JUDGE_CONCURRENCY` loops of `judgeNext` on one queue (1 to 4, default 1), and `deploy/compose.prod.yml` sets 2. The queue already claims a row with `FOR UPDATE SKIP LOCKED` (D11), so two loops never take the same submission, and each loop's sandbox has its own limits (D19).
+The judge process runs `JUDGE_CONCURRENCY` loops of `judgeNext` on one queue (1 to 4, default 1), and `deploy/compose.prod.yml` sets 2. The queue already claims a row with `FOR UPDATE SKIP LOCKED` (D11), so two loops do not take the same submission while its lease is held; after a lease runs out another loop may take it over, as between two processes, and the claim token keeps the first loop from writing. Each loop's sandbox has its own limits (D19).
 
 **Why:** the measurement run of the load test on 20/12 sent 80 submissions in 19 ms, and one judge took them one after another: 2.9 s each, 234 s to drain, submit-to-result p95 223 s, while memory stayed at 2.7 GiB free and the API under 12% CPU. The single serial judge saturated first. **Cost:** the VM has 2 vCPU and each sandbox gets `--cpus 1`, so two loops use both CPUs during a burst and the API competes with them for a few seconds; the worst case for memory is two sandboxes of 512 MiB. **Alternative:** a second judge container; it doubles the Docker socket holders (D12) for the same effect, so we kept one process. 3 or 4 would only queue for the same two CPUs.
