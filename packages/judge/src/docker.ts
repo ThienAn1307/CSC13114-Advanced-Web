@@ -101,6 +101,10 @@ export async function runContainer(request: ContainerRequest): Promise<Container
       `leetkob.owner=${owner}`,
       '--network',
       'none',
+      // No Docker log of what the program prints: a student's output must not stay on the host's
+      // disk in a json-file log. The output is read below through `start --attach`, which needs none.
+      '--log-driver',
+      'none',
       '--user',
       '65534:65534',
       '--read-only',

@@ -7,6 +7,11 @@ import type {
 } from '../../../packages/db/src/job-queue.js';
 import type { JudgeRequest, JudgeResult } from '../../../packages/judge/src/index.js';
 import type { LogLine } from '../../../packages/telemetry/src/logger.js';
+import {
+  recordJudgeDuration,
+  recordSubmissionFailed,
+  recordSubmissionResult,
+} from '../../../packages/telemetry/src/metrics.js';
 import { contextFrom, inSpan, recordWait } from '../../../packages/telemetry/src/tracing.js';
 
 export interface JudgeWorkerOptions {
@@ -55,6 +60,8 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   }
   if (task.cases.length === 0) {
     const result = await queue.fail(claim, 'lab-has-no-tests');
+    // 'lost': another worker has the row now, and it is the one to count it.
+    if (result === 'failed') recordSubmissionFailed(ageSeconds(claim));
     log('lab-has-no-tests', { submissionId: claim.submissionId, status: result });
     return result;
   }
@@ -76,8 +83,10 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   let outcome: JudgeOutcome;
   try {
     const result = await inSpan('judge.sandbox', {}, async (span) => {
+      const started = performance.now();
       const judged = await options.judge({ image: options.image, ...task });
       span.setAttribute('leetkob.verdict', judged.status);
+      recordJudgeDuration((performance.now() - started) / 1000, judged.status);
       return judged;
     });
     outcome = toOutcome(result);
@@ -92,9 +101,14 @@ async function judgeClaimed(options: JudgeWorkerOptions, claim: Claim): Promise<
   const stored = await inSpan('verdict.store', { 'leetkob.verdict': outcome.status }, () =>
     queue.complete(claim, outcome),
   );
+  if (stored && claim.queuedAt) recordSubmissionResult(ageSeconds(claim));
   log(stored ? 'judged' : 'lost', { submissionId: claim.submissionId, status: outcome.status });
   return stored ? 'judged' : 'lost';
 }
+
+/** Seconds since the submission was received; 0 when the claim does not say. */
+const ageSeconds = (claim: Claim) =>
+  claim.queuedAt ? (Date.now() - claim.queuedAt.getTime()) / 1000 : 0;
 
 async function giveUp(
   options: JudgeWorkerOptions,
@@ -102,6 +116,7 @@ async function giveUp(
   cause: string,
 ): Promise<JudgeStep> {
   const result = await options.queue.giveUp(claim, cause, options.retryMs);
+  if (result === 'failed') recordSubmissionFailed(ageSeconds(claim));
   // Tried again later: a warning. Out of attempts: an error.
   options.log(
     cause,
