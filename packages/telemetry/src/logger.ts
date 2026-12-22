@@ -1,7 +1,8 @@
-// Structured logs (A6, team-split.md): one JSON object per line on stdout, which Grafana Alloy reads
-// from Docker. A line carries ids, codes and numbers only. Never a name, an email, a student id,
+// Structured logs (A6, team-split.md): one JSON object per line on stdout, and the same line as an
+// OTLP log record for Grafana Alloy (D22). A line carries ids, codes and numbers only. Never a name, an email, a student id,
 // source code, a prompt, a header, a body or a key: no field below can hold one, and any other field
 // a caller passes is dropped.
+import { logs, SeverityNumber } from '@opentelemetry/api';
 import pino from 'pino';
 import type { DestinationStream } from 'pino';
 
@@ -64,6 +65,12 @@ export function logLine(logger: Logger): LogLine {
   return (msg, fields, level = 'info') => logger[level](msg, fields);
 }
 
+const SEVERITY: Record<Level, SeverityNumber> = {
+  info: SeverityNumber.INFO,
+  warn: SeverityNumber.WARN,
+  error: SeverityNumber.ERROR,
+};
+
 /** Copies the known fields only, and only as strings or finite numbers. */
 function pick(fields: LogFields | undefined): LogFields {
   const kept: Record<string, string | number> = {};
@@ -90,9 +97,22 @@ export function createLogger(service: Service, destination?: DestinationStream):
     },
     destination ?? pino.destination({ dest: 1, sync: true }),
   );
+  // The same line twice: on stdout for `docker logs` on the VM, and as an OTLP log record that
+  // Grafana Alloy forwards (D22). Without startTracing() the second is a no-op. The record takes
+  // the active span, so a line written while handling a submission opens its trace.
+  const write = (level: Level, msg: string, fields: LogFields | undefined) => {
+    const kept = pick(fields);
+    base[level](kept, msg);
+    logs.getLogger('leetkob').emit({
+      severityText: level,
+      severityNumber: SEVERITY[level],
+      body: msg,
+      attributes: { service, ...kept },
+    });
+  };
   return {
-    info: (msg, fields) => base.info(pick(fields), msg),
-    warn: (msg, fields) => base.warn(pick(fields), msg),
-    error: (msg, fields) => base.error(pick(fields), msg),
+    info: (msg, fields) => write('info', msg, fields),
+    warn: (msg, fields) => write('warn', msg, fields),
+    error: (msg, fields) => write('error', msg, fields),
   };
 }
