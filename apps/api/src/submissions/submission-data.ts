@@ -39,6 +39,7 @@ export interface SubmissionData {
   /** Atomic insert of BOTH rows. Lock the scope; replace expired keys at receivedAt.
    * On a concurrent live key, return the winning record with created:false.
    * Never leave a losing submission row behind. Expiry uses the incoming receipt's receivedAt.
+   * Throws LabPublishedError (packages/db) for a new submission to a published lab.
    */
   insertSubmission(input: InsertSubmission): Promise<InsertResult>;
   /** Durable queued rows for a later outbox sweep, ordered by receivedAt then id. */

@@ -85,13 +85,15 @@ The internal `front` network reserves `172.31.251.0/24`: Caddy uses `172.31.251.
 
 On the VM, in a clone of this repository, write `deploy/.env` (git ignores it) and give it `chmod 600`:
 
-| Variable                                                                          | Value                                                                             |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`                                                                    | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS. |
-| `POSTGRES_PASSWORD`                                                               | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start) |
-| `JWT_SECRET`                                                                      | `openssl rand -hex 32`                                                            |
-| `GEMINI_API_KEY`                                                                  | the deployment's own free-tier key (D8); only the check service gets it           |
-| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MAX_MODEL_CALLS_PER_DAY`, `MODEL_OFF` | optional, as above                                                                |
+| Variable                                                                          | Value                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                                                                    | the VM's DNS name; Caddy gets its certificate. Sign-in and submitting need HTTPS.                                                                                               |
+| `POSTGRES_PASSWORD`                                                               | `openssl rand -hex 32` (hex only, it goes in a URL; set once, before first start)                                                                                               |
+| `JWT_SECRET`                                                                      | `openssl rand -hex 32`                                                                                                                                                          |
+| `GEMINI_API_KEY`                                                                  | the deployment's own free-tier key (D8); only the check service gets it                                                                                                         |
+| `GEMINI_MODEL`, `MAX_MODEL_CALLS_PER_LAB`, `MAX_MODEL_CALLS_PER_DAY`, `MODEL_OFF` | optional, as above                                                                                                                                                              |
+| `GRAFANA_OTLP_ENDPOINT`                                                           | Grafana Cloud's OTLP endpoint, ending in `/otlp` (D22); only the alloy service gets it                                                                                          |
+| `GRAFANA_OTLP_TOKEN`                                                              | the base64 `<instance id>:<token>` shown after `Authorization=Basic` on Grafana Cloud's OpenTelemetry page; only alloy gets it. Without these two, alloy runs and sends nothing |
 
 ```bash
 deploy/up.sh          # builds, checks the compose file, migrates, starts; run it again after git pull
@@ -114,8 +116,10 @@ A release is a tag (`pa4`, `pa5`, ...). To go back to the previous one, on the V
 git fetch --tags
 git checkout pa4      # the previous release
 deploy/up.sh          # rebuilds the images of that commit and restarts
-curl -s https://<SITE_ADDRESS>/v1/version   # commit must equal: git rev-parse pa4^{commit}
+git rev-parse HEAD    # must equal: git rev-parse pa4^{commit}
 ```
+
+From `pa5` on, also compare `curl -s https://<SITE_ADDRESS>/v1/version` with the same commit: it shows what is running, not only what is checked out. `pa4` was tagged before that route existed, so it answers 404 there; check that the site loads and that `docker ps` shows the containers just started.
 
 Then `git checkout main` before the next `git pull`. Migrations only go forward: the `migrate` step applies the migrations the database has not seen and never runs one backwards, so after a rollback the database keeps the newer schema. A migration must therefore leave the schema usable by the previous release (expand, then contract in a later release): add tables and nullable columns, and drop or rename only once no released commit reads them.
 

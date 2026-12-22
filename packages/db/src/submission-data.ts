@@ -41,6 +41,14 @@ export interface InsertSubmission extends IdempotencyScope, StoredSubmission {
 export type InsertResult =
   { created: true; stored: StoredSubmission } | { created: false; stored: StoredSubmission };
 
+/** The TA has published the lab, so it takes no new submission (contract, section 4.6). */
+export class LabPublishedError extends Error {
+  constructor() {
+    super('The lab is published.');
+    this.name = 'LabPublishedError';
+  }
+}
+
 export type Database = NodePgDatabase<typeof schema>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -128,6 +136,7 @@ export class DrizzleSubmissionData {
    * A transaction-scoped advisory lock on the scope serializes writers with the same
    * (student, lab, key), including the one that replaces an expired key, so exactly one wins.
    * A loser sees the winner's live row and gets it back with created: false; it writes nothing.
+   * A new submission to a published lab throws LabPublishedError and writes nothing.
    */
   async insertSubmission(input: InsertSubmission): Promise<InsertResult> {
     const receivedAt = new Date(input.receipt.receivedAt);
@@ -158,6 +167,17 @@ export class DrizzleSubmissionData {
       if (live && live.expiresAt.getTime() > receivedAt.getTime()) {
         return { created: false, stored: toStored(live) };
       }
+
+      // publishLab holds this row FOR UPDATE, so the two take turns: either this submission is
+      // committed first and Publish counts it as pending, or Publish is first and this is refused.
+      // FOR SHARE lets submissions to one lab run side by side.
+      // Theo FAQ-03: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-03
+      const [lab] = await tx
+        .select({ publishedAt: labs.publishedAt })
+        .from(labs)
+        .where(eq(labs.id, input.labId))
+        .for('share');
+      if (lab?.publishedAt) throw new LabPublishedError();
 
       await tx.insert(submissions).values({
         id: input.receipt.id,

@@ -168,7 +168,17 @@ export class PostgresReviewQueue {
       .innerJoin(users, eq(submissions.studentId, users.id))
       .innerJoin(labConstraints, eq(reviewProposals.constraintId, labConstraints.id))
       // Theo FAQ-02: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-02
-      .where(and(eq(labs.classId, classId), isLatestSubmission, awaitsReview));
+      .where(and(eq(labs.classId, classId), isLatestSubmission, awaitsReview))
+      // A TA reads one lab at a time, the one due first on top, then one student at a time; ids
+      // break ties between equal deadlines or names.
+      .orderBy(
+        labs.deadlineAt,
+        labs.id,
+        users.displayName,
+        users.id,
+        labConstraints.position,
+        reviewProposals.id,
+      );
     const events = rows.length
       ? await this.db
           .select({
