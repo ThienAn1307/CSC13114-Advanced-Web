@@ -169,6 +169,14 @@ describe('deploy/check-compose.mjs', () => {
     expect(alloy).toMatch(/logs\s*=\s*\[otelcol\.processor\.memory_limiter\.out\.input\]/);
   });
 
+  // 22/12: with the variable empty the exporter had no endpoint, and alloy stopped at start.
+  it('gives the exporter an endpoint even when GRAFANA_OTLP_ENDPOINT is empty', () => {
+    const alloy = readFileSync(join(DEPLOY, 'observability/alloy.config'), 'utf8');
+    const endpoint = /^\s*endpoint\s*=\s*(.*GRAFANA_OTLP_ENDPOINT.*)$/m.exec(alloy)?.[1];
+    // coalesce() skips an empty string; the fallback is a port of alloy's own loopback.
+    expect(endpoint).toBe('coalesce(sys.env("GRAFANA_OTLP_ENDPOINT"), "http://127.0.0.1:4319")');
+  });
+
   it('runs alloy as the user that owns its data directory, and names no user elsewhere', () => {
     const config = JSON.parse(base) as Config;
     expect(config.services.alloy.user).toBe('473:473');
