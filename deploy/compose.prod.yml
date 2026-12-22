@@ -132,6 +132,9 @@ services:
   alloy:
     <<: *service
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    # The image's alloy user. It sets no USER, and root without capabilities cannot write the data
+    # directory, which belongs to 473 (D22).
+    user: '473:473'
     command:
       - run
       - /etc/alloy/config.alloy
