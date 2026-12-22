@@ -169,6 +169,13 @@ describe('deploy/check-compose.mjs', () => {
     expect(alloy).toMatch(/logs\s*=\s*\[otelcol\.processor\.memory_limiter\.out\.input\]/);
   });
 
+  it('runs alloy as the user that owns its data directory, and names no user elsewhere', () => {
+    const config = JSON.parse(base) as Config;
+    expect(config.services.alloy.user).toBe('473:473');
+    for (const [name, service] of Object.entries(config.services))
+      if (name !== 'alloy') expect(service.user).toBeUndefined();
+  });
+
   it('sends api, judge and check to alloy, and gives alloy only the Grafana endpoint and token', () => {
     const config = JSON.parse(base) as Config;
     for (const name of ['api', 'judge', 'check'] as const) {
@@ -182,6 +189,10 @@ describe('deploy/check-compose.mjs', () => {
   });
 
   it.each<[string, (c: Config) => void, RegExp]>([
+    // 22/12: root with every capability dropped cannot write the data directory of uid 473.
+    ['alloy as root', (c) => (c.services.alloy.user = '0:0'), /alloy.*user/],
+    ['alloy with no user named', (c) => delete c.services.alloy.user, /alloy.*user/],
+    ['a user on the judge', (c) => (c.services.judge.user = '473:473'), /judge.*user/],
     [
       'a model key in alloy',
       (c) => (c.services.alloy.environment.GEMINI_API_KEY = 'x'),
