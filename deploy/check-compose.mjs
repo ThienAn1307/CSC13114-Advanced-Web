@@ -63,12 +63,15 @@ const SERVICES = {
       `bind ${ALLOY_CONFIG} /etc/alloy/config.alloy ro`,
       'volume alloy-data /var/lib/alloy/data',
     ],
+    // The owner of /var/lib/alloy/data in the image: root with cap_drop ALL cannot write there.
+    user: '473:473',
   },
 };
 // The apps send telemetry to alloy and nowhere else.
 const SENDS_TO_ALLOY = new Set(['api', 'judge', 'check']);
 // Everything else a service could set (pid, ipc, userns_mode, devices, secrets, configs,
-// volumes_from, privileged, env_file, network_mode, user, sysctls, ...) is refused by name.
+// volumes_from, privileged, env_file, network_mode, sysctls, ...) is refused by name. `user` is
+// checked apart: alloy must name its own, and no other service may name one.
 // prettier-ignore
 const SERVICE_OPTIONS = new Set([
   'build', 'cap_add', 'cap_drop', 'command', 'depends_on', 'entrypoint', 'environment',
@@ -102,7 +105,12 @@ export function composeProblems(config) {
   for (const [name, service] of Object.entries(services)) {
     const allowed = SERVICES[name];
     if (!allowed) continue;
-    for (const option of extra(service, SERVICE_OPTIONS)) must(false, `${name} sets ${option}`);
+    for (const option of extra(service, SERVICE_OPTIONS))
+      must(option === 'user', `${name} sets ${option}`);
+    must(
+      service.user === allowed.user,
+      allowed.user ? `${name}: user must be ${allowed.user}` : `${name} sets user`,
+    );
 
     for (const key of Object.keys(service.environment ?? {})) {
       must(allowed.env.includes(key), `${name} has the variable ${key}`);
