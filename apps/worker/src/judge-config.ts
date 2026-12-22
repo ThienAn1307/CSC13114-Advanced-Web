@@ -19,3 +19,15 @@ export function judgeConfig(env: NodeJS.ProcessEnv): JudgeConfig {
   if (!PINNED_IMAGE.test(image)) throw new Error('JUDGE_IMAGE must be an image pinned by sha256.');
   return { databaseUrl: requireDatabaseUrl(env), image };
 }
+
+/**
+ * How many submissions one judge process judges at once (decisions.md D27). Each one is its own
+ * loop of `judgeNext` on the same queue; the queue's `SKIP LOCKED` claim keeps them apart (D11).
+ */
+export function judgeConcurrency(env: NodeJS.ProcessEnv): number {
+  const value = env.JUDGE_CONCURRENCY;
+  if (value === undefined) return 1;
+  if (!/^[1-4]$/.test(value))
+    throw new Error('JUDGE_CONCURRENCY must be a whole number from 1 to 4.');
+  return Number(value);
+}
