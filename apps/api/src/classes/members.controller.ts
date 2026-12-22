@@ -7,6 +7,8 @@ import type { SubmissionRequest } from '../common/request.js';
 import { MEMBERS } from './members.js';
 import type { Members } from './members.js';
 
+type MemberAdded = { added: true; email: string; displayName: string };
+
 @Controller('v1/classes/:classId')
 @UseGuards(JwtGuard)
 export class MembersController {
@@ -17,7 +19,7 @@ export class MembersController {
     @Req() request: SubmissionRequest,
     @Param('classId') classId: string,
     @Body() body: unknown,
-  ): Promise<{ added: true }> {
+  ): Promise<MemberAdded> {
     if (request.user!.role !== 'admin')
       throw new Problem('forbidden-role', 'Only admins may assign TAs.');
     return this.add(request, classId, body, 'ta');
@@ -28,7 +30,7 @@ export class MembersController {
     @Req() request: SubmissionRequest,
     @Param('classId') classId: string,
     @Body() body: unknown,
-  ): Promise<{ added: true }> {
+  ): Promise<MemberAdded> {
     if (request.user!.role !== 'ta')
       throw new Problem('forbidden-role', 'Only TAs may add students.');
     return this.add(request, classId, body, 'student');
@@ -39,7 +41,7 @@ export class MembersController {
     classId: string,
     body: unknown,
     role: 'ta' | 'student',
-  ): Promise<{ added: true }> {
+  ): Promise<MemberAdded> {
     const value =
       typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
     const email = typeof value.email === 'string' ? value.email.trim().toLowerCase() : '';
@@ -72,6 +74,6 @@ export class MembersController {
       throw new Problem('validation-failed', 'Account cannot be added.', [
         { pointer: '', detail: 'check account details' },
       ]);
-    return { added: true };
+    return { added: true, email, displayName };
   }
 }
