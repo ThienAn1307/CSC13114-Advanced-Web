@@ -13,6 +13,8 @@ An appeal has `appealId`, `status` (pending, rejected or accepted), `reason` (th
 
 List rows add `submissionId`, `constraintId`, `studentName`, `labId`, `labTitle`, `constraintText`, `deduction` (original constraint amount), `decision` (current TA decision), `evidence` (TA-confirmed line/text pairs) and `createdAt`. Pending first, then others; within each group, oldest first with appeal ID as tie-breaker.
 
+Each list row also has `history`: every TA action on the appeal, oldest first, `[]` before the first one. An entry is `{ action, taName, reason, recordedAt }`, with `action` one of `accepted`, `rejected` or `reopened`. It keeps who decided, when and why after a reopen has cleared `decisionReason`. Only this TA list has it: a student sees the current decision and its reason on the [published result](get-lab-result.md), not which TA made it.
+
 ## First failed check wins
 
 Use the existing JSON parser and media-type rules. For a parsed request, check token, role, body, scope, then state. A reason is an explanation in the caller's words; no mechanical sentence or punctuation test. A refused request changes nothing. Each error below is `application/problem+json`, with a type under `https://leetkob.example/problems/`.
