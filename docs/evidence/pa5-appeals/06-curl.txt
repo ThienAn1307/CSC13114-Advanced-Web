@@ -1,0 +1,10 @@
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Content-Type: application/problem+json; charset=utf-8
+Content-Length: 141
+ETag: W/"8d-phJPq12Tkd3SiKZHnapBFOgycGU"
+Date: Tue, 22 Dec 2026 11:23:08 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"type":"https://leetkob.example/problems/submission-not-found","title":"Submission not found","status":404,"detail":"Submission not found."}
