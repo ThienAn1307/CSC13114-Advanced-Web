@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { runLoop } from '../src/run-loop.js';
+import { runLoop, runLoops } from '../src/run-loop.js';
 
 it('goes on at once after work, waits when idle, and stops after the current step', async () => {
   const stop = new AbortController();
@@ -43,4 +43,27 @@ it('survives a failing step, such as a lost database, and logs no detail of it',
   expect(calls).toBe(2);
   expect(lines).toHaveLength(1);
   expect(lines[0]).not.toContain('password');
+});
+
+// D27: the judge runs JUDGE_CONCURRENCY loops; each must have its own step in progress at once.
+it('runs two loops whose steps are in progress at the same time, and both stop on the signal', async () => {
+  const stop = new AbortController();
+  let running = 0;
+  let most = 0;
+  let calls = 0;
+  await runLoops(
+    2,
+    async () => {
+      calls++;
+      running++;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      running--;
+      if (calls >= 4) stop.abort();
+      return 'judged';
+    },
+    { idleMs: 5, signal: stop.signal, log: () => {} },
+  );
+  expect(most).toBe(2);
+  expect(running).toBe(0);
 });
