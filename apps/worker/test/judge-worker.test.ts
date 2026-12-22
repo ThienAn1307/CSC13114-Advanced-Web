@@ -247,6 +247,25 @@ describe('judgeNext', () => {
     renew.mockRestore();
   });
 
+  // A9 load test, 20/12: one judge judged 80 submissions one after another (drain 234 s).
+  // JUDGE_CONCURRENCY runs this many loops of judgeNext in one process, on one queue.
+  it('two loops judging at once judge each of six submissions exactly once', async () => {
+    const ids = await Promise.all(Array.from({ length: 6 }, () => submit()));
+    let calls = 0;
+    const slow = async () => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return result('AC', 'AC');
+    };
+    const loop = async () => {
+      while ((await judgeNext(worker(slow))) !== 'idle');
+    };
+    await Promise.all([loop(), loop()]);
+    expect(calls).toBe(6);
+    const stored = await database.db.select().from(judgeResults);
+    expect(stored.map((row) => row.submissionId).sort()).toEqual([...ids].sort());
+  });
+
   it('logs neither the source nor the error text, which may quote it', async () => {
     await submit();
     const lines: string[] = [];
