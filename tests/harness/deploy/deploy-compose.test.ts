@@ -169,6 +169,21 @@ describe('deploy/check-compose.mjs', () => {
     expect(alloy).toMatch(/logs\s*=\s*\[otelcol\.processor\.memory_limiter\.out\.input\]/);
   });
 
+  // 22/12: with the variable empty the exporter had no endpoint, and alloy stopped at start.
+  it('gives the exporter an endpoint even when GRAFANA_OTLP_ENDPOINT is empty', () => {
+    const alloy = readFileSync(join(DEPLOY, 'observability/alloy.config'), 'utf8');
+    const endpoint = /^\s*endpoint\s*=\s*(.*GRAFANA_OTLP_ENDPOINT.*)$/m.exec(alloy)?.[1];
+    // coalesce() skips an empty string; the fallback is a port of alloy's own loopback.
+    expect(endpoint).toBe('coalesce(sys.env("GRAFANA_OTLP_ENDPOINT"), "http://127.0.0.1:4319")');
+  });
+
+  it('runs alloy as the user that owns its data directory, and names no user elsewhere', () => {
+    const config = JSON.parse(base) as Config;
+    expect(config.services.alloy.user).toBe('473:473');
+    for (const [name, service] of Object.entries(config.services))
+      if (name !== 'alloy') expect(service.user).toBeUndefined();
+  });
+
   it('sends api, judge and check to alloy, and gives alloy only the Grafana endpoint and token', () => {
     const config = JSON.parse(base) as Config;
     for (const name of ['api', 'judge', 'check'] as const) {
@@ -182,6 +197,10 @@ describe('deploy/check-compose.mjs', () => {
   });
 
   it.each<[string, (c: Config) => void, RegExp]>([
+    // 22/12: root with every capability dropped cannot write the data directory of uid 473.
+    ['alloy as root', (c) => (c.services.alloy.user = '0:0'), /alloy.*user/],
+    ['alloy with no user named', (c) => delete c.services.alloy.user, /alloy.*user/],
+    ['a user on the judge', (c) => (c.services.judge.user = '473:473'), /judge.*user/],
     [
       'a model key in alloy',
       (c) => (c.services.alloy.environment.GEMINI_API_KEY = 'x'),
