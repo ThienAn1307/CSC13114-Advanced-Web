@@ -30,6 +30,7 @@ TypeScript, strict, ES modules, in npm workspaces (D1, D2). NestJS 12, PostgreSQ
 - Cite the FAQ in place: `Theo FAQ-NN: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-NN`.
 - A decision changes only through a PR that edits `docs/decisions.md` and says why.
 - The contract changes in its own commit, never together with code that breaks it.
+- Before merging a change to `deploy/compose.prod.yml`, start the changed service once with its production options and read its restart count. [Every check of the compose file is static; Alloy ran as root with every capability dropped, could not write its data directory, and restarted 12 times on the VM, so production sent no telemetry for three hours; docs/postmortem/2026-12-22-alloy-restart-loop.md]
 - Conventional commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `build:`, `chore:`). One branch and one PR per change.
 
 ## Permissions
