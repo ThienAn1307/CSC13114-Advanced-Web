@@ -29,6 +29,7 @@ export async function createApp(dependencies: ApiDependencies): Promise<NestExpr
       request.method !== 'POST' ||
       !(
         isSubmission ||
+        /^\/v1\/appeals(?:\/[^/]+\/(?:decision|reopen))?\/?$/i.test(request.path) ||
         /^\/v1\/auth\/login\/?$/i.test(request.path) ||
         /^\/v1\/classes(?:\/[^/]+\/(?:tas|students|labs|reviews\/[^/]+\/decision))?\/?$/i.test(
           request.path,
