@@ -227,6 +227,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** showing the TA's name to the student. The rubric asks for the reason there, and FAQ-08 only for the decision.
 - **By hand:** I wrote no code by hand; I approved the merge and the deploy.
 
+## 2026-12-23: CI is red when an older test is changed without saying so (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** a check behind the rule "never edit a test to make a check pass", which until now only a reviewer enforced (PA#6, W2.3). Thiên Ân agreed to both changes under `.github/` before they were made.
+- **Kept:** tests first, on a real temporary git repository (51c2cb6); `.github/edited-tests.mjs`, its step in the `gates` job, and an owner line for `*.test.tsx`, which no line of `CODEOWNERS` matched.
+- **Changed:** three of the fifteen tests passed before the script existed, because a missing script also exits with an error; they mean something only together with the ones that must be green. A review subagent then deleted two shared assertions in `tests/contract/src/helpers.ts` and the check stayed green, and so did a test switched off with added lines. Red tests, then the check and `CODEOWNERS` cover the helpers and `.skip`; an early `return` is still not seen, and D9 now says so.
+- **Rejected:** a label or a line in the pull request's description to declare the edit: both can change after the review and leave no trace in the history. A commit message cannot.
+- **By hand:** (Thiên Ân writes this line before the merge)
+
 ## 2026-12-23: A Grafana Viewer can open a submission's trace, pull request #79 (Thiên Ân)
 
 - **Tool:** Claude Code, also in the browser.
@@ -253,3 +262,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the first version said that I chose to keep Publish before the deadline open (D26); the record shows I only asked for the option that would serve the mark better, so the line now says that.
 - **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
 - **By hand:** Nothing; the assistant wrote these lines, this one included, because I asked it to.
+
+## 2026-12-23: A lab may have its own cap on model calls (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** compare the ways to show the spending cap on the running build (PA#6, G4), choose one against the rubric, and build it. Thiên Ân approved the choice and the SQL of migration `0010_lab_model_cap.sql` before the code was committed.
+- **Kept:** red tests first (a943783), then the column, the smaller of the two caps, and the API and form (ac4708c, f7d18aa); D28 (5bdec69).
+- **Changed:** the review found that no test covered the cap the dashboard shows for a lab with its own lower one, so one was added before the code was committed (026d227). The draft of D28 also said "200 calls out of the 160", which compares a cap over a lab's whole life with a cap per 24 hours; that sentence is gone.
+- **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
+- **By hand:** (Thiên Ân writes this line before the merge)

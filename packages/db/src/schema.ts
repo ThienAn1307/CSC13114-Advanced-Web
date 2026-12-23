@@ -65,6 +65,8 @@ export const labs = pgTable(
     statement: text('statement').notNull().default(''),
     cpuLimitSeconds: integer('cpu_limit_seconds').notNull().default(1),
     memoryLimitMb: integer('memory_limit_mb').notNull().default(256),
+    /** The lab's own cap on model calls (D28). Null: only the cap every lab has (D8). */
+    maxModelCalls: integer('max_model_calls'),
     opensAt: timestamp('opens_at', ms).notNull(),
     deadlineAt: timestamp('deadline_at', ms).notNull(),
     /** Set once, by Publish (PA#4). Null while the lab is not published. */
@@ -74,6 +76,7 @@ export const labs = pgTable(
     check('labs_window_check', sql`${t.deadlineAt} > ${t.opensAt}`),
     check('labs_cpu_limit_check', sql`${t.cpuLimitSeconds} between 1 and 5`),
     check('labs_memory_limit_check', sql`${t.memoryLimitMb} between 64 and 512`),
+    check('labs_max_model_calls_check', sql`${t.maxModelCalls} between 1 and 1000`),
     index('labs_class_idx').on(t.classId),
   ],
 );

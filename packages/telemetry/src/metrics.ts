@@ -21,6 +21,8 @@ export interface LabSpend {
   labId: string;
   calls: number;
   spendUsd: number;
+  /** The lab's own cap (D28); null when it has none. */
+  ownCap: number | null;
 }
 
 export type ModelOutcome = 'ok' | 'error' | 'timeout' | 'cost-cap';
@@ -138,8 +140,8 @@ export function observeQueues(read: () => Promise<QueueReading[]>, log?: LogLine
 
 /**
  * `leetkob_model_spend_usd{lab}`, and `leetkob_model_cap_calls{lab, kind}` with `kind` `used` (the
- * calls the cap counts) and `cap` (MAX_MODEL_CALLS_PER_LAB), so the dashboard shows one against
- * the other.
+ * calls the cap counts) and `cap` (MAX_MODEL_CALLS_PER_LAB, or the lab's own lower cap, D28), so
+ * the dashboard shows one against the other.
  */
 export function observeModelSpend(
   read: () => Promise<LabSpend[]>,
@@ -156,10 +158,11 @@ export function observeModelSpend(
   meter.addBatchObservableCallback(
     async (observer) => {
       const labs = await read().catch(() => readFailed<LabSpend>(log, 'model-spend'));
-      for (const { labId, calls, spendUsd } of labs) {
+      for (const { labId, calls, spendUsd, ownCap } of labs) {
         observer.observe(spend, spendUsd, { lab: labId });
         observer.observe(cap, calls, { lab: labId, kind: 'used' });
-        observer.observe(cap, capCallsPerLab, { lab: labId, kind: 'cap' });
+        const labCap = Math.min(ownCap ?? capCallsPerLab, capCallsPerLab);
+        observer.observe(cap, labCap, { lab: labId, kind: 'cap' });
       }
     },
     [spend, cap],

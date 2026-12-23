@@ -71,6 +71,13 @@
       "when": 1797861720149,
       "tag": "0009_appeals",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798015923483,
+      "tag": "0010_lab_model_cap",
+      "breakpoints": true
     }
   ]
 }

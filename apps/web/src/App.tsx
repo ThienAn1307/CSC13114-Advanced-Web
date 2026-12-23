@@ -324,12 +324,14 @@ export function App() {
     caseCount: number,
   ) {
     const form = fields(event);
+    const maxModelCalls = textField(form, 'maxModelCalls');
     void perform(async () => {
       await request(`/v1/classes/${classId}/labs`, session!.token, {
         title: form.get('title'),
         statement: textField(form, 'statement'),
         cpuLimitSeconds: Number(textField(form, 'cpuLimitSeconds')),
         memoryLimitMb: Number(textField(form, 'memoryLimitMb')),
+        ...(maxModelCalls ? { maxModelCalls: Number(maxModelCalls) } : {}),
         constraints: Array.from({ length: constraintCount }, (_, index) => ({
           text: textField(form, `constraint-${index}`),
           deduction: Number(textField(form, `deduction-${index}`)),
