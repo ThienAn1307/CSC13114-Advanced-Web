@@ -22,12 +22,19 @@ export async function readQueues(db: Database): Promise<QueueReading[]> {
 
 /** Per lab: the model calls the cap counts (every logged call, D8) and their list price. */
 export async function readModelSpend(db: Database): Promise<LabSpend[]> {
-  const { rows } = await db.execute<{ lab_id: string; calls: number; nano: number }>(sql`
-    select lab_id, count(*)::int as calls, coalesce(sum(cost_nano_usd), 0)::float8 as nano
-      from model_calls group by lab_id`);
-  return rows.map(({ lab_id, calls, nano }) => ({
+  const { rows } = await db.execute<{
+    lab_id: string;
+    calls: number;
+    nano: number;
+    own_cap: number | null;
+  }>(sql`
+    select c.lab_id, count(*)::int as calls, coalesce(sum(c.cost_nano_usd), 0)::float8 as nano,
+           l.max_model_calls as own_cap
+      from model_calls c join labs l on l.id = c.lab_id group by c.lab_id, l.max_model_calls`);
+  return rows.map(({ lab_id, calls, nano, own_cap }) => ({
     labId: lab_id,
     calls,
     spendUsd: nano / 1e9,
+    ownCap: own_cap,
   }));
 }

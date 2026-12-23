@@ -10,6 +10,7 @@ function parseLabDetails(value: Record<string, unknown>): {
   statement?: string;
   cpuLimitSeconds?: number;
   memoryLimitMb?: number;
+  maxModelCalls?: number;
   constraints?: Omit<LabConstraint, 'id'>[];
   testCases?: LabTestCase[];
 } {
@@ -25,12 +26,18 @@ function parseLabDetails(value: Record<string, unknown>): {
   const statement = value.statement;
   const cpu = value.cpuLimitSeconds;
   const memory = value.memoryLimitMb;
+  const maxModelCalls = value.maxModelCalls;
   if (
     !text(statement, 65536) ||
     (cpu !== undefined &&
       (typeof cpu !== 'number' || !Number.isInteger(cpu) || cpu < 1 || cpu > 5)) ||
     (memory !== undefined &&
-      (typeof memory !== 'number' || !Number.isInteger(memory) || memory < 64 || memory > 512))
+      (typeof memory !== 'number' || !Number.isInteger(memory) || memory < 64 || memory > 512)) ||
+    (maxModelCalls !== undefined &&
+      (typeof maxModelCalls !== 'number' ||
+        !Number.isInteger(maxModelCalls) ||
+        maxModelCalls < 1 ||
+        maxModelCalls > 1000))
   )
     throw invalid();
   let constraints: Omit<LabConstraint, 'id'>[] | undefined;
@@ -78,6 +85,7 @@ function parseLabDetails(value: Record<string, unknown>): {
     ...(typeof statement === 'string' ? { statement } : {}),
     ...(typeof cpu === 'number' ? { cpuLimitSeconds: cpu } : {}),
     ...(typeof memory === 'number' ? { memoryLimitMb: memory } : {}),
+    ...(typeof maxModelCalls === 'number' ? { maxModelCalls } : {}),
     ...(constraints ? { constraints } : {}),
     ...(testCases ? { testCases } : {}),
   };

@@ -9,6 +9,8 @@ export interface LabSummary {
   statement?: string;
   cpuLimitSeconds?: number;
   memoryLimitMb?: number;
+  /** The lab's own cap on model calls (D28); shown to the TA only. */
+  maxModelCalls?: number;
   constraints?: LabConstraint[];
   testCases?: LabTestCase[];
 }

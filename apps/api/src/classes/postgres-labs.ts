@@ -67,6 +67,9 @@ export class PostgresLabs implements Labs {
               memoryLimitMb: row.memoryLimitMb,
             }
           : {}),
+        ...(principal.role === 'ta' && row.maxModelCalls !== null
+          ? { maxModelCalls: row.maxModelCalls }
+          : {}),
         ...(labRules.length ? { constraints: labRules } : {}),
         ...(labCases.length ? { testCases: labCases } : {}),
       };
@@ -94,6 +97,7 @@ export class PostgresLabs implements Labs {
         statement: lab.statement ?? '',
         cpuLimitSeconds: lab.cpuLimitSeconds ?? 1,
         memoryLimitMb: lab.memoryLimitMb ?? 256,
+        maxModelCalls: lab.maxModelCalls ?? null,
       });
       if (lab.constraints?.length)
         await tx.insert(labConstraints).values(
