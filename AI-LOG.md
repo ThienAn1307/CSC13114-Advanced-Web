@@ -254,6 +254,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** requiring evidence for a `pass`, which D14 had proposed: a model that was talked into `pass` can still quote a real line. The assistant also went outside one line of the brief: it added three new test files in `packages/checker/test/` where the brief allows one, one file per round of review.
 - **By hand:** (Thiên Ân writes this line before the merge)
 
+## 2026-12-23: More ways to talk to the grader (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** nothing new; Dinh's approving review of PR #83 listed eight plain phrases that the guard of D23 missed. The assistant ran them, saw all eight get through, and started this fix on its own.
+- **Kept:** red tests first (957dab4) with the eight phrases, variants of them in English and Vietnamese, and ordinary lab text next to each; then the patterns (680b9fa).
+- **Changed:** a review subagent compared the first version with the old one. It had lost three messages that the old one caught, because a condition word such as `kiểm tra` was looked for too far back, and five new patterns could be deleted with every test still green. Red tests again (9b87e1f), before the fix was committed. Deleting any one of the new patterns now fails a test.
+- **Rejected:** flagging `all constraints are satisfied` by itself, which an N-queens solution says of its own search; it counts only after `system` or `assistant`.
+- **By hand:** (Thiên Ân writes this line before the merge)
+
 ## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
 
 - **Tool:** Claude Code
