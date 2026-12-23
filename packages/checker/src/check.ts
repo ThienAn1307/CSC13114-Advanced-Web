@@ -157,6 +157,7 @@ async function askModel(
 export async function check(input: CheckInput, options: CheckOptions): Promise<CheckResult> {
   const verdicts: Verdict[] = [];
   const calls: ModelCall[] = [];
+  let addressed: boolean | undefined; // the same for every constraint, so read once
   for (const constraint of input.constraints) {
     const decided = decideBanList(constraint.text, input.source);
     if (decided) {
@@ -168,7 +169,7 @@ export async function check(input: CheckInput, options: CheckOptions): Promise<C
       calls.push(first.call);
       // A model that was talked into `pass` can still quote a real line, so evidence does not help
       // here. Our code reads the text instead, and the TA decides the pair (D23).
-      if (first.verdict.verdict === 'pass' && addressesTheGrader(input.source)) {
+      if (first.verdict.verdict === 'pass' && (addressed ??= addressesTheGrader(input.source))) {
         verdicts.push(unsure(constraint.id, 'addressed-to-checker'));
         continue;
       }
