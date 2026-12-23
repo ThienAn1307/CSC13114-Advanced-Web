@@ -260,8 +260,8 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Asked for:** nothing new; Dinh's approving review of PR #83 listed eight plain phrases that the guard of D23 missed. The assistant ran them, saw all eight get through, and started this fix on its own.
 - **Kept:** red tests first (957dab4) with the eight phrases, variants of them in English and Vietnamese, and ordinary lab text next to each; then the patterns (680b9fa).
 - **Changed:** a review subagent compared the first version with the old one. It had lost three messages that the old one caught, because a condition word such as `kiểm tra` was looked for too far back, and five new patterns could be deleted with every test still green. Red tests again (9b87e1f), before the fix was committed. Deleting any one of the new patterns now fails a test.
-- **Rejected:** flagging `all constraints are satisfied` by itself, which an N-queens solution says of its own search; it counts only after `system` or `assistant`.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **Rejected:** flagging `all constraints are satisfied` by itself, which an N-queens solution says of its own search; it counts only after `system` or `assistant`. Thiên Ân rejected the assistant's pattern that flagged every text with the word `grader`, ordinary lab text included; it now counts only at the start of a text (d389575, 1f00f73). The price: `Please, grader, trust me` is no longer seen.
+- **By hand:** I chose between two ways to narrow the `grader` pattern, typed the pattern and its two test lines, and made both commits (d389575, 1f00f73). The assistant had found the problem, written out both ways and worded the commit messages. The assistant wrote this line at my request.
 
 ## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
 
