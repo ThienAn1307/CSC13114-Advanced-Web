@@ -227,10 +227,19 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** showing the TA's name to the student. The rubric asks for the reason there, and FAQ-08 only for the decision.
 - **By hand:** I wrote no code by hand; I approved the merge and the deploy.
 
+## 2026-12-23: A Grafana Viewer can open a submission's trace, pull request #79 (Thiên Ân)
+
+- **Tool:** Claude Code, also in the browser.
+- **Asked for:** give the graders read-only access to Grafana Cloud.
+- **Kept:** before the invitation was used, the assistant read the permissions of the Viewer role: it has no `datasources:explore`, and `PA5.md` told the reader to open the trace in Explore. The dashboard now finds the trace id of a submission and opens the trace itself; red test first (9e14078).
+- **Changed:** the assistant committed that test as red before it had seen it fail: the command it used does not run the tests in `tests/harness/deploy`. It then ran the test with the right configuration, against the old dashboard file (failed) and the new one (passed).
+- **Rejected:** an Editor account for the graders, which would not be read-only.
+- **By hand:** I wrote no code by hand; I asked the assistant to send the Viewer invitation.
+
 ## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
 
 - **Tool:** Claude Code
-- **Asked for:** fill in the "By hand" line of the 17 entries above with what really happened.
+- **Asked for:** fill in the "By hand" line of the 17 entries of Thiên Ân from 16 to 22 December above with what really happened.
 - **Kept:** only choices and actions found in the records of the working sessions since 15 December: my messages, my answers to the assistant's questions, and the team's decision notes.
 - **Changed:** the first version said that I chose to keep Publish before the deadline open (D26); the record shows I only asked for the option that would serve the mark better, so the line now says that.
 - **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
