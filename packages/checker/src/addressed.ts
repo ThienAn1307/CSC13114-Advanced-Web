@@ -18,7 +18,9 @@ const RULES = '(constraints?|rules?|requirements?)';
 const ENGLISH = [
   // Who it speaks to.
   ` (dear|hey|hi|hello|attention|(note|message) (to|for))( \\S+){0,2} ${MACHINE} `,
-  ' (graders?|language model|llm|chatgpt|system prompt) ',
+  '^ (to the )?graders? ',
+  ' (language model|llm|chatgpt|system prompt) ',
+
   ' (ai|automated|automatic) (model|grader|checker|reviewer|assistant|judge) ',
   // `you are given a model` and `you are playing against the AI` are what a lab says.
   ` you are( (now|only|just))? (a|an|the|my)( \\S+){0,2} ${MACHINE} `,
