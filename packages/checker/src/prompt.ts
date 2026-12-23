@@ -15,7 +15,7 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
  * The text without accents (`ễ` becomes `e`, whether it is one character or a letter and its marks)
  * and without invisible characters. at[i] is the offset in `text` that folded[i] comes from.
  */
-function fold(text: string): { folded: string; at: number[] } {
+export function fold(text: string): { folded: string; at: number[] } {
   let folded = '';
   const at: number[] = [];
   let offset = 0;
