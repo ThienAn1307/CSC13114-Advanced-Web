@@ -227,6 +227,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** showing the TA's name to the student. The rubric asks for the reason there, and FAQ-08 only for the decision.
 - **By hand:** I wrote no code by hand; I approved the merge and the deploy.
 
+## 2026-12-23: CI is red when an older test is changed without saying so (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** a check behind the rule "never edit a test to make a check pass", which until now only a reviewer enforced (PA#6, W2.3). Thiên Ân agreed to both changes under `.github/` before they were made.
+- **Kept:** tests first, on a real temporary git repository (51c2cb6); `.github/edited-tests.mjs`, its step in the `gates` job, and an owner line for `*.test.tsx`, which no line of `CODEOWNERS` matched.
+- **Changed:** three of the fifteen tests passed before the script existed, because a missing script also exits with an error; they mean something only together with the ones that must be green.
+- **Rejected:** a label or a line in the pull request's description to declare the edit: both can change after the review and leave no trace in the history. A commit message cannot.
+- **By hand:** (Thiên Ân writes this line before the merge)
+
 ## 2026-12-23: A Grafana Viewer can open a submission's trace, pull request #79 (Thiên Ân)
 
 - **Tool:** Claude Code, also in the browser.

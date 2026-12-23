@@ -50,7 +50,7 @@ TypeScript, strict, ES modules, in npm workspaces (D1, D2). NestJS 12, PostgreSQ
 - Name a dev-set solution (such as `some-lab/s99`) or quote dev-set code in a prompt or a hard rule. [A checker tuned to the dev set fails on the held-out set; graders search prompts and rules for dev-set ids]
 - Call a run on the dev set "real" when its call log has no provider request ids. [Graders read that as a mocked model; PA#3 rubric, criterion 4]
 - Squash or rebase a pull request into `main`, or rebuild the history after the work is done. Merge with a merge commit. [PA#3 rubric, criterion 7: it scores one part per commit, tests first, from the commit times; a squash merge folds a test commit and its code commit into one]
-- Edit a test, the eval data, a label or the contract to make a check pass. Fix the code, or ask.
+- Edit a test, the eval data, a label or the contract to make a check pass. Fix the code, or ask. When a person agrees that an older test must change, the commit says `Test-edit: <path>: <reason>`; CI is red without it. [PA#6 rubric, W2.3: a rule that nothing checks earns half]
 - Lower `--audit-level`, turn off a lint rule or raise `--max-warnings` to get green.
 - Run `npm audit fix --force`. [It would downgrade ESLint to 9.39.5 and break our config; see the npm audit step of PR #1's CI run: https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/42584766846]
 - Pipe a check's output into another command in CI or in a script used as evidence. If you must, set `shell: bash`, which adds `pipefail`. [GitHub Actions runs our steps as `bash -e {0}`, without `pipefail`, so a failing command before a pipe still passes; see PR #1's CI run: https://github.com/ThienAn1307/CSC13114-Advanced-Web/actions/runs/42584766846]

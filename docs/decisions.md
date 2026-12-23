@@ -84,7 +84,8 @@ Team rule: wherever we choose a model or AI service, we pick the free version.
 
 - A pull request is required; the `gates` check is required; nobody can bypass, admins included.
 - One approving review is required.
-- `CODEOWNERS` covers `.github/`, the test folders and the eval data, so nobody (person or assistant) weakens the gate without review (session 7).
+- `CODEOWNERS` covers `.github/`, the test folders and the eval data, so nobody (person or assistant) weakens the gate without review (session 7). Since 2026-12-23 it also names `*.test.tsx`: the web tests had no owner line, because `*.test.ts` does not match them.
+- Since 2026-12-23 the `gates` job is red when a pull request changes or removes a line of an older test and no commit says `Test-edit: <path>: <reason>` (`.github/edited-tests.mjs`). **Why:** a reviewer can miss one changed assertion in a long diff, and an assistant that edits a test to get green does not announce it. **Limit:** whoever edits the test can also write the line, so it makes the edit visible, and the review decides. **Alternative:** a label or a line in the pull request's description; both can change after the review and leave no trace in the history.
 - Protection is switched on after the `gates` job has run once on a pull request. From then on nothing is pushed straight to `main` (PA#2 rubric, criterion 4).
 
 ## D10. PA#2 split and timeline
