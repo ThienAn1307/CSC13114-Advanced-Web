@@ -13,6 +13,13 @@
       "type": "datasource",
       "pluginId": "loki",
       "pluginName": "Loki"
+    },
+    {
+      "name": "DS_TEMPO",
+      "label": "Tempo (Grafana Cloud traces)",
+      "type": "datasource",
+      "pluginId": "tempo",
+      "pluginName": "Tempo"
     }
   ],
   "title": "LeeTKOB",
@@ -33,6 +40,16 @@
       {
         "name": "submission",
         "label": "Submission id",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "value": "",
+          "text": ""
+        }
+      },
+      {
+        "name": "trace",
+        "label": "Trace id",
         "type": "textbox",
         "query": "",
         "current": {
@@ -697,6 +714,109 @@
         }
       ],
       "description": "Type a submission id in the box at the top."
+    },
+    {
+      "type": "row",
+      "title": "Trace of one submission",
+      "id": 23,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 65
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Its trace id: click it to open the trace below",
+      "id": 24,
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Open this trace",
+              "url": "/d/leetkob/leetkob?var-submission=${submission}&var-trace=${__value.text}&from=${__from}&to=${__to}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (trace_id) (count_over_time({service_name=\"leetkob-judge\"} | submissionId=\"$submission\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "Value #A": true
+            },
+            "renameByName": {}
+          }
+        }
+      ],
+      "description": "Type a submission id in the box at the top. The time range must include the submission."
+    },
+    {
+      "type": "traces",
+      "title": "From the request, through the queue, the sandbox and the model call, to the stored verdict",
+      "id": 25,
+      "datasource": {
+        "type": "tempo",
+        "uid": "${DS_TEMPO}"
+      },
+      "gridPos": {
+        "h": 20,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "query": "$trace",
+          "queryType": "traceql",
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "${DS_TEMPO}"
+          }
+        }
+      ],
+      "description": "Opens the trace id in the box at the top. Click a span to see its attributes: model.call holds the model, the tokens and the cost."
     }
   ]
 }
