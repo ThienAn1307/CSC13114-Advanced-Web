@@ -4,4 +4,5 @@
 /docs/decisions.md @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 **/test/           @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 **/*.test.ts       @ThienAn1307 @hoanghaitapcode @d1nhnguyen
+**/*.test.tsx      @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 /eval/             @ThienAn1307 @hoanghaitapcode @d1nhnguyen
