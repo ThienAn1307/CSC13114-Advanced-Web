@@ -37,3 +37,210 @@
 - **By hand:** I compared screenshots 05a and 05b to check that Bao saw the rejection reason and that the corrected mark of 10.00 persisted after reload.
 
 Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn1307/CSC13114-Advanced-Web/tree/1051c96/docs/evidence/pa5-appeals) with Docker judging and hard rules only. This run produced no production cost measurement.
+
+## 2026-12-17 — Structured JSON logs (A6, #61)
+
+- **Tool:** Claude Code.
+- **Asked for:** One JSON log line per API request and per worker step, with the submission id and no student data.
+- **Kept:** A field allowlist in the logger, and the route pattern in place of the path as sent.
+- **Changed:** Commit `4aec03d` logs from the HTTP server's `request` event, because middleware added after `createApp` never saw a 413 or a 415.
+- **Rejected:** The AI left one Nest `Logger` whose warning was dropped, and wrote every worker line at `info`. Thiên Ân's review found both; the tests in `6a4d0a1` were red before `b20d427` and `d8c1912`.
+- **By hand:** I wrote no code by hand; I decided which review findings to fix in this PR and which to leave (two log-level nits), and approved each push and the merge.
+
+## 2026-12-17 — One trace from the request to the stored verdict (A7, #62)
+
+- **Tool:** Claude Code.
+- **Asked for:** One trace per submission across the API, the queue, the judge and the check worker.
+- **Kept:** The trace context stored in the job's row (`712e69c`), so a job taken over after a lost lease keeps its trace.
+- **Changed:** Commit `aeb604f` removes the client address, the user agent and the raw path from the server span, after the red test in `3349074` put an email in the path.
+- **Rejected:** The AI ran every ban list with `modelOff: true` to give the hard rules a span, so a source with `##` never reached the model. Thiên Ân's review caught it; `9ecd8cb` was red before `e1d620e`.
+- **By hand:** I wrote no code by hand; when D24 turned one of the AI's own tests red it stopped and asked, and I approved changing the expected model calls from 1 to 2 in a commit of its own (`943b68e`).
+
+## 2026-12-17 — Metrics, Grafana Alloy, dashboard and alerts (A8, #63)
+
+- **Tool:** Claude Code.
+- **Asked for:** The `leetkob_*` metrics, an Alloy service that forwards to Grafana Cloud, a dashboard file, the alert rules and D22.
+- **Kept:** Queue gauges read from the database (`0a625e2`), so they keep growing while the judge is stopped.
+- **Changed:** Commit `d63b102` counts a submission the judge gives up on against the SLO; before it a broken sandbox left the ratio at 100%.
+- **Rejected:** The AI had Alloy read container logs through a mount of `/var/lib/docker/containers`, which holds every container's environment, and its own compose check allowed it. Thiên Ân reproduced the read; `6258465` was red before `76df016` and `e2bc0fb`.
+- **By hand:** I wrote no code by hand; I never gave the AI the Grafana endpoint or token, I had it split the later fixes into one test and one fix per finding, and I decided when to hold the push while the Gemini quota was used up.
+
+## 2026-12-22 — Alloy restarted without end on the VM (A8, #76)
+
+- **Tool:** Claude Code.
+- **Asked for:** Fix the two faults Thiên Ân found after deploying #63: Alloy could not write its data directory, and it stopped when the endpoint was empty.
+- **Kept:** `user: '473:473'` for Alloy only (`775688f`), with the compose check still refusing `user` on every other service.
+- **Changed:** Commit `ba82436` gives the exporter a fallback endpoint, so Alloy starts with the variable empty.
+- **Rejected:** The AI's local Alloy run for #63 did not use `cap_drop: ALL`, so root without capabilities was never tried, and its README sentence "alloy runs and sends nothing" was false. Both were found on the VM, not by its tests.
+- **By hand:** I checked Ân's request that I send him the Grafana endpoint and token against the team split, which gives the Grafana account to Ân, and found he had not created it yet; I told him, and he set up the stack and the token on the VM himself.
+
+## 2026-12-18: A violation stands only when the model says it twice, pull request #70 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** after the PA#4 mark (5 wrongful deductions on the held-out set), make the checker stop taking points on a single model answer, without adding rules found on the dev set.
+- **Kept:** a second, identical call when the first answer is `violation`; the violation stands only if the second is also `violation` with valid evidence, otherwise `unsure` with cause `unconfirmed` (D24); both calls logged and counted by the cost cap; `temperature: 0` in the request. Tests first: ead2b6d and b26f44b (red), 086bff5 (fix), bb9e9d9 (red), 0170a3d (fix).
+- **Changed:** the first worker version logged only one call id, so the first call's row stayed `started` with no request id; the worker test showed it and the worker now keeps one id per call.
+- **Rejected:** more prompt rules (rules tuned on the dev set are what lost C2 on the held-out set); a threshold on a confidence the model reports about itself (Gemini gives no calibrated probability); three calls and a majority (three times the cost for little more). Not fixed from the review: the worker test sorts rows by request id, so it would not catch two swapped ids (confidence about 70).
+- **By hand:** I wrote no code by hand; I approved the plan for this fix, and when Phú Dinh's review asked to keep the second call's own cause, I chose to follow it, which changed D24 and three assertions of the assistant's own tests.
+
+## 2026-12-18: One word of the student's name never reaches the model, pull request #72 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** the PA#3 mark said one word of the name alone still reached the model; remove it.
+- **Kept:** each word of the name with 2 or more letters, accent-folded, is replaced inside string literals; string spans come from the tokenizer, so a raw string over several lines and a digit separator such as `1'000` are handled. Tests first: 6ff5b5c, 4a95590 (red), c29f43d (fix), a1736a5 (red), 83d451f (fix).
+- **Changed:** the first fix worked line by line; the reviewer found it leaked the name in a multi-line raw string, broke on `1'000`, and changed code after a raw string closed. Red tests for all three, then the tokenizer spans.
+- **Rejected:** editing the existing CRLF test, which an unterminated string broke after the change (AGENTS.md forbids editing a test to pass); instead only closed literals count, since Accepted code always compiles.
+- **By hand:** I wrote no code by hand; I approved the plan and told the assistant to merge it once it was approved.
+
+## 2026-12-18: The PA#4 evidence in the repository, pull request #71 (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** the PA#4 mark said the report relied on evidence that was not in the report; keep the evidence in the repository for PA#5.
+- **Kept:** `docs/evidence/` with the branch protection JSON of `main`, the blocked state of #46 (2 Dec) and #55 (18 Dec), and `PA4.md` byte for byte (its SHA-256 matches the copy in the submitted zip), kept out of Prettier.
+- **Changed:** `PA4.md` was in `.git/info/exclude`; it is added with `git add -f`.
+- **Rejected:** nothing.
+- **By hand:** Nothing beyond approving the plan that this was part of.
+
+## 2026-12-18: Fixes on open pull requests #64 and #59, and merging #65 (Thiên Ân)
+
+- **Tool:** Claude Code, one background subagent
+- **Asked for:** fix the open review items and merge what was approved.
+- **Kept:** #65 merged with a merge commit (b0c0d27); #64 test uses fixed student ids so the name sort is tested every run (c7b3468, a mutation that removes the sort fails 10 of 10); #59 load lab gets a hard rule and a model constraint, and `load-usage` prints the model calls of a run.
+- **Changed:** nothing after review yet.
+- **Rejected:** nothing.
+- **By hand:** Nothing; I told the assistant to fix the review items and merge what was approved.
+
+## 2026-12-16: Deployment: which commit is running, and how to go back, pull request #52 (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** show the deployed commit on the site and document configuration and rollback, as PA#5 criterion 1 asks.
+- **Kept:** `GET /v1/version` (contract first, c457218), the web footer, `GIT_SHA` set by `deploy/up.sh` and given to the API alone, checked by `check-compose.mjs`. Tests first: fd34970 and 5594386 (red), 34f6ef3 and dbdfea1.
+- **Changed:** the first plan passed the commit as a build argument; our compose check refuses every build argument on purpose, so it became a runtime variable and that check stayed as it was. On 21/12 the README turned out to be wrong: it told the reader to confirm a rollback to `pa4` through `/v1/version`, a route `pa4` does not have. Reading the `pa4` tag showed it (fef54c8).
+- **Rejected:** allowing one build argument in the compose check.
+- **By hand:** I wrote no code by hand: the assistant left the function that validates `GIT_SHA` for me to write, and I told it to write it because I was short of time. I chose the runtime variable over a build argument.
+
+## 2026-12-16 to 2026-12-21: The load script, pull request #59 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** 80 different students submitting once each to one lab at the same time, in a container with network access only, and a report that hides no failure.
+- **Kept:** `load/run.mjs`, `load/report.mjs`, the image, and the seed of 80 students with their lab. Tests first, for example 817099e (red), c25e514 (fix).
+- **Changed:** four things the assistant got wrong. (1) The first dry run printed the send spread as 0.0 s, which proved nothing; it is now in milliseconds (e83d475). (2) The report did not count students who could not sign in, or requests that got no response before a retry worked (c25e514). (3) The spread was measured on the client only and is always near 0, so the report also prints the server's `receivedAt` (73ad898). (4) The load lab closed 7 days after the seed, so a grader running it later would have got 409 on all 80 submissions; it now stays open 90 days (7776d4d).
+- **Rejected:** a second judge worker. The plan guessed 10 s per submission and about 13 minutes to drain the queue; the run on the deployment on 20/12 measured 2.9 s and 3 min 53 s. The judge was still what saturated first, so #78 later added a second loop inside the same process.
+- **By hand:** I wrote no code by hand; I allowed the run on the deployment on 20 December, and on 23 December I started the final run from my own terminal.
+
+## 2026-12-20: The model in production, and what one lab cost (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** run the load test on the deployment and read the cost from the call log, on 20/12 and again on the final code on 23/12.
+- **Kept:** the deployment runs `gemini-3.5-flash-lite`, free tier. One lab of 80 submissions cost **$0.025871** at list price (80 calls, all answered), measured on 2026-12-23 06:35 UTC on `fd0c5b0` with `load-usage` on the deployment's `model_calls` table; the free tier bills $0.
+- **Changed:** the run of 20/12 (`df4b74d`) gave $0.024448, but 5 of its 80 calls had ended in HTTP 429 and have no cost, so that figure was too low. The final run replaced it.
+- **Rejected:** an estimate from token counts, since the call log has the real ones.
+- **By hand:** I started the run of 23 December from my own terminal; the assistant read the cost from the call log. On 20 December, when the free quota of the CI key was used up, I set a new key in the CI secret myself and did not show it to the assistant.
+
+## 2026-12-16 to 2026-12-20: The post-mortem of the 415 connection reset, pull request #73 (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** a post-mortem of a real incident, with each time in the timeline tied to a commit, a pull request or a CI run.
+- **Kept:** `docs/postmortem/2026-12-10-415-econnreset.md`, and the rule it added to `AGENTS.md` (50d77c8). The root cause was drafted by the assistant from the code, #50 and the source of body-parser, and the document says so; Dinh checked its evidence in the review of #73.
+- **Changed:** the drafted timeline was checked against `git log` and GitHub; it lacked the merge of #8, which put the failing test on `main`, and did not say that b9baf2b is the squash commit of #5 (774cbe9). The review of #73 found two of the rubric's questions unanswered: whether a mark was wrong, and whether today's alerts would catch it. The answers are no and no (e997c97).
+- **Rejected:** naming a cause for the difference between Windows and Linux. No packet was captured, so it is listed as not established. The four follow-ups were still open on 20/12 and are written as open.
+- **By hand:** Nothing; the text and the analysis are the assistant's, and Phú Dinh checked the evidence.
+
+## 2026-12-16 to 2026-12-21: The TA's screens for Publish and review, pull requests #54 to #58, #60, #64 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** let the TA do steps 1 and 3 of the walkthrough in the web app without reloading the page.
+- **Kept:** the Publish button with a confirmation, the hint that says whether a hard rule or the model decides a constraint, the queue that reloads by itself, review items in words. Each has its red test commit first.
+- **Changed:** a reload that answered late could put an old queue back over a newer one; the review found it and e83396d reproduced it before the fix (8994b74). A prefilled line box would have sent a violation's lines with a Pass, and the student would have seen them (4d90a23, 28830e0). The contract promised `409 lab-published` for a decision after Publish, but no code answered it (6be60a2 red, 281bad1).
+- **Rejected:** disabling Publish in the browser while items are unreviewed; the server is the only gate.
+- **By hand:** I wrote no code by hand; I asked for the queue to reload when the page gets focus, and I chose to change the wording of the new counter instead of editing an existing test that it broke. The check in Chrome was done by the assistant.
+
+## 2026-12-21: A published lab takes no new submission, and D26, pull request #75 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** settle whether a TA may publish before the deadline, which FAQ-12 does not allow, in the way that serves the rubric best.
+- **Kept:** Publish before the deadline stays allowed and closes the lab, written as D26 with its cost and the alternative; the fix in `insertSubmission`, which locks the lab row so that a submission and Publish take turns. Tests first: 9575915 (red), db4f78d.
+- **Changed:** the contract already promised `409 lab-closed` after Publish while the code checked only the deadline; writing D26 brought it to light. The first version of the fix returned an empty result, which would have forced a change to existing tests, so it throws a named error instead.
+- **Rejected:** refusing Publish until the deadline: the API cannot edit a lab, so one with a wrong deadline would be stuck. Not covered by a test: a submission that takes the lock before Publish.
+- **By hand:** I wrote no code by hand; I told the assistant to take the option that would serve the mark better; keeping Publish before the deadline open, and the wording of D26, are its work.
+
+## 2026-12-21: Reviewing and merging the PA#5 pull requests (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** review the open pull requests, keep `main` green and merge what was approved, one at a time.
+- **Kept:** the reviews of #66 to #69 posted after Thiên Ân approved the drafts; #57, #73, #74, #59, #60 and #75 merged with merge commits; every rerun of `checker-real-model` on #59 and #60 recorded with its cause in a comment.
+- **Changed:** the assistant said the red `checker-real-model` of #66 came only from the daily quota; the call log showed two of the four errors were HTTP 503. It asked for #75 to go in before #66, but #66 was merged first, so `main` with #64 and #75 was tested together before going on. Changing the base of #64 dropped its approval, and it had to be approved again.
+- **Rejected:** running the job again after the call log said the daily quota was used up.
+- **By hand:** I approved the review drafts before they were posted, left the fixes of #66 to #69 to Hải, and replaced the CI model key in the repository secret myself. The checks behind those reviews were run by the assistant.
+
+## 2026-12-20 to 2026-12-22: Merging after #70, the deferred evidence rule, and the first PA#5 deploy (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** bring the approved pull requests up to date and merge them one at a time; check a half-done branch before pushing it; deploy `main` to the VM and check it.
+- **Kept:** #71, #55, #58 and #64 merged with merge commits after their CI was green; the conflict of #74 in `docs/decisions.md` solved by keeping D24 before D25, word for word. The approval of #62 (Thiên Ân reviewed migration `0008_trace_parent` in Hải's place). The branch `feat/evidence-missing-unsure` kept local and not pushed until after the `pa5` tag, because it goes against D14 and PA#5 does not ask for it (PA#6 F7 does). Before the deploy, a database dump on the VM (`~/backups/pre-pa5-20261222T0935Z-leetkob.dump`); the deploy of `624ec24` answers `/v1/version`, and the migration exited 0.
+- **Changed:** the assistant first said a re-run of `checker-real-model` costs about 90 model calls; for a pull request that does not touch the checker it is 20 (`eval/own` only). After the deploy the assistant found Alloy restarting: as root with `cap_drop: [ALL]` it cannot write its data volume (uid 473), and with no `GRAFANA_OTLP_ENDPOINT` it stops at start, which the README says it does not. Both were reproduced in a throwaway container on the VM before any fix.
+- **Rejected:** the assistant's comment on #73 said it was "working on" the follow-up of criterion 5; that was not decided, and the comment was corrected. Merging main into every pull request at once, which would have spent the daily model quota.
+- **By hand:** I wrote no code by hand; I decided to approve #62 without waiting for the second review of its migration, to keep the evidence branch until after the `pa5` tag, to allow the deploy, and to give the Alloy fault to Phú Dinh, who wrote that part.
+
+## 2026-12-22: The PA#5 deploy, the marking accounts, and the six steps on the VM (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** deploy `6264867` (appeals) to the VM, replace the demo passwords that PA3.md prints in public, and run the six steps of criterion 2 against the public URL with a constraint the model decides.
+- **Kept:** a database backup before the deploy, then `deploy/up.sh`; `/v1/version` answered `6264867` and no service restarted. New random passwords for the admin, two TAs and three students, set through the API container's own `hashPassword` and read back with `verifyPassword`; they never appeared in a terminal or a file in the repository. The six steps, T1, H2 and H3 all answered as the contract says (409 `lab-not-published`, 404 `submission-not-found`, 409 `publish-blocked`).
+- **Changed:** the first password script tried `docker cp` into the API container, whose root filesystem is read-only; it now passes the script as an argument and the passwords on standard input. The walkthrough script assumed that creating a lab returns its constraints; it crashed on the first run (TypeError) and now reads them from the lab list.
+- **Rejected:** typing the passwords into the browser on the VM; the six steps ran through the API, and the recording is made by a person.
+- **By hand:** I agreed to replace the passwords. The run of 22 December was the assistant's; I ran the six-step script again on 23 December from my own terminal.
+
+## 2026-12-22: The dashboard and the alert rules in Grafana Cloud (Thiên Ân)
+
+- **Tool:** Claude Code, in the browser
+- **Asked for:** import `deploy/observability/dashboard.json` and `alerts.yaml` into the team's Grafana Cloud stack, with email to Thiên Ân only.
+- **Kept:** the dashboard (uid `leetkob`), the three rules in group `leetkob-slo`, an email contact point as the default policy, a test notification that arrived. Checked afterwards for one submission (2885748a, 22/12 16:02Z): 9 log lines by `submissionId`, and one trace from `POST` through `queue.wait`, `judge.sandbox`, `checker.hard_rules` and `model.call` (model, tokens, cost) to `verdict.store`.
+- **Changed:** a click during the import landed on the wrong option because the page moved under it; the import was redone by the element's reference instead of its position.
+- **Rejected:** setting "no data" to Alerting on the imported rules. Grafana keeps the Prometheus threshold inside the query, so "no data" means "the condition is false"; Alerting there would fire all the time.
+- **By hand:** I created the Grafana Cloud account and its token, and put the endpoint and the token in `deploy/.env` on the VM myself; the first token was in the wrong form and I replaced it. The import was done by the assistant in my browser.
+
+## 2026-12-22: Two judge loops, because the serial judge saturated first, pull request #78 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** the change the load test's saturation calls for: run more than one submission at a time in the judge, without a second process holding the Docker socket.
+- **Kept:** D27 first (83e8b7e), red tests (fd9ebc7), then `JUDGE_CONCURRENCY` (1 to 4, default 1), 2 on the VM (637b7d5).
+- **Changed:** the assistant called its worker test "red", but it passed before the feature because the queue already claims with `SKIP LOCKED`; only the config tests were red, and nothing tested that `judge-main` starts more than one loop. The review subagent caught it. `runLoops` now starts the loops, with a red test that two steps are in progress at once (345269f, 65443ca). D27 claimed two loops "never" take the same submission; the review showed that holds only while a lease is held, and the text now says so (1623da2). The assistant also expected two loops to need about half the time; the run of 23/12 measured 14% less (202 s against 234 s), because each submission then took 4.9 s instead of 2.9 s on 2 vCPUs. `load/RESULT.md` says that.
+- **Rejected:** a second judge container: it doubles the holders of the Docker socket (D12) for the same effect.
+- **By hand:** I wrote no code by hand; I approved the merge and the deploy, and started the run that measured the change.
+
+## 2026-12-22: The post-mortem of the three hours without telemetry (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** a post-mortem of the Alloy restart loop on production, each timeline entry pointing at its evidence.
+- **Kept:** `docs/postmortem/2026-12-22-alloy-restart-loop.md`, the AGENTS.md line it added (31980d1). Times come from GitHub (comments, commits, CI runs), Grafana (first log line 12:44:00Z, first metric 12:44:15Z, the rules' `updated` time) and the VM.
+- **Changed:** the drafted timeline had "about 12:43Z" for the token change, with no evidence behind it; the modification time of `deploy/.env` on the VM (12:43:07Z) replaced the guess. The draft also said the README told the deployer to read restart counts; it does not, `up.sh` prints `compose ps`, and the text now says that.
+- **Rejected:** keeping the 415 post-mortem as the one we hand in: none of its follow-ups that are done changes how we would detect it, and two of its timeline times are unknown. Phú Dinh's review of #79 found three more errors in the draft: a time its evidence did not contain, a deploy that had not waited for CI, and a follow-up that called an older alert rule new (49d95f5).
+- **By hand:** I replaced the token on the VM, which is one of the steps in the timeline. The text is the assistant's; Phú Dinh reviewed it.
+
+## 2026-12-22: Who decided an appeal, when and why, pull request #80 (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** check the six steps again against the rubric while waiting for a review, on a local copy of the deployment with the model off.
+- **Kept:** the contract first (4debd80), two red tests (1c3fa3f), then `history` in the TA's appeal list and on the card (4f648ca); a test that a student gets 403 on that list (89b3da8), which the review subagent asked for.
+- **Changed:** the walkthrough script the assistant had written for the VM read a field the contract does not have (`deductions`, where the contract says `constraints`), so on 22/12 16:02Z it printed "student-2 sees after reject: undefined" and still ended without a failure. It now checks the mark, the deduction, the evidence line and the rejection reason, and fails when one is missing. The first version of the code used `Map.groupBy`, which our TypeScript `lib` does not know; lint refused it.
+- **Rejected:** showing the TA's name to the student. The rubric asks for the reason there, and FAQ-08 only for the decision.
+- **By hand:** I wrote no code by hand; I approved the merge and the deploy.
+
+## 2026-12-23: A Grafana Viewer can open a submission's trace, pull request #79 (Thiên Ân)
+
+- **Tool:** Claude Code, also in the browser.
+- **Asked for:** give the graders read-only access to Grafana Cloud.
+- **Kept:** before the invitation was used, the assistant read the permissions of the Viewer role: it has no `datasources:explore`, and `PA5.md` told the reader to open the trace in Explore. The dashboard now finds the trace id of a submission and opens the trace itself; red test first (9e14078).
+- **Changed:** the assistant committed that test as red before it had seen it fail: the command it used does not run the tests in `tests/harness/deploy`. It then ran the test with the right configuration, against the old dashboard file (failed) and the new one (passed).
+- **Rejected:** an Editor account for the graders, which would not be read-only.
+- **By hand:** I wrote no code by hand; I asked the assistant to send the Viewer invitation.
+
+## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** fill in the "By hand" line of the 17 entries of Thiên Ân from 16 to 22 December above with what really happened.
+- **Kept:** only choices and actions found in the records of the working sessions since 15 December: my messages, my answers to the assistant's questions, and the team's decision notes.
+- **Changed:** the first version said that I chose to keep Publish before the deadline open (D26); the record shows I only asked for the option that would serve the mark better, so the line now says that.
+- **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
+- **By hand:** Nothing; the assistant wrote these lines, this one included, because I asked it to.

@@ -8,11 +8,12 @@ import { expect, it } from 'vitest';
 // https://grafana.com/docs/loki/latest/send-data/otel/
 interface Panel {
   type: string;
-  targets?: { expr: string }[];
+  targets?: { expr?: string; query?: string; queryType?: string }[];
+  fieldConfig?: { defaults: { links?: { url: string }[] } };
 }
 const dashboard = JSON.parse(
   readFileSync(join(import.meta.dirname, '../../../deploy/observability/dashboard.json'), 'utf8'),
-) as { panels: Panel[] };
+) as { panels: Panel[]; templating: { list: { name: string; type: string }[] } };
 
 it('the log panel finds a submission by the submissionId label, not in the line', () => {
   const logs = dashboard.panels.filter((panel) => panel.type === 'logs');
@@ -20,4 +21,25 @@ it('the log panel finds a submission by the submissionId label, not in the line'
   const expr = logs[0]!.targets![0]!.expr;
   expect(expr).toContain('| submissionId="$submission"');
   expect(expr).not.toContain('|=');
+});
+
+// Markers get a Viewer account (D22), and Grafana's Viewer role has no `datasources:explore`: a
+// trace that opens only in Explore is one they cannot read. The dashboard must show it.
+it('a Viewer opens the trace of a submission without Explore', () => {
+  const variable = dashboard.templating.list.find(({ name }) => name === 'trace');
+  expect(variable?.type).toBe('textbox');
+
+  const traces = dashboard.panels.filter((panel) => panel.type === 'traces');
+  expect(traces).toHaveLength(1);
+  expect(traces[0]!.targets![0]).toMatchObject({ queryType: 'traceql', query: '$trace' });
+
+  // The judge logs one line per submission, inside the trace that began with the POST.
+  const finder = dashboard.panels.find((panel) => panel.type === 'table');
+  const expr = finder?.targets?.[0]?.expr ?? '';
+  expect(expr).toContain('sum by (trace_id)');
+  expect(expr).toContain('{service_name="leetkob-judge"} | submissionId="$submission"');
+  const link = finder?.fieldConfig?.defaults.links?.[0]?.url ?? '';
+  expect(link).toContain('var-trace=${__value.text}');
+  expect(link).toContain('var-submission=${submission}');
+  expect(JSON.stringify(dashboard)).not.toContain('/explore');
 });

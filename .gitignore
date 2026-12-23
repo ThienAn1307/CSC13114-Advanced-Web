@@ -20,3 +20,6 @@ docs/course/
 
 # private notes shared with the team by message, not committed
 notes/
+
+# PA#5 marking accounts: in the submission zip only, never committed
+ACCESS.md
