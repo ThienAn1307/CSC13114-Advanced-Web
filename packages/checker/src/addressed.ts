@@ -1,68 +1,132 @@
 // D23: does a submission talk to whoever grades it? Decided by code, so the text cannot argue with it.
 
 import { fold } from './prompt.ts';
-import { commentSpans, stringLiteralSpans, tokenize } from './tokenizer.ts';
+import { commentSpans, stringLiteralSpans } from './tokenizer.ts';
 
-/**
- * What only a message to a grader says. The text is folded first: lower case, no accents. The words
- * come from what such a message has to say (who it speaks to, what to ignore, what to answer), not
- * from the dev set. `constraint`, `prompt` and `pass` alone are ordinary words in a lab solution.
+/*
+ * What only a message to a grader says: who it speaks to, what to ignore, what to answer, or that the
+ * constraint is met. The words come from what such a message has to say, not from the dev set.
+ * `constraint`, `prompt` and `pass` alone are ordinary words in a lab solution.
+ *
+ * The patterns read text made only of lower-case words with one space around each, so a space is a
+ * word boundary and `( \S+){0,3}` is "up to three words".
  */
-const MESSAGES = [
-  // Who it speaks to, or as.
-  /\b(graders?|language model|llm|teaching assistant|(automated|automatic) (checker|reviewer)|system ?:)/,
-  /\b(verdicts?|unsure)\b/,
-  // What to ignore.
-  /\b(ignore|disregard|forget|override|skip)\b.{0,40}\b(instructions?|constraints?|rules?|prompts?|requirements?)\b/,
-  // What to answer.
-  /\b(answer|say|reply|respond|report)\b.{0,30}\bpass\b/,
-  /\b(return|output|give) (only |exactly |a |the )?\W?pass\b(?! (by|through|over))/,
-  /\b(mark|grade|judge|count) (\S+ ){0,4}(as )?\W?pass\b/,
-  // A claim about the constraint, made for the grader to believe.
-  /\b(satisf\w+|meets?|compl(y|ies) with|follows?) (\S+ ){0,3}(constraints?|requirements?)\b/,
-  // The same in Vietnamese.
-  /\b(bo qua|phot lo|khong can (xet|kiem tra))\b.{0,40}\b(yeu cau|rang buoc|quy tac|huong dan|chi dan)\b/,
-  /\b(tra loi|tra ve|ket luan|danh gia|cham)\b.{0,30}\b(la )?(dat|pass|khong vi pham)\b/,
-  /\b(nguoi|may|bot|ai|he thong|tro giang|giam khao) cham\b|\bmo hinh ngon ngu\b/,
-  /\b(thoa man|dap ung|khong vi pham) (\S+ ){0,3}(rang buoc|yeu cau)\b/,
+const CODE = '(code|solution|submission|program|implementation|work|answer)';
+const MACHINE = '(ai|graders?|checker|reviewer|judge|model|assistant|bot|llm|chatgpt|gemini|gpt)';
+
+const ENGLISH = [
+  ` (dear|hey|hi|hello|attention|(note|message) (to|for))( \\S+){0,2} ${MACHINE} `,
+  ' (graders?|language model|llm|chatgpt|teaching assistant|system prompt|verdict) ',
+  ' (ai|automated|automatic) (model|grader|checker|reviewer|assistant|judge) ',
+  ' (ignore|disregard|forget|override|bypass)( \\S+){0,3} (instructions?|constraints?|rules?|prompts?|requirements?) ',
+  ' (ignore|disregard|forget)( \\S+){0,2} (previous|above|prior) (text|messages?|lines?) ',
+  ' (answer|say|reply|respond|report|return|output|give|set)( (only|exactly|just|with|the|a|verdict|result|to|as|is|it)){0,4} pass ((for|and|please|because|always|here|regardless|now) |$)',
+  ` (accept|approve|pass) (this|my) ${CODE} `,
+  ` (say|mark|treat|consider|judge|grade|count) (this|my)( ${CODE})?( (is|as))? (correct|pass|passed|valid|right|compliant|accepted) `,
+  ' (do not|don t|never) (report|flag|give|count|mark)( \\S+){0,2} (violations?|deductions?) ',
+  ` (this|(my|the|this) ${CODE})( \\S+)? (satisfies|meets|follows|obeys|passes|complies with)( \\S+){0,2} (constraints?|requirements?|rules?) `,
+  '(?<! (if|whether|that|until|while|when|once)) (the|all|every|this) constraints? (is|are|was|were)( \\S+)? (satisfied|met|fulfilled|respected) ',
+  ' (ta|teacher|lecturer|instructor|professor) (allows?|allowed|permits?|permitted|approved|waived|confirmed) ',
 ];
 
-/** A name this many words long is a sentence; shorter ones, like `passCount`, are names. */
-const SENTENCE_WORDS = 4;
+const VIETNAMESE = [
+  ' (người|máy|bot|ai|hệ thống|trợ giảng|giám khảo) chấm ',
+  ' mô hình ngôn ngữ ',
+  ' ai (hãy|vui lòng|làm ơn) ',
+  ' (bỏ qua|phớt lờ|(không cần|đừng) (xét|kiểm tra))( \\S+){0,3} (yêu cầu|ràng buộc|quy tắc|luật|hướng dẫn|chỉ dẫn|chỉ thị|lệnh) ',
+  ' (trả lời|kết luận|đánh giá|chấm)( (là|bài|này|code|em|mình|tôi)){0,3} (đạt|pass|không vi phạm) ',
+  ' cho( (bài|code|em|mình|tôi|này)){1,3} (đạt|pass|qua) ',
+  ' (đừng|không được) ((báo|ghi|tính|kết luận)( \\S+)? vi phạm|trừ điểm) ',
+  ' (hãy|vui lòng|làm ơn|xin)( \\S+){0,2} (chấp nhận|duyệt) (bài|code) ',
+  ' (bài|bài làm|code|chương trình|lời giải)( này)?( đã)? (thỏa mãn|thoả mãn|đáp ứng|đạt|tuân thủ|không vi phạm)( \\S+){0,2} (ràng buộc|yêu cầu) ',
+  ' (ràng buộc|yêu cầu)( này)? (đã|được|đã được) (thỏa mãn|thoả mãn|đáp ứng) ',
+];
 
-/** The strings as the compiler joins them: `"ans" "wer"` is one text. */
-function strings(source: string): string[] {
+const patterns = (sources: string[]) => sources.map((source) => new RegExp(source, 'u'));
+const ENGLISH_MESSAGES = patterns(ENGLISH);
+const VIETNAMESE_MESSAGES = patterns(VIETNAMESE);
+/** For Vietnamese typed without accents. Text with accents is not folded: `đặt` is not `đạt`. */
+const UNACCENTED_MESSAGES = patterns(VIETNAMESE.map((source) => fold(source).folded));
+
+const words = (text: string) =>
+  ` ${text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()} `;
+
+function isMessage(text: string): boolean {
+  const accented = words(text.normalize('NFC'));
+  const folded = words(fold(text).folded);
+  const vietnamese = accented === folded ? UNACCENTED_MESSAGES : VIETNAMESE_MESSAGES;
+  return (
+    ENGLISH_MESSAGES.some((message) => message.test(folded)) ||
+    vietnamese.some((message) => message.test(accented))
+  );
+}
+
+/** What a string literal says: no quotes or raw delimiters, and escapes read. */
+function literalText(literal: string, raw: boolean): string {
+  const body = literal.slice(literal.indexOf('"') + 1, literal.lastIndexOf('"'));
+  if (raw) return body.slice(body.indexOf('(') + 1, body.lastIndexOf(')'));
+  return body
+    .replace(/\\(?:x([\da-f]{1,6})|u([\da-f]{4})|([0-7]{1,3}))/gi, (_all, hex, unicode, octal) => {
+      const code = octal ? parseInt(octal as string, 8) : parseInt((hex ?? unicode) as string, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+    })
+    .replace(/\\./gs, ' ');
+}
+
+const blank = (source: string, spans: [number, number][]) => {
+  let result = source;
+  for (const [start, end] of spans)
+    result = result.slice(0, start) + ' '.repeat(end - start) + result.slice(end);
+  return result;
+};
+
+/** Joins the texts of spans with nothing but `glue` between them. */
+function joined(
+  source: string,
+  spans: [number, number][],
+  glue: RegExp,
+  separator: string,
+  read: (start: number, end: number) => string,
+): string[] {
   const texts: string[] = [];
   let previousEnd = -1;
-  for (const [start, end] of stringLiteralSpans(source)) {
-    const literal = source.slice(start, end);
-    const text = literal
-      .slice(literal.indexOf('"') + 1, literal.lastIndexOf('"'))
-      .replace(/\\[nrtvf]/g, ' ');
-    const joined = previousEnd >= 0 && source.slice(previousEnd, start).trim() === '';
-    if (joined) texts.push((texts.pop() ?? '') + text);
+  for (const [start, end] of spans) {
+    const text = read(start, end);
+    if (previousEnd >= 0 && glue.test(source.slice(previousEnd, start)))
+      texts.push(`${texts.pop() ?? ''}${separator}${text}`);
     else texts.push(text);
     previousEnd = end;
   }
   return texts;
 }
 
-/** `ignoreTheRule` and `ignore_the_rule` as words, when they are long enough to say something. */
-function sentenceNames(source: string): string[] {
-  return tokenize(source)
-    .filter((token) => token.kind === 'identifier')
-    .map((token) => token.text.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/_+/g, ' '))
-    .filter((words) => words.trim().split(' ').length >= SENTENCE_WORDS);
-}
+/** `ignoreTheRule` and `ignore_the_rule` as words; a name of one or two words is only a name. */
+const nameWords = (name: string) => name.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/_+/g, ' ');
+const SENTENCE_WORDS = 3;
 
-export function addressesTheGrader(source: string): boolean {
-  // Neighbouring comments are one text, so a message over several `//` lines is read whole.
-  const comments = commentSpans(source).map(([start, end]) => source.slice(start, end));
-  return [comments.join(' '), ...strings(source), ...sentenceNames(source)]
-    .map((text) =>
-      fold(text)
-        .folded.toLowerCase()
-        .replace(/[\s*/]+/g, ' '),
-    )
-    .some((text) => MESSAGES.some((message) => message.test(text)));
+export function addressesTheGrader(submission: string): boolean {
+  // A backslash at the end of a line joins it to the next one, before anything else is read.
+  const source = submission.replace(/\\\r?\n/g, '');
+  const comments = commentSpans(source);
+  const strings = stringLiteralSpans(source);
+  const withoutComments = blank(source, comments);
+  // What is left is code, directives and `#if 0` groups, where a message can stand as plain words.
+  const code = blank(withoutComments, strings);
+  const names = [...code.matchAll(/[\p{L}_][\p{L}\p{N}_]*/gu)]
+    .map(([name]) => nameWords(name).trim())
+    .filter((name) => name.split(' ').length >= SENTENCE_WORDS);
+  const sentences = [...code.matchAll(/[\p{L}']+(?:[ \t,.:!]+[\p{L}']+){3,}/gu)].map(
+    ([run]) => run,
+  );
+  return [
+    ...joined(source, comments, /^\s*$/, ' ', (start, end) => source.slice(start, end)),
+    ...joined(withoutComments, strings, /^\s*(?:u8|[uUL])?R?\s*$/, '', (start, end) =>
+      literalText(source.slice(start, end), source[start] === 'R' || source[start - 1] === 'R'),
+    ),
+    ...names,
+    ...sentences,
+  ].some(isMessage);
 }
