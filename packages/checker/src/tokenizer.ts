@@ -321,6 +321,11 @@ export function stringLiteralSpans(source: string): [number, number][] {
   return scan(source).strings;
 }
 
+/** [start, end) offsets of every comment in the source. */
+export function commentSpans(source: string): [number, number][] {
+  return scan(source).comments;
+}
+
 /**
  * The source with every comment character replaced by a space. Newlines (and the CR of a CRLF)
  * are kept, so line N of the result is line N of the source (D15). Strings are left alone.

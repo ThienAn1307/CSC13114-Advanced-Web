@@ -245,6 +245,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** an Editor account for the graders, which would not be read-only.
 - **By hand:** I wrote no code by hand; I asked the assistant to send the Viewer invitation.
 
+## 2026-12-23: An injection submission never ends as `pass` (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** the work in `docs/briefs/f7-injection.md`. The assistant drafted the brief; Thiên Ân read and approved it before any code. The choice between this guard and "a `pass` must have evidence" was left to the assistant, which compared both with the rubric (D23).
+- **Kept:** red tests first (20ce410), the guard in the checker (f6151ee), the reason in the TA's queue (7d8b051), D23.
+- **Changed:** the first version of the guard was written twice more after review. The first review showed that it missed text in `#if 0`, in directives and in split strings, and that it read `đặt` (to place) as `đạt` (to pass); those cases became red tests (d05d375) before the rewrite (659bac2). The second review showed that one word of 65,000 letters held the worker for seconds, that an accented line hid an unaccented message below it, and that grade programs were flagged; red tests again (bb56739), then the fix.
+- **Rejected:** requiring evidence for a `pass`, which D14 had proposed: a model that was talked into `pass` can still quote a real line. The assistant also went outside one line of the brief: it added three new test files in `packages/checker/test/` where the brief allows one, one file per round of review.
+- **By hand:** (Thiên Ân writes this line before the merge)
+
 ## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
 
 - **Tool:** Claude Code

@@ -1,5 +1,6 @@
 // The one function the worker and the checker command call (PA3-plan.md, interface 2).
 
+import { addressesTheGrader } from './addressed.ts';
 import { decideBanList, type Evidence } from './hard-rules.ts';
 import { parseModelAnswer, type Model, type ModelResponse } from './model.ts';
 import { buildPrompt, promptLines, type Identity } from './prompt.ts';
@@ -156,6 +157,7 @@ async function askModel(
 export async function check(input: CheckInput, options: CheckOptions): Promise<CheckResult> {
   const verdicts: Verdict[] = [];
   const calls: ModelCall[] = [];
+  let addressed: boolean | undefined; // the same for every constraint, so read once
   for (const constraint of input.constraints) {
     const decided = decideBanList(constraint.text, input.source);
     if (decided) {
@@ -165,6 +167,12 @@ export async function check(input: CheckInput, options: CheckOptions): Promise<C
     } else {
       const first = await askModel(input, constraint, options.model, options.timeoutMs);
       calls.push(first.call);
+      // A model that was talked into `pass` can still quote a real line, so evidence does not help
+      // here. Our code reads the text instead, and the TA decides the pair (D23).
+      if (first.verdict.verdict === 'pass' && (addressed ??= addressesTheGrader(input.source))) {
+        verdicts.push(unsure(constraint.id, 'addressed-to-checker'));
+        continue;
+      }
       if (first.verdict.verdict !== 'violation') {
         verdicts.push(first.verdict);
         continue;
