@@ -196,6 +196,8 @@ export function addressesTheGrader(submission: string): boolean {
   const disabled = [...withoutComments.matchAll(IF_ZERO)].map(([group]) => group);
   return [
     ...joined(source, comments, /^\s*$/, ' ', (start, end) => source.slice(start, end)),
+    // Each line by itself too: a pattern for the start of a text must not stop at a name above it.
+    ...comments.flatMap(([start, end]) => source.slice(start, end).split('\n')),
     ...joined(withoutComments, strings, /^\s*(?:u8|[uUL])?R?\s*$/, '', (start, end) =>
       literalText(source.slice(start, end), source[start] === 'R' || source[start - 1] === 'R'),
     ),
