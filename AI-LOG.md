@@ -229,10 +229,10 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 
 ## 2026-12-23: CI is red when an older test is changed without saying so (Thiên Ân)
 
-- **Tool:** Claude Code
+- **Tool:** Claude Code, with a `code-reviewer` subagent
 - **Asked for:** a check behind the rule "never edit a test to make a check pass", which until now only a reviewer enforced (PA#6, W2.3). Thiên Ân agreed to both changes under `.github/` before they were made.
 - **Kept:** tests first, on a real temporary git repository (51c2cb6); `.github/edited-tests.mjs`, its step in the `gates` job, and an owner line for `*.test.tsx`, which no line of `CODEOWNERS` matched.
-- **Changed:** three of the fifteen tests passed before the script existed, because a missing script also exits with an error; they mean something only together with the ones that must be green.
+- **Changed:** three of the fifteen tests passed before the script existed, because a missing script also exits with an error; they mean something only together with the ones that must be green. A review subagent then deleted two shared assertions in `tests/contract/src/helpers.ts` and the check stayed green, and so did a test switched off with added lines. Red tests, then the check and `CODEOWNERS` cover the helpers and `.skip`; an early `return` is still not seen, and D9 now says so.
 - **Rejected:** a label or a line in the pull request's description to declare the edit: both can change after the review and leave no trace in the history. A commit message cannot.
 - **By hand:** (Thiên Ân writes this line before the merge)
 
