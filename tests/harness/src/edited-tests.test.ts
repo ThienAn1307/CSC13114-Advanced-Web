@@ -33,6 +33,9 @@ beforeEach(() => {
   write(TEST, 'expect(a).toBe(1);\nexpect(b).toBe(2);\n');
   write('apps/api/test/fake.ts', 'export const fake = 1;\n');
   write('apps/web/src/form.tsx', 'export const a = 1;\n');
+  write('tests/contract/src/helpers.ts', 'expect(res.status).toBe(status);\n');
+  write('packages/judge/sandbox/helper.mjs', 'export const limit = 1;\n');
+  write('eval/own/problems/p1/tests/1.in', '1\n');
   commit('first');
   git('switch', '--quiet', '--create', 'change');
 }, 30_000);
@@ -48,6 +51,21 @@ describe('edited-tests.mjs', { timeout: 30_000 }, () => {
       'changes a helper in a test folder',
       () => write('apps/api/test/fake.ts', 'export const fake = 2;\n'),
       'apps/api/test/fake.ts',
+    ],
+    [
+      'weakens an assertion the contract tests share',
+      () => write('tests/contract/src/helpers.ts', '\n'),
+      'tests/contract/src/helpers.ts',
+    ],
+    [
+      'changes a helper of the sandbox attacks',
+      () => write('packages/judge/sandbox/helper.mjs', 'export const limit = 2;\n'),
+      'packages/judge/sandbox/helper.mjs',
+    ],
+    [
+      'only adds a skip',
+      () => write(TEST, 'it.skip("all", () => {\nexpect(a).toBe(1);\nexpect(b).toBe(2);\n});\n'),
+      TEST,
     ],
   ])('is red and names the file when a commit %s and does not say so', (_what, edit, file) => {
     edit();
@@ -67,6 +85,7 @@ describe('edited-tests.mjs', { timeout: 30_000 }, () => {
   it.each([
     ['another file', 'Test-edit: apps/web/src/other.test.tsx: a reason'],
     ['no reason', `Test-edit: ${TEST}:`],
+    ["the script's own placeholder", `Test-edit: ${TEST}: <reason>`],
   ])('is red when the line names %s', (_what, line) => {
     write(TEST, 'expect(a).toBe(9);\nexpect(b).toBe(2);\n');
     commit(`test: the new limit\n\n${line}\n`);
@@ -79,6 +98,7 @@ describe('edited-tests.mjs', { timeout: 30_000 }, () => {
       () => write(TEST, 'expect(a).toBe(1);\nexpect(b).toBe(2);\nexpect(c).toBe(3);\n'),
     ],
     ['adds a test file', () => write('apps/web/src/new.test.tsx', 'expect(1).toBe(1);\n')],
+    ['changes test data of the eval set', () => write('eval/own/problems/p1/tests/1.in', '2\n')],
     ['changes code only', () => write('apps/web/src/form.tsx', 'export const a = 2;\n')],
   ])('is green when a commit %s', (_what, edit) => {
     edit();
@@ -110,7 +130,9 @@ describe('the gate around it', () => {
     expect(gates).toContain('fetch-depth: 0');
   });
 
-  it('every test file has an owner, .tsx included', () => {
-    expect(read('.github/CODEOWNERS')).toMatch(/^\*\*\/\*\.test\.tsx +@/m);
+  it('every test file and the helpers of the tests have an owner', () => {
+    const owners = read('.github/CODEOWNERS');
+    for (const pattern of ['**/*.test.tsx', '/tests/', '/packages/judge/sandbox/'])
+      expect(owners).toContain(`\n${pattern} `);
   });
 });
