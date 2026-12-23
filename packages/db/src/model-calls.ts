@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import { modelCalls } from './schema.js';
+import { labs, modelCalls } from './schema.js';
 import type { Database } from './submission-data.js';
 
 export interface CallStart {
@@ -46,7 +46,13 @@ export class ModelCallLog {
           day: sql<number>`(count(*) filter (where ${modelCalls.startedAt} > now() - interval '24 hours'))::int`,
         })
         .from(modelCalls);
-      if (used!.lab >= maxCallsPerLab || used!.day >= maxCallsPerDay) return null;
+      const [lab] = await tx
+        .select({ ownCap: labs.maxModelCalls })
+        .from(labs)
+        .where(eq(labs.id, call.labId));
+      // A lab's own cap can only lower the cap every lab has (D28).
+      const labCap = Math.min(lab?.ownCap ?? maxCallsPerLab, maxCallsPerLab);
+      if (used!.lab >= labCap || used!.day >= maxCallsPerDay) return null;
       const id = randomUUID();
       await tx.insert(modelCalls).values({ id, ...call });
       return id;

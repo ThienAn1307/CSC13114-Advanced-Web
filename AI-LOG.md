@@ -253,3 +253,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the first version said that I chose to keep Publish before the deadline open (D26); the record shows I only asked for the option that would serve the mark better, so the line now says that.
 - **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
 - **By hand:** Nothing; the assistant wrote these lines, this one included, because I asked it to.
+
+## 2026-12-23: A lab may have its own cap on model calls (Thiên Ân)
+
+- **Tool:** Claude Code, with a `code-reviewer` subagent
+- **Asked for:** compare the ways to show the spending cap on the running build (PA#6, G4), choose one against the rubric, and build it. Thiên Ân approved the choice and the SQL of migration `0010_lab_model_cap.sql` before the code was committed.
+- **Kept:** red tests first (a943783), then the column, the smaller of the two caps, and the API and form (ac4708c, f7d18aa); D28 (5bdec69).
+- **Changed:** the review found that no test covered the cap the dashboard shows for a lab with its own lower one, so one was added before the code was committed (026d227). The draft of D28 also said "200 calls out of the 160", which compares a cap over a lab's whole life with a cap per 24 hours; that sentence is gone.
+- **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
+- **By hand:** (Thiên Ân writes this line before the merge)

@@ -57,6 +57,10 @@ export function LabForm({
             required
           />
         </label>
+        <label>
+          Model calls for this lab (empty: the usual cap)
+          <input name="maxModelCalls" type="number" min={1} max={1000} />
+        </label>
         <h3>Constraints</h3>
         <p>
           A constraint that starts with "Do not use" or "Do not call", with each banned name in
