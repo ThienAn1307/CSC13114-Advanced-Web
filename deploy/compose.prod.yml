@@ -78,6 +78,8 @@ services:
     environment:
       DATABASE_URL: *database-url
       JUDGE_IMAGE: ${JUDGE_IMAGE:?}
+      # D27: two submissions at a time; the serial judge saturated first in the 20/12 load test.
+      JUDGE_CONCURRENCY: '2'
       GRAFANA_OTLP_ENDPOINT: *alloy
     group_add: ['${DOCKER_GID:?}']
     volumes:

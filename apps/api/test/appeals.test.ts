@@ -331,4 +331,18 @@ describe('Appeals HTTP contract on PostgreSQL', () => {
     const outsider = await otherActor('ta');
     await unchanged(pending, () => request(path, outsider), 404, 'class-not-found');
   });
+
+  it('the queue names the TA behind each decision, and a student cannot read it', async () => {
+    const example = await fixture();
+    const appealId = await createId(example);
+    expect((await decide(appealId, 'rejected')).status).toBe(200);
+    const path = `/classes/${SEED.classes.sorting}/appeals`;
+    const { appeals } = (await (await request(path, ta)).json()) as {
+      appeals: { appealId: string; history: { action: string; taName: string }[] }[];
+    };
+    expect(appeals.find((row) => row.appealId === appealId)?.history).toMatchObject([
+      { action: 'rejected', taName: 'TA' },
+    ]);
+    await unchanged(example, () => request(path, student), 403, 'forbidden-role');
+  });
 });
