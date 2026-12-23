@@ -13,7 +13,7 @@ curl -s https://leetkob-team.koreacentral.cloudapp.azure.com/v1/version
 git rev-parse pa5^{commit}
 ```
 
-- **Accounts:** in `ACCESS.md`, in the zip only (`.gitignore` lists it). They were made for marking on 2026-12-22; the passwords printed in [PA3.md](PA3.md) no longer work. Use class `PA5` for the walkthrough: it was made for marking, so its review queue holds nothing older.
+- **Accounts:** in `ACCESS.md`, in the zip only (`.gitignore` lists it). They were made for marking on 2026-12-22; the passwords printed in [PA3.md](PA3.md) no longer work. Use class `PA5` for the walkthrough: it was made for marking and holds at most the lab of our recording, with every verdict in it decided.
 - **Walkthrough recording** (the six steps of criterion 2 on this URL): https://drive.google.com/drive/folders/1oL0iPoDtsZdkQ-dcIhTu7OugVEKg7H8W. The link is to a folder, so that it could be in the tagged commit; the video was put in it after the tag.
 
 ### Deploy
