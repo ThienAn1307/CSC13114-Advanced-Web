@@ -145,6 +145,47 @@ it('the TA reopens and accepts, and the student sees the new mark', async () => 
   expect(screen.getByText(accepted.decisionReason)).toBeTruthy();
 });
 
+it('the TA sees who decided, when and why for each step; a pending appeal has no history', async () => {
+  const history = [
+    {
+      action: 'rejected',
+      taName: 'TA One',
+      reason: 'Line 5 calls it.',
+      recordedAt: '2026-12-17T02:00:00Z',
+    },
+    {
+      action: 'reopened',
+      taName: 'TA Two',
+      reason: 'Look again.',
+      recordedAt: '2026-12-17T03:00:00Z',
+    },
+    {
+      action: 'accepted',
+      taName: 'TA Two',
+      reason: 'It is a comment.',
+      recordedAt: '2026-12-17T04:00:00Z',
+    },
+  ];
+  api.mockResolvedValueOnce({
+    appeals: [
+      { ...row, appealId: 'appeal-2', history: [] },
+      { ...row, ...accepted, decision: 'pass', history },
+    ],
+  });
+  render(<TaAppeals token={token} classId="class-1" />);
+  expect(await screen.findAllByText('Decision history')).toHaveLength(1);
+  const steps = screen.getAllByTestId('appeal-step').map((step) => step.textContent);
+  expect(steps).toHaveLength(3);
+  history.forEach((entry, index) => {
+    expect(steps[index]).toContain(entry.taName);
+    expect(steps[index]).toContain(entry.reason);
+    expect(steps[index]).toContain(new Date(entry.recordedAt).toLocaleString());
+  });
+  expect(steps[0]).toMatch(/^Rejected/);
+  expect(steps[1]).toMatch(/^Reopened/);
+  expect(steps[2]).toMatch(/^Accepted/);
+});
+
 it('the deduction is shown in points: 50 becomes −0.50 points', async () => {
   api.mockResolvedValueOnce({ appeals: [row] });
   render(<TaAppeals token={token} classId="class-1" />);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgeConfig } from '../src/judge-config.js';
+import { judgeConcurrency, judgeConfig } from '../src/judge-config.js';
 
 const ENV = {
   DATABASE_URL: 'postgresql://postgres@localhost:5432/leetkob',
@@ -23,5 +23,24 @@ describe('judgeConfig', () => {
 
   it('refuses to start without a database', () => {
     expect(() => judgeConfig({ ...ENV, DATABASE_URL: ' ' })).toThrow('DATABASE_URL');
+  });
+});
+
+// A9: how many submissions one judge process judges at once (JUDGE_CONCURRENCY).
+describe('judgeConcurrency', () => {
+  it('is 1 when JUDGE_CONCURRENCY is not set', () => {
+    expect(judgeConcurrency({})).toBe(1);
+  });
+
+  it.each([
+    ['1', 1],
+    ['2', 2],
+    ['4', 4],
+  ])('reads JUDGE_CONCURRENCY=%s as %i', (value, expected) => {
+    expect(judgeConcurrency({ JUDGE_CONCURRENCY: value })).toBe(expected);
+  });
+
+  it.each(['', '0', '5', '1.5', 'two', '-1', ' 2'])('refuses JUDGE_CONCURRENCY=%j', (value) => {
+    expect(() => judgeConcurrency({ JUDGE_CONCURRENCY: value })).toThrow('JUDGE_CONCURRENCY');
   });
 });

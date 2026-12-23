@@ -25,3 +25,12 @@ export async function runLoop(step: () => Promise<string>, options: LoopOptions)
     }
   }
 }
+
+/** `count` copies of `runLoop` at once on the same step (D27); resolves when every one has stopped. */
+export async function runLoops(
+  count: number,
+  step: () => Promise<string>,
+  options: LoopOptions,
+): Promise<void> {
+  await Promise.all(Array.from({ length: count }, () => runLoop(step, options)));
+}

@@ -258,3 +258,25 @@ it('lists pending first for class TAs only and rejects other actors without a wr
   ).toEqual({ kind: 'appeal-not-found' });
   expect(await appealHistory(a.appealId)).toHaveLength(1);
 });
+it('the TA list keeps who decided, when and why, also after a reopen', async () => {
+  const { appealId } = await filed();
+  const untouched = await filed();
+  const second = randomUUID();
+  await database.db
+    .insert(users)
+    .values({ id: second, role: 'ta', displayName: 'TA 2', email: second + '@example.test' });
+  await database.db.insert(classMembers).values({ classId, userId: second });
+  const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+  await decideAppeal(database.db, { ...reject, appealId, now: at(0) });
+  await reopenAppeal(database.db, { appealId, taId: second, reason: 'Look again.', now: at(1) });
+  await decideAppeal(database.db, { ...accept, appealId, taId: second, now: at(2) });
+  const list = await listAppeals(database.db, { classId, taId });
+  if (list.kind !== 'ok') throw new Error(list.kind);
+  const history = (id: string) => list.appeals.find((x) => x.appealId === id)?.history;
+  expect(history(appealId)).toEqual([
+    { action: 'rejected', taName: 'TA', reason: reject.reason, recordedAt: at(0).toISOString() },
+    { action: 'reopened', taName: 'TA 2', reason: 'Look again.', recordedAt: at(1).toISOString() },
+    { action: 'accepted', taName: 'TA 2', reason: accept.reason, recordedAt: at(2).toISOString() },
+  ]);
+  expect(history(untouched.appealId)).toEqual([]);
+});

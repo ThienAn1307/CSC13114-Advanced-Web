@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { isLatestPublishedSubmission } from './published-submission.js';
 import {
   appealEvents,
@@ -41,6 +41,14 @@ export type ListedAppeal = AppealView & {
   decision: 'pass' | 'violation';
   evidence: { line: number; text: string }[];
   createdAt: string;
+  history: AppealStep[];
+};
+/** One TA action on an appeal, from `appeal_events`: who, when and why. */
+export type AppealStep = {
+  action: (typeof appealEvents.$inferSelect)['action'];
+  taName: string;
+  reason: string;
+  recordedAt: string;
 };
 type Change<ErrorKind extends string> =
   { kind: 'ok'; appeal: AppealView } | { kind: ErrorKind | 'validation-failed' };
@@ -152,10 +160,35 @@ export async function listAppeals(
     .innerJoin(labs, eq(labs.id, submissions.labId))
     .where(eq(labs.classId, classId))
     .orderBy(sql`${appeals.status} <> 'pending'`, appeals.createdAt, appeals.id);
+  const steps = await db
+    .select({
+      appealId: appealEvents.appealId,
+      action: appealEvents.action,
+      taName: users.displayName,
+      reason: appealEvents.reason,
+      recordedAt: appealEvents.recordedAt,
+    })
+    .from(appealEvents)
+    .innerJoin(users, eq(users.id, appealEvents.taId))
+    .where(
+      inArray(
+        appealEvents.appealId,
+        rows.map((row) => row.appealId),
+      ),
+    )
+    .orderBy(asc(appealEvents.id));
   return {
     kind: 'ok',
     appeals: rows.map(({ createdAt, evidence, decision, ...row }) => ({
       ...row,
+      history: steps
+        .filter((step) => step.appealId === row.appealId)
+        .map(({ action, taName, reason, recordedAt }) => ({
+          action,
+          taName,
+          reason,
+          recordedAt: recordedAt.toISOString(),
+        })),
       decision: decision!,
       createdAt: createdAt.toISOString(),
       evidence: (evidence ?? []).map(({ line, text }) => ({ line, text })),

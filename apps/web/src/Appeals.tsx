@@ -18,6 +18,12 @@ interface AppealRow extends AppealView {
   deduction: number;
   evidence: { line: number; text: string }[];
   createdAt: string;
+  history?: {
+    action: 'accepted' | 'rejected' | 'reopened';
+    taName: string;
+    reason: string;
+    recordedAt: string;
+  }[];
 }
 
 const points = (amount: number) => (amount / 100).toFixed(2);
@@ -32,6 +38,7 @@ function problem(cause: unknown) {
 }
 
 const labels = { pending: 'Pending', rejected: 'Rejected', accepted: 'Accepted' };
+const steps = { rejected: 'Rejected', reopened: 'Reopened', accepted: 'Accepted' };
 function Outcome({ appeal }: { appeal: AppealView }) {
   return (
     <div aria-live="polite">
@@ -312,6 +319,19 @@ function TaItem({
       <strong>Student reason</strong>
       <p className="preformatted">{row.reason}</p>
       <Outcome appeal={row} />
+      {row.history && row.history.length > 0 && (
+        <details open>
+          <summary>Decision history</summary>
+          <ol>
+            {row.history.map((step, index) => (
+              <li key={index} data-testid="appeal-step">
+                {steps[step.action]} by {step.taName} · {new Date(step.recordedAt).toLocaleString()}
+                <p className="preformatted">{step.reason}</p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {row.status !== 'accepted' && (
         <div className="stack">
           <label>

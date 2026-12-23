@@ -7,12 +7,13 @@ import { JudgeQueue } from '../../../packages/db/src/job-queue.js';
 import { judge } from '../../../packages/judge/src/index.js';
 import { createLogger, logLine } from '../../../packages/telemetry/src/logger.ts';
 import { stopTracing } from '../../../packages/telemetry/src/tracing.ts';
-import { judgeConfig } from './judge-config.js';
+import { judgeConcurrency, judgeConfig } from './judge-config.js';
 import { judgeNext } from './judge-worker.js';
-import { runLoop } from './run-loop.js';
+import { runLoops } from './run-loop.js';
 import { removeLeftoverSandboxes } from './sandbox-cleanup.js';
 
 const config = judgeConfig(process.env);
+const concurrency = judgeConcurrency(process.env);
 const handle = createDb(config.databaseUrl);
 const queue = new JudgeQueue(handle.db);
 const log = logLine(createLogger('judge'));
@@ -28,7 +29,10 @@ const removed = await removeLeftoverSandboxes(async (args) => {
   return (await run('docker', args, { env, timeout: 60_000, maxBuffer: 1024 * 1024 })).stdout;
 });
 log('started', { count: removed });
-await runLoop(
+log('judge loops', { count: concurrency });
+// D27: `concurrency` loops on one queue; SIGTERM lets each finish its current submission.
+await runLoops(
+  concurrency,
   () =>
     judgeNext({
       queue,

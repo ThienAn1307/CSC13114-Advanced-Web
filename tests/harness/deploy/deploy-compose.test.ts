@@ -184,6 +184,12 @@ describe('deploy/check-compose.mjs', () => {
       if (name !== 'alloy') expect(service.user).toBeUndefined();
   });
 
+  // A9 load test, 20/12: the one serial judge was what saturated first (decisions.md D27).
+  it('runs two judge loops on the VM', () => {
+    const config = JSON.parse(base) as Config;
+    expect(config.services.judge.environment.JUDGE_CONCURRENCY).toBe('2');
+  });
+
   it('sends api, judge and check to alloy, and gives alloy only the Grafana endpoint and token', () => {
     const config = JSON.parse(base) as Config;
     for (const name of ['api', 'judge', 'check'] as const) {
