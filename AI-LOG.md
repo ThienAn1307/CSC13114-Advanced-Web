@@ -234,7 +234,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** tests first, on a real temporary git repository (51c2cb6); `.github/edited-tests.mjs`, its step in the `gates` job, and an owner line for `*.test.tsx`, which no line of `CODEOWNERS` matched.
 - **Changed:** three of the fifteen tests passed before the script existed, because a missing script also exits with an error; they mean something only together with the ones that must be green. A review subagent then deleted two shared assertions in `tests/contract/src/helpers.ts` and the check stayed green, and so did a test switched off with added lines. Red tests, then the check and `CODEOWNERS` cover the helpers and `.skip`; an early `return` is still not seen, and D9 now says so.
 - **Rejected:** a label or a line in the pull request's description to declare the edit: both can change after the review and leave no trace in the history. A commit message cannot.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I agreed to the two changes under `.github/` before they were made, and to the two extra `CODEOWNERS` lines (`/tests/`, `/packages/judge/sandbox/`) before the merge. The assistant wrote this line at my request.
 
 ## 2026-12-23: A Grafana Viewer can open a submission's trace, pull request #79 (Thiên Ân)
 
@@ -252,7 +252,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** red tests first (20ce410), the guard in the checker (f6151ee), the reason in the TA's queue (7d8b051), D23.
 - **Changed:** the first version of the guard was written twice more after review. The first review showed that it missed text in `#if 0`, in directives and in split strings, and that it read `đặt` (to place) as `đạt` (to pass); those cases became red tests (d05d375) before the rewrite (659bac2). The second review showed that one word of 65,000 letters held the worker for seconds, that an accented line hid an unaccented message below it, and that grade programs were flagged; red tests again (bb56739), then the fix.
 - **Rejected:** requiring evidence for a `pass`, which D14 had proposed: a model that was talked into `pass` can still quote a real line. The assistant also went outside one line of the brief: it added three new test files in `packages/checker/test/` where the brief allows one, one file per round of review.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand; I approved the brief before the code. The assistant wrote this line at my request.
 
 ## 2026-12-23: The "By hand" lines of Thiên Ân's PA#5 entries (Thiên Ân)
 
@@ -263,6 +263,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
 - **By hand:** Nothing; the assistant wrote these lines, this one included, because I asked it to.
 
+## 2026-12-23: Ports and business rules in AGENTS.md (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** the two things the PA#6 rubric (W3.1) looks for in the instruction file and ours did not have.
+- **Kept:** ports read from the compose files, the Caddyfile, the Vite and API configuration; five rules, each with its decision.
+- **Changed:** the first draft said that two files besides the API name port 3000; a search showed three.
+- **Rejected:** copying the decisions into `AGENTS.md`; each rule is one line that points to its decision.
+- **By hand:** Nothing. The assistant wrote this line at my request.
+
 ## 2026-12-23: A lab may have its own cap on model calls (Thiên Ân)
 
 - **Tool:** Claude Code, with a `code-reviewer` subagent
@@ -270,4 +279,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** red tests first (a943783), then the column, the smaller of the two caps, and the API and form (ac4708c, f7d18aa); D28 (5bdec69).
 - **Changed:** the review found that no test covered the cap the dashboard shows for a lab with its own lower one, so one was added before the code was committed (026d227). The draft of D28 also said "200 calls out of the 160", which compares a cap over a lab's whole life with a cap per 24 hours; that sentence is gone.
 - **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I committed the Drizzle snapshot of the migration myself (3f0cc7a), and I approved the SQL of `0010_lab_model_cap.sql` before it was committed. I wrote no code by hand. The assistant wrote this line at my request.
