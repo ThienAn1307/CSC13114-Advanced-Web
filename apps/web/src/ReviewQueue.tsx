@@ -140,6 +140,8 @@ const UNSURE_WORDS: Record<string, string> = {
   'evidence-missing': 'the model gave no evidence lines',
   'cost-cap': 'the lab or the deployment has used its model calls',
   unconfirmed: 'the model found a violation once but not when asked again',
+  'addressed-to-checker':
+    'the model said pass, but a comment, string or name in the code talks to the grader',
 };
 
 function ReviewItem({
