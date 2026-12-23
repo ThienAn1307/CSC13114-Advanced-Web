@@ -4,4 +4,7 @@
 /docs/decisions.md @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 **/test/           @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 **/*.test.ts       @ThienAn1307 @hoanghaitapcode @d1nhnguyen
+**/*.test.tsx      @ThienAn1307 @hoanghaitapcode @d1nhnguyen
+/tests/            @ThienAn1307 @hoanghaitapcode @d1nhnguyen
+/packages/judge/sandbox/ @ThienAn1307 @hoanghaitapcode @d1nhnguyen
 /eval/             @ThienAn1307 @hoanghaitapcode @d1nhnguyen
