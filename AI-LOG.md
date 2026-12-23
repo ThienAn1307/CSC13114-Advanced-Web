@@ -263,6 +263,15 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** wording that would suggest I read or tested something when the record only shows that I approved it.
 - **By hand:** Nothing; the assistant wrote these lines, this one included, because I asked it to.
 
+## 2026-12-23: Ports and business rules in AGENTS.md (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** the two things the PA#6 rubric (W3.1) looks for in the instruction file and ours did not have.
+- **Kept:** ports read from the compose files, the Caddyfile, the Vite and API configuration; five rules, each with its decision.
+- **Changed:** the first draft said that two files besides the API name port 3000; a search showed three.
+- **Rejected:** copying the decisions into `AGENTS.md`; each rule is one line that points to its decision.
+- **By hand:** (Thiên Ân writes this line before the merge)
+
 ## 2026-12-23: A lab may have its own cap on model calls (Thiên Ân)
 
 - **Tool:** Claude Code, with a `code-reviewer` subagent
