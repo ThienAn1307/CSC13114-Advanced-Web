@@ -298,3 +298,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** a test found that a screen reader would hear "1not reviewed". The review of the draft found that a list that could not load looked like no work, that the count of appeals went stale, that wide buttons shrank for the administrator, and that "Open" was wrong for a student once a lab is published early. All four are fixed, three of them with a red test first.
 - **Rejected:** the skill's first palette, dark with a green action, because green would mean both "act" and "accepted"; and its web fonts, because the system font needs no download.
 - **By hand:** (Thiên Ân writes this line before the merge)
+
+## 2026-12-29: Indigo colours, and waiting verdicts first (Thiên Ân)
+
+- **Tool:** Claude Code with the `ui-ux-pro-max` skill, Figma, and a `code-reviewer` subagent
+- **Asked for:** new colours designed by the skill. Thiên Ân compared three palettes in Figma and chose indigo, then agreed to put the verdicts that wait for a TA at the top of the review queue.
+- **Kept:** one meaning for each hue, every colour a named variable, and a test that computes the contrast of each pair. The queue sorts on opening the page or on Refresh, so nothing moves while a TA works. Red tests came first for both.
+- **Changed:** some shades of the skill's palette, and amber for a verdict that waits, which was red like an error. The review found that a background reload could cancel the sort of Refresh, that the focus ring of Sign out was hard to see on the header, and that some lines of `DESIGN.md` were not true. All are fixed.
+- **Rejected:** sorting on every reload, because a card would jump away right after a TA saves it.
+- **By hand:** (Thiên Ân writes this line before the merge)
