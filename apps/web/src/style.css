@@ -164,6 +164,10 @@ p {
   display: grid;
   gap: 1rem;
 }
+/* The workspaces with pages only: sign-in and administration keep wide buttons. */
+.pages ~ * .stack > button {
+  justify-self: start;
+}
 label {
   display: grid;
   gap: 0.35rem;
@@ -288,6 +292,83 @@ pre {
   padding: 0.8rem 0;
   border-bottom: 1px solid #e5eeea;
 }
+/* A line of the submitted code. */
+.source {
+  max-height: 26rem;
+  overflow: auto;
+  padding: 0.5rem 0;
+  border: 1px solid #e0e8e4;
+  border-radius: 0.4rem;
+  background: #f3f7f5;
+}
+.source button {
+  display: flex;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 1.5rem;
+  padding: 0.1rem 0.8rem;
+  border-radius: 0;
+  background: transparent;
+  color: #172821;
+  font-size: 0.85rem;
+  font-weight: 400;
+  text-align: left;
+}
+.source button:hover {
+  background: #e7f2ed;
+}
+.source button[aria-pressed='true'] {
+  background: #dcefe7;
+  box-shadow: inset 4px 0 #176a53;
+}
+.source button:focus-visible {
+  outline-offset: -3px;
+}
+.source span {
+  flex: none;
+  min-width: 1.6rem;
+  color: #354941;
+  text-align: right;
+}
+.source code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.review-item {
+  margin-top: 1.4rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid #e0e8e4;
+}
+.review-item > h3,
+.review-item > p {
+  margin: 0 0 0.4rem;
+}
+/* A hard rule can name a hundred lines; the form must stay within reach. */
+.review-item > p,
+.review-item ul {
+  max-height: 9rem;
+  overflow: auto;
+}
+.review-work {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+.publish-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+.publish-row p {
+  margin: 0;
+}
+.publish-row > .error {
+  flex-basis: 100%;
+}
 .error,
 .notice {
   border-radius: 0.4rem;
@@ -302,6 +383,7 @@ pre {
   background: #e2f5e9;
 }
 @media (max-width: 720px) {
+  .review-work,
   .layout {
     grid-template-columns: 1fr;
   }

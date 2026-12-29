@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { SourceLines } from './SourceLines.js';
 import { request } from './api.js';
 
 interface Evidence {
@@ -86,7 +87,7 @@ function PublishRow({
   }
 
   return (
-    <div className="stack" role="group" aria-label={lab.title}>
+    <div className="publish-row" role="group" aria-label={lab.title}>
       <strong>{lab.title}</strong>
       {published ? (
         <p className="notice" role="status">
@@ -197,6 +198,10 @@ function ReviewItem({
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const lines = proposal.source.split('\n');
+  const typedLines = lineNumbers
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
   const lineErrorId = `line-error-${proposal.id}`;
   const reasonErrorId = `reason-error-${proposal.id}`;
 
@@ -213,14 +218,17 @@ function ReviewItem({
       : `Line ${wrong} is not in the source (lines 1 to ${lines.length}).`;
   }
 
+  function toggleLine(line: number) {
+    const rest = typedLines.filter((value) => Number(value) !== line);
+    if (rest.length === typedLines.length) rest.push(String(line));
+    setLineNumbers(rest.sort((a, b) => Number(a) - Number(b)).join(', '));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (decision !== 'pass' && decision !== 'violation') return;
     // A pass confirms nothing in the code: prefilled lines would reach the student's result.
-    const values =
-      decision === 'violation' && lineNumbers.trim()
-        ? lineNumbers.split(',').map((value) => value.trim())
-        : [];
+    const values = decision === 'violation' ? typedLines : [];
     const problem = lineProblem(values);
     const missingReason = decision === 'violation' && !reason.trim();
     setLineError(problem);
@@ -302,65 +310,72 @@ function ReviewItem({
           </ul>
         </details>
       )}
-      <details>
-        <summary>Submission source</summary>
-        <pre>{lines.map((line, index) => `${index + 1}: ${line}`).join('\n')}</pre>
-      </details>
-      <form className="stack" onSubmit={(event) => void submit(event)}>
-        <label>
-          Decision
-          <select value={decision} onChange={(event) => setDecision(event.target.value)}>
-            <option value="">Choose a decision</option>
-            <option value="pass">Pass</option>
-            <option value="violation">Violation</option>
-          </select>
-        </label>
-        <label>
-          Evidence line numbers
-          <input
-            value={lineNumbers}
-            onChange={(event) => setLineNumbers(event.target.value)}
-            placeholder="For example, 2, 5"
-            aria-invalid={lineError !== ''}
-            aria-describedby={lineError ? lineErrorId : undefined}
+      <div className="review-work">
+        <div className="stack">
+          <strong>Submission source</strong>
+          <SourceLines
+            lines={lines}
+            selected={new Set(typedLines.map(Number))}
+            onToggle={toggleLine}
           />
-        </label>
-        {lineError && (
-          <p className="error" role="alert" id={lineErrorId}>
-            {lineError}
-          </p>
-        )}
-        <label>
-          Reason for the student
-          <textarea
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            maxLength={MAX_REASON_LENGTH}
-            rows={3}
-            aria-invalid={reasonError !== ''}
-            aria-describedby={reasonError ? reasonErrorId : undefined}
-          />
-        </label>
-        {reasonError && (
-          <p className="error" role="alert" id={reasonErrorId}>
-            {reasonError}
-          </p>
-        )}
-        {locked && <p>Lab published: decisions are final.</p>}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        <button disabled={!decision || locked || saving}>
-          {saving ? 'Saving…' : 'Save decision'}
-        </button>
-      </form>
+          <small>Click a line to add it as evidence, or to remove it.</small>
+        </div>
+        <form className="stack" onSubmit={(event) => void submit(event)}>
+          <label>
+            Decision
+            <select value={decision} onChange={(event) => setDecision(event.target.value)}>
+              <option value="">Choose a decision</option>
+              <option value="pass">Pass</option>
+              <option value="violation">Violation</option>
+            </select>
+          </label>
+          <label>
+            Evidence line numbers
+            <input
+              value={lineNumbers}
+              onChange={(event) => setLineNumbers(event.target.value)}
+              placeholder="For example, 2, 5"
+              aria-invalid={lineError !== ''}
+              aria-describedby={lineError ? lineErrorId : undefined}
+            />
+          </label>
+          {lineError && (
+            <p className="error" role="alert" id={lineErrorId}>
+              {lineError}
+            </p>
+          )}
+          <label>
+            Reason for the student
+            <textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={MAX_REASON_LENGTH}
+              rows={3}
+              aria-invalid={reasonError !== ''}
+              aria-describedby={reasonError ? reasonErrorId : undefined}
+            />
+          </label>
+          {reasonError && (
+            <p className="error" role="alert" id={reasonErrorId}>
+              {reasonError}
+            </p>
+          )}
+          {locked && <p>Lab published: decisions are final.</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          )}
+          <button disabled={!decision || locked || saving}>
+            {saving ? 'Saving…' : 'Save decision'}
+          </button>
+        </form>
+      </div>
     </article>
   );
 }
