@@ -155,7 +155,7 @@ The palette starts from the indigo and green one of the `ui-ux-pro-max` skill, w
 - **Action** (`--action`, hover `--action-hover`): primary buttons, the current page, the focus ring, and the mark on a chosen line of code.
 - **Header** (`--header`, text `--on-header`): the header band, the brand word on white, and the name of the current page or class.
 - **Brand mark** (`--brand-mark`): "TKOB", the border of Sign out and its focus ring, on the header only.
-- **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): secondary buttons, the selected class, a chosen line of code, a count next to a page name, and a submission that is not decided yet (Queued, Judging, Judged).
+- **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): secondary buttons, the selected class, a chosen line of code, a count next to a page name, and a label that is not a result: an Open lab, or a submission without a result (Queued, Judging, Judged, Could not be judged).
 
 ### Neutral
 
@@ -165,7 +165,7 @@ The palette starts from the indigo and green one of the `ui-ux-pro-max` skill, w
 
 ### State
 
-- **Ok** (`--ok`, text `--ok-ink`): Accepted, Open, and a message that an action worked.
+- **Ok** (`--ok`, text `--ok-ink`): Accepted, and a message that an action worked.
 - **Waiting** (`--waiting`, text `--waiting-ink`): a verdict without a TA decision.
 - **Error** (`--error`, text `--error-ink`): a wrong result, and a message that an action failed.
 

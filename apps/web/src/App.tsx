@@ -41,10 +41,10 @@ const submissionLabels: Record<string, string> = {
   MLE: 'Memory limit exceeded',
 };
 
-/** The colour next to the words above: green is accepted, red is wrong, the rest is not decided. */
+/** The colour next to the words above: green is accepted, red is a wrong answer, the rest says nothing about the code. */
 function statusTone(status: string): string {
   if (status === 'AC') return '';
-  return ['WA', 'CE', 'RE', 'TLE', 'MLE', 'failed'].includes(status) ? 'wrong' : 'neutral';
+  return ['WA', 'CE', 'RE', 'TLE', 'MLE'].includes(status) ? 'wrong' : 'neutral';
 }
 
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
@@ -470,7 +470,9 @@ export function App() {
                   <li key={lab.id}>
                     <strong>{lab.title}</strong>
                     {/* Not for students: a lab published early takes no more submissions. */}
-                    {session.role === 'ta' && isOpen(lab) && <span className="tag">Open</span>}
+                    {session.role === 'ta' && isOpen(lab) && (
+                      <span className="tag neutral">Open</span>
+                    )}
                     {waiting?.[lab.id] && (
                       <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
                     )}
