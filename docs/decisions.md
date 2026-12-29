@@ -267,7 +267,7 @@ Amends D8's cap per lab, which was one number for every lab (`MAX_MODEL_CALLS_PE
 
 ## D29. Where the product still differs from the FAQ
 
-An audit against the FAQ on 2026-12-29 found three differences that no decision had recorded. They stay as they are for PA#6. D26 records a fourth, Publish before the deadline.
+An audit against the FAQ on 2026-12-29 found differences that no decision had recorded. The three below stay as they are for PA#6. The gap with FAQ-10 (a TA could not open or change a `pass` outside the sample) is closed in its own change, PR #91. D26 records one more difference, Publish before the deadline.
 
 - **A TA cannot change a mark by hand after Publish.** FAQ-12 allows it through an appeal or by hand. Here only an accepted appeal changes a published mark (D21), so a mistake that the student does not appeal stays. Theo FAQ-12: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12
 - **A TA cannot edit a constraint.** FAQ-07 allows free edits before the lab opens and, until Publish, clearer wording, a lower deduction or a removal, each followed by a new check. Here the constraints of a lab are fixed when it is created. Nothing can be added or raised after a student has read them, which is what FAQ-07 protects, but a mistake in a constraint needs a new lab. Theo FAQ-07: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07
