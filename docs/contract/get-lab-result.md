@@ -1,4 +1,6 @@
-# `GET /v1/labs/{labId}/result`: contract, version 2
+# `GET /v1/labs/{labId}/result`: contract, version 3
+
+Version 3 adds `reason` to each constraint: FAQ-08 lets the student see the reason of a deduction, and version 2 left it out. Nothing else changes. Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
 
 Version 2 adds the mark, judge status, counted submission and per-constraint appeal so a student can check the published mark and identify a deduction to appeal. Existing names, units and the `/v1` route stay unchanged. Unlike v1, ordinary passes are not listed: students see deductions, not routine passes. Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
 
@@ -22,6 +24,7 @@ A student reads the TA's decisions on their own work in a published lab. Authent
       "text": "Do not use `std::sort`.",
       "decision": "violation",
       "evidence": [{ "line": 12, "text": "std::sort(v.begin(), v.end());" }],
+      "reason": "Line 12 calls std::sort instead of your own sort.",
       "deduction": 50,
       "appeal": null
     }
@@ -36,6 +39,7 @@ A student reads the TA's decisions on their own work in a published lab. Authent
 | `text`         | string                    | the constraint as the TA wrote it                                                                                |
 | `decision`     | `"pass"` or `"violation"` | the current TA decision; corrections after Publish go through an appeal                                          |
 | `evidence`     | array of `{ line, text }` | the lines the TA confirmed (`review_evidence`); `[]` when there are none                                         |
+| `reason`       | string or null            | why the TA decided `violation`, in the words the TA saved; null when none was saved                              |
 | `deduction`    | integer                   | hundredths of a point (50 is 0.50), the deduction the TA set for the constraint; only for `violation`, else `0`  |
 | `submissionId` | UUID or null              | latest at or before Publish, breaking equal arrival times by the greater UUID                                    |
 | `judgeStatus`  | string or null            | judge result (`AC`, `WA`, `CE`, `RE`, `MLE`, `TLE`), or `failed` if judging failed                               |
@@ -48,4 +52,6 @@ For Accepted, mark is 10 minus each violated constraint once, never below 0. Sub
 
 Only deductions and corrections with an appeal are listed in lab constraint order. A successful appeal keeps the constraint visible with `decision: "pass"` and zero deduction. The appeal contains its UUID, status (`pending`, `accepted`, or `rejected`), the student's reason and the TA's decision reason (null when pending), and the prior and corrected marks in hundredths of a point. Both marks are null until an appeal is accepted. Theo FAQ-13: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13
 
-The response never carries the model's or the hard rule's verdict, its reason, who proposed it or the cause of an `unsure`. Only the TA's decision reaches the student. Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
+`reason` is the one saved with the latest `violation` decision, so it stays the same after an accepted appeal, whose own reason is in `appeal.decisionReason`. The TA sends it as the optional `reason` of `POST /v1/classes/{classId}/reviews/{proposalId}/decision`: a string of 1 to 1000 UTF-16 code units that is not blank, else `422 validation-failed` with the pointer `/reason`. A decision saved without one, like every decision before version 3, gives `null`.
+
+The response never carries the model's or the hard rule's verdict, the reason of that proposal, who proposed it or the cause of an `unsure`. The web app offers the reason of a proposed violation as a draft; it reaches the student only when a TA saves it with a decision. Only the TA's decision reaches the student. Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
