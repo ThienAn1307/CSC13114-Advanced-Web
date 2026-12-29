@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -124,11 +125,11 @@ function openClass(role: 'student' | 'ta', result?: () => Response) {
   render(<App />);
 }
 
-it('the TA sees Appeals above the review queue', async () => {
+it('the TA finds Appeals on a page of its own', async () => {
+  window.history.replaceState(null, '', '/#appeals');
   openClass('ta');
-  const appeals = await screen.findByRole('heading', { name: 'Appeals (1 pending)' });
-  const reviews = screen.getByRole('heading', { name: 'Review queue' });
-  expect(appeals.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Appeals (1 pending)' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Review queue' })).toBeNull();
 });
 
 it('a student can open the appeal form before Publish', async () => {
