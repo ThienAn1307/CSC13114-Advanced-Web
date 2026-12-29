@@ -366,6 +366,116 @@ export function App() {
     });
   }
 
+  const memberCard = (
+    <section className="card">
+      <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>
+      <p>For a new account, provide a password. Existing accounts keep their current password.</p>
+      <form className="stack" onSubmit={addMember}>
+        <label>
+          Email
+          <input name="email" type="email" required />
+        </label>
+        <label>
+          Display name
+          <input name="displayName" required maxLength={200} />
+        </label>
+        <label>
+          Initial password <small>(new accounts, at least 12 characters)</small>
+          <input name="password" type="password" minLength={12} autoComplete="new-password" />
+        </label>
+        <button disabled={feedback[memberAction]?.pending}>
+          {feedback[memberAction]?.pending ? 'Saving…' : 'Add member'}
+        </button>
+        <ActionFeedback feedback={feedback[memberAction]} />
+      </form>
+    </section>
+  );
+  const submitCard = (
+    <section className="card">
+      <h2>Submit a solution</h2>
+      {/* Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06 */}
+      <p>
+        Your code is reviewed by automated rules and a model. The model receives the lab statement,
+        constraints, and code with comments and your identity removed. The TA reviews the result
+        before grades are published. The free Gemini service may allow Google reviewers to inspect
+        the stripped code.
+      </p>
+      <form className="stack" onSubmit={submit}>
+        <label>
+          Lab
+          <select
+            name="labId"
+            disabled={feedback[submitAction]?.pending}
+            required
+            defaultValue=""
+            onChange={() => setSubmissionKey(crypto.randomUUID())}
+          >
+            <option value="" disabled>
+              Choose a lab
+            </option>
+            {labs.map((lab) => (
+              <option key={lab.id} value={lab.id}>
+                {lab.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          C++ file
+          <input
+            type="file"
+            accept=".cpp"
+            disabled={feedback[submitAction]?.pending}
+            required
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setSubmissionKey(crypto.randomUUID());
+            }}
+          />
+        </label>
+        <button disabled={labs.length === 0 || feedback[submitAction]?.pending}>
+          {feedback[submitAction]?.pending ? 'Saving…' : 'Submit'}
+        </button>
+        <ActionFeedback feedback={feedback[submitAction]} />
+      </form>
+    </section>
+  );
+  const submissionsCard = (
+    <section className="card" aria-live="polite">
+      <h2>Submission status</h2>
+      {pollError && (
+        <p className="error" role="alert">
+          {pollError}
+        </p>
+      )}
+      {submissions.length === 0 ? (
+        <p>No submissions yet.</p>
+      ) : (
+        <ul className="labs">
+          {submissions.map((submission) => (
+            <li key={submission.id}>
+              <strong>{submissionLabels[submission.status] ?? 'Status unavailable'}</strong>
+              <span>{labs.find((lab) => lab.id === submission.labId)?.title ?? 'Lab'}</span>
+              {latestSubmission(submissions, submission.labId)?.id === submission.id && (
+                <small>Latest submission</small>
+              )}
+              <span>
+                {new Date(submission.receivedAt).toLocaleString()} · <code>{submission.id}</code>
+              </span>
+              {submission.status !== 'failed' && (
+                <SubmissionResults
+                  submissionId={submission.id}
+                  token={session.token}
+                  status={submission.status}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
     <>
       <header>
@@ -544,130 +654,11 @@ export function App() {
                     <ReviewQueue classId={classId} token={session.token} labs={labs} />
                   </>
                 )}
-                {session.role !== 'student' && (
-                  <section className="card">
-                    <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>
-                    <p>
-                      For a new account, provide a password. Existing accounts keep their current
-                      password.
-                    </p>
-                    <form className="stack" onSubmit={addMember}>
-                      <label>
-                        Email
-                        <input name="email" type="email" required />
-                      </label>
-                      <label>
-                        Display name
-                        <input name="displayName" required maxLength={200} />
-                      </label>
-                      <label>
-                        Initial password <small>(new accounts, at least 12 characters)</small>
-                        <input
-                          name="password"
-                          type="password"
-                          minLength={12}
-                          autoComplete="new-password"
-                        />
-                      </label>
-                      <button disabled={feedback[memberAction]?.pending}>
-                        {feedback[memberAction]?.pending ? 'Saving…' : 'Add member'}
-                      </button>
-                      <ActionFeedback feedback={feedback[memberAction]} />
-                    </form>
-                  </section>
-                )}
-                {session.role === 'student' && (
-                  <section className="card">
-                    <h2>Submit a solution</h2>
-                    {/* Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06 */}
-                    <p>
-                      Your code is reviewed by automated rules and a model. The model receives the
-                      lab statement, constraints, and code with comments and your identity removed.
-                      The TA reviews the result before grades are published. The free Gemini service
-                      may allow Google reviewers to inspect the stripped code.
-                    </p>
-                    <form className="stack" onSubmit={submit}>
-                      <label>
-                        Lab
-                        <select
-                          name="labId"
-                          disabled={feedback[submitAction]?.pending}
-                          required
-                          defaultValue=""
-                          onChange={() => setSubmissionKey(crypto.randomUUID())}
-                        >
-                          <option value="" disabled>
-                            Choose a lab
-                          </option>
-                          {labs.map((lab) => (
-                            <option key={lab.id} value={lab.id}>
-                              {lab.title}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        C++ file
-                        <input
-                          type="file"
-                          accept=".cpp"
-                          disabled={feedback[submitAction]?.pending}
-                          required
-                          onChange={(event) => {
-                            setFile(event.target.files?.[0] ?? null);
-                            setSubmissionKey(crypto.randomUUID());
-                          }}
-                        />
-                      </label>
-                      <button disabled={labs.length === 0 || feedback[submitAction]?.pending}>
-                        {feedback[submitAction]?.pending ? 'Saving…' : 'Submit'}
-                      </button>
-                      <ActionFeedback feedback={feedback[submitAction]} />
-                    </form>
-                  </section>
-                )}
+                {session.role !== 'student' && memberCard}
+                {session.role === 'student' && submitCard}
               </>
             )}
-            {session.role === 'student' && (
-              <section className="card" aria-live="polite">
-                <h2>Submission status</h2>
-                {pollError && (
-                  <p className="error" role="alert">
-                    {pollError}
-                  </p>
-                )}
-                {submissions.length === 0 ? (
-                  <p>No submissions yet.</p>
-                ) : (
-                  <ul className="labs">
-                    {submissions.map((submission) => (
-                      <li key={submission.id}>
-                        <strong>
-                          {submissionLabels[submission.status] ?? 'Status unavailable'}
-                        </strong>
-                        <span>
-                          {labs.find((lab) => lab.id === submission.labId)?.title ?? 'Lab'}
-                        </span>
-                        {latestSubmission(submissions, submission.labId)?.id === submission.id && (
-                          <small>Latest submission</small>
-                        )}
-                        <span>
-                          {new Date(submission.receivedAt).toLocaleString()} ·{' '}
-                          <code>{submission.id}</code>
-                        </span>
-                        {submission.status !== 'failed' && (
-                          <SubmissionResults
-                            submissionId={submission.id}
-                            token={session.token}
-                            status={submission.status}
-                          />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
+            {session.role === 'student' && submissionsCard}
           </div>
         </div>
       </main>
