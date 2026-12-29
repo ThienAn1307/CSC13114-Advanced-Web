@@ -324,4 +324,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** the contract and D18 in their own commit, red tests, then the code. The queue still decides alone what holds back Publish. The assistant went through it in a browser on a local copy: a `pass` outside the sample became a violation, and the student's mark fell from 10 to 8.5 after Publish.
 - **Changed:** the review found that a save that ended after the TA had changed the lab showed the old lab under the new lab's name, and that the view did not follow decisions made in the queue. Both are fixed, with red tests first.
 - **Rejected:** putting every pass in the queue. FAQ-10 keeps the queue short on purpose, and Publish would then wait for all of them.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I approved the plan before any code.
