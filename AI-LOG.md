@@ -316,3 +316,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the review found that the first draft let one lost job that cannot be stored stop every other check. That became a red test before the fix was committed; healthy jobs are now claimed first.
 - **Rejected:** cutting the evidence inside `storeProposals`, because an older test requires that function to refuse 101 lines. Also counting old failed jobs in Publish: a lab with one would stay blocked with nothing in the queue to decide.
 - **By hand:** I wrote no code by hand. I asked for the check against the FAQ and approved the plan before any code.
+
+## 2026-12-29: The smaller gaps with the FAQ (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** the last part of the plan Thiên Ân approved after the audit against the FAQ: the smaller gaps, the dashboard faults, and a record of what still differs.
+- **Kept:** an unconfirmed violation now shows the TA the model's reason and the lines it suspected (FAQ-09); the submit form says that the model does not decide the grade (FAQ-06); D29 lists three differences we keep. Tests came first.
+- **Changed:** the first red run did not include the dashboard tests, because they belong to `npm run test:deploy`. The assistant ran them there against the old file and the new one.
+- **Rejected:** showing lines that do not match the code as evidence. A TA could take an invented line for a real one.
+- **By hand:** I wrote no code by hand. I approved the plan before any code.
