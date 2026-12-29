@@ -321,7 +321,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 
 - **Tool:** Claude Code
 - **Asked for:** the last part of the plan Thiên Ân approved after the audit against the FAQ: the smaller gaps, the dashboard faults, and a record of what still differs.
-- **Kept:** an unconfirmed violation now shows the TA the model's reason and the lines it suspected (FAQ-09); the submit form says that the model does not decide the grade (FAQ-06); D29 lists three differences we keep. Tests came first.
-- **Changed:** the first red run did not include the dashboard tests, because they belong to `npm run test:deploy`. The assistant ran them there against the old file and the new one.
+- **Kept:** an unconfirmed violation now shows the TA the model's reason and the lines it suspected, and an answer whose lines do not match the code shows its reason (FAQ-09); the submit form says that the model does not decide the grade (FAQ-06); D29 lists three differences we keep. Tests came first.
+- **Changed:** the first red run did not include the dashboard tests, because they belong to `npm run test:deploy`. The assistant ran them there against the old file and the new one. The reason of a mismatched answer needed an edit to an older test that was not in the plan; the assistant asked first and Thiên Ân agreed.
 - **Rejected:** showing lines that do not match the code as evidence. A TA could take an invented line for a real one.
 - **By hand:** I wrote no code by hand. I approved the plan before any code.
