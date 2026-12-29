@@ -103,20 +103,25 @@ describe('review queue', () => {
     for (const id of unsampled) expect(listedIds).not.toContain(id);
   });
 
-  it('rejects a decision on an unsampled pass like an unknown proposal', async () => {
+  // Theo FAQ-10: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10
+  it('decides an unsampled pass, which stays out of the queue; an unknown proposal is refused', async () => {
     const stored = await database.db
       .select()
       .from(reviewProposals)
       .where(inArray(reviewProposals.submissionId, students));
     const unsampled = stored.find((row) => row.verdict === 'pass' && !row.sampled)!;
-    const unknown = await reviews.decide(TA, SEED.classes.sorting, randomUUID(), 'pass', []);
-    const result = await reviews.decide(TA, SEED.classes.sorting, unsampled.id, 'pass', []);
-    expect(result).toBe(unknown);
+    expect(await reviews.decide(TA, SEED.classes.sorting, randomUUID(), 'pass', [])).toBe(
+      'unavailable',
+    );
+    expect(await reviews.decide(TA, SEED.classes.sorting, unsampled.id, 'pass', [])).toEqual({
+      decision: 'pass',
+    });
     const [after] = await database.db
       .select()
       .from(reviewProposals)
       .where(eq(reviewProposals.id, unsampled.id));
-    expect(after).toMatchObject({ decision: null, revision: 0 });
+    expect(after).toMatchObject({ decision: 'pass', revision: 1, sampled: false });
+    expect((await listed()).map((row) => row.id)).not.toContain(unsampled.id);
   });
 
   it('still decides a sampled pass and a violation', async () => {
