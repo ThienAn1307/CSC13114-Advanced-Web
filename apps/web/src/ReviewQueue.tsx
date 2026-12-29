@@ -424,16 +424,21 @@ export function ReviewQueue({
   // Only the newest reload may change the screen: an older answer that arrives late (a slow poll
   // overtaken by the reload after a save, or one for a class the TA has left) is dropped.
   const latest = useRef(0);
+  // Refresh asked for a new order. Kept until a reload succeeds, which may not be the one it started.
+  const sortNext = useRef(false);
 
   const load = useCallback(
     async (sort = false) => {
       const sequence = ++latest.current;
+      if (sort) sortNext.current = true;
       try {
         const result = await request<Proposal[]>(url, token);
         if (sequence !== latest.current) return;
         if (!Array.isArray(result)) throw new Error('The review queue is not a list.');
+        const sorted = sortNext.current;
+        sortNext.current = false;
         setItems((current) =>
-          sort || !current.length ? waitingFirst(result) : inPlace(current, result),
+          sorted || !current.length ? waitingFirst(result) : inPlace(current, result),
         );
         setLoaded(true);
         setLoadError('');

@@ -154,7 +154,7 @@ The palette starts from the indigo and green one of the `ui-ux-pro-max` skill, w
 
 - **Action** (`--action`, hover `--action-hover`): primary buttons, the current page, the focus ring, and the mark on a chosen line of code.
 - **Header** (`--header`, text `--on-header`): the header band, the brand word on white, and the name of the current page or class.
-- **Brand mark** (`--brand-mark`): "TKOB" and the border of Sign out, on the header only.
+- **Brand mark** (`--brand-mark`): "TKOB", the border of Sign out and its focus ring, on the header only.
 - **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): secondary buttons, the selected class, a chosen line of code, a count next to a page name, and a submission that is not decided yet (Queued, Judging, Judged).
 
 ### Neutral
@@ -204,7 +204,7 @@ Flat. Cards sit on the pale ground and are separated by a 1px border and the cha
 
 **Shadow Vocabulary**
 
-- `0 12px 40px rgb(15 23 42 / 0.08)`: the sign-in sheet only, the one surface that stands alone on an empty page.
+- `0 12px 40px var(--shadow)`: the sign-in sheet only, the one surface that stands alone on an empty page.
 
 **The Flat Desk Rule.** Cards, lists and the review queue never cast shadows. A shadow is allowed only on a surface that floats with nothing around it.
 
@@ -221,7 +221,7 @@ Solid and compact, one weight (700) for every label.
 - **Primary:** Action with white text, 0.7rem by 1rem, 0.4rem radius; hover Action hover. Disabled buttons drop to 50% opacity with a not-allowed cursor.
 - **Secondary:** Soft with Soft ink; hover Soft hover. Used for actions that add or toggle within a form.
 - **Quiet:** transparent with a Brand mark border and white text; on hover it fills like a primary button. It exists only on the header (Sign out).
-- **Focus:** a 3px outline 2px outside the control, in Action.
+- **Focus:** a 3px outline 2px outside the control, in Action; on the header in Brand mark, because Action is too dark there.
 
 ### Class list
 

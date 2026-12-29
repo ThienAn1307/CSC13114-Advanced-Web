@@ -23,6 +23,7 @@
   --waiting-ink: #92400e;
   --error: #fee2e2;
   --error-ink: #991b1b;
+  --shadow: rgb(15 23 42 / 0.08);
   font-family: system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -65,7 +66,7 @@ main {
   background: var(--card);
   padding: 2.5rem;
   border-radius: 1rem;
-  box-shadow: 0 12px 40px rgb(15 23 42 / 0.08);
+  box-shadow: 0 12px 40px var(--shadow);
 }
 .login .brand {
   margin-bottom: 2.5rem;
@@ -239,6 +240,9 @@ a:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--action);
   outline-offset: 2px;
+}
+header button:focus-visible {
+  outline-color: var(--brand-mark);
 }
 .secondary {
   background: var(--soft);
