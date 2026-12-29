@@ -744,6 +744,7 @@ export function App() {
                       classId={classId}
                       token={session.token}
                       labs={labs}
+                      shown={page === 'review' && allSubmissions}
                     />
                   </div>
                   <div hidden={allSubmissions}>

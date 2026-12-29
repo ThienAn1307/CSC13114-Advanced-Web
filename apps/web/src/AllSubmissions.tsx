@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReviewItem, plural } from './ReviewQueue.js';
 import type { DecisionBody, LabRef, Proposal } from './ReviewQueue.js';
 import { request } from './api.js';
@@ -87,19 +87,26 @@ export function AllSubmissions({
   classId,
   token,
   labs,
+  shown,
 }: {
   classId: string;
   token: string;
   labs: LabRef[];
+  /** False while the TA looks at something else; coming back loads the lab again. */
+  shown: boolean;
 }) {
   const [labId, setLabId] = useState('');
   const [data, setData] = useState<LabReviews | null>(null);
   const [error, setError] = useState('');
   // Only the newest answer may change the screen; an older one may be for another lab.
   const latest = useRef(0);
+  // The lab on screen now, for a save that ends after the TA has changed the lab.
+  const chosen = useRef('');
   const lab = labs.find((item) => item.id === labId);
 
-  async function load(id: string) {
+  const load = useCallback(async () => {
+    const id = chosen.current;
+    if (!id) return;
     const sequence = ++latest.current;
     try {
       const result = await request<LabReviews>(`/v1/labs/${id}/reviews`, token);
@@ -109,19 +116,24 @@ export function AllSubmissions({
     } catch {
       if (sequence === latest.current) setError('Unable to load the submissions of this lab.');
     }
-  }
+  }, [token]);
+
+  useEffect(() => {
+    if (shown) void load();
+  }, [shown, load]);
 
   function choose(id: string) {
     latest.current += 1;
+    chosen.current = id;
     setLabId(id);
     setData(null);
     setError('');
-    if (id) void load(id);
+    void load();
   }
 
   async function save(id: string, body: DecisionBody) {
     await request(`/v1/classes/${classId}/reviews/${id}/decision`, token, body);
-    await load(labId);
+    await load();
   }
 
   return (
@@ -149,7 +161,7 @@ export function AllSubmissions({
       )}
       {lab && (
         <p>
-          <button type="button" className="secondary" onClick={() => void load(lab.id)}>
+          <button type="button" className="secondary" onClick={() => void load()}>
             Refresh
           </button>
         </p>
