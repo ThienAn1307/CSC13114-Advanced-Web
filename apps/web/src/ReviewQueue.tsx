@@ -177,6 +177,9 @@ function draftReason({ verdict, reason, decidedBy, history = [] }: Proposal): st
   return kept > 0 ? cut(kept) : '';
 }
 
+/** The line a typed value names, or NaN: `5.0` and `1e1` are numbers to JavaScript, not here. */
+const lineOf = (value: string) => (/^\d+$/.test(value) ? Number(value) : NaN);
+
 function ReviewItem({
   proposal,
   save,
@@ -210,8 +213,8 @@ function ReviewItem({
     if (decision === 'violation' && values.length === 0)
       return 'A violation needs at least one source line.';
     const wrong = values.find((value) => {
-      const line = Number(value);
-      return !/^\d+$/.test(value) || !Number.isSafeInteger(line) || line < 1 || line > lines.length;
+      const line = lineOf(value);
+      return !Number.isSafeInteger(line) || line < 1 || line > lines.length;
     });
     return wrong === undefined
       ? ''
@@ -219,7 +222,7 @@ function ReviewItem({
   }
 
   function toggleLine(line: number) {
-    const rest = typedLines.filter((value) => Number(value) !== line);
+    const rest = typedLines.filter((value) => lineOf(value) !== line);
     if (rest.length === typedLines.length) rest.push(String(line));
     setLineNumbers(rest.sort((a, b) => Number(a) - Number(b)).join(', '));
   }
@@ -315,7 +318,7 @@ function ReviewItem({
           <strong>Submission source</strong>
           <SourceLines
             lines={lines}
-            selected={new Set(typedLines.map(Number))}
+            selected={new Set(typedLines.map(lineOf))}
             onToggle={toggleLine}
           />
           <small>Click a line to add it as evidence, or to remove it.</small>
