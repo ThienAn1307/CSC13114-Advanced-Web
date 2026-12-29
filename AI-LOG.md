@@ -280,3 +280,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the review found that no test covered the cap the dashboard shows for a lab with its own lower one, so one was added before the code was committed (026d227). The draft of D28 also said "200 calls out of the 160", which compares a cap over a lab's whole life with a cap per 24 hours; that sentence is gone.
 - **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
 - **By hand:** (Thiên Ân writes this line before the merge)
+
+## 2026-12-29: A failed check no longer gives full marks (Thiên Ân)
+
+- **Tool:** Claude Code, two sessions, with a `code-reviewer` subagent
+- **Asked for:** compare the app with every entry of the product owner's FAQ, then plan and build the fixes. Thiên Ân approved the plan before any code.
+- **Kept:** the audit found that a check job that failed three times left nothing in the TA's queue, against FAQ-12 and our own contract. The assistant reproduced it on a local copy: with a banned name on 100 lines Publish was blocked, on 101 lines it went through and the student got 10 out of 10. Red tests first (c88c51d), then the fix.
+- **Changed:** the review found that the first draft let one lost job that cannot be stored stop every other check. That became a red test before the fix was committed; healthy jobs are now claimed first.
+- **Rejected:** cutting the evidence inside `storeProposals`, because an older test requires that function to refuse 101 lines. Also counting old failed jobs in Publish: a lab with one would stay blocked with nothing in the queue to decide.
+- **By hand:** (Thiên Ân writes this line before the merge)
