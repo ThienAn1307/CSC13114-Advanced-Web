@@ -8,6 +8,7 @@ import { ReviewQueue } from './ReviewQueue.js';
 import { SubmissionResults } from './SubmissionResults.js';
 import { VersionFooter } from './VersionFooter.js';
 import { ApiError, request } from './api.js';
+import { PAGES, usePage } from './pages.js';
 import { observeUnauthorized, saveSession, storedSession } from './session.js';
 import type { Session } from './session.js';
 import './style.css';
@@ -57,6 +58,19 @@ function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   );
 }
 
+/** The number next to a page's name. A screen reader also hears what is counted. */
+function WaitingCount({ count = 0, word = '' }: { count?: number; word?: string }) {
+  if (!count) return null;
+  return (
+    <>
+      {' '}
+      <span className="count">
+        {count} <span className="visually-hidden">{word}</span>
+      </span>
+    </>
+  );
+}
+
 function latestSubmission(submissions: Submission[], labId: string): Submission | undefined {
   return submissions.reduce<Submission | undefined>((latest, submission) => {
     if (submission.labId !== labId) return latest;
@@ -68,6 +82,11 @@ function latestSubmission(submissions: Submission[], labId: string): Submission 
       return submission;
     return latest;
   }, undefined);
+}
+
+function isOpen(lab: Lab): boolean {
+  const now = Date.now();
+  return Date.parse(lab.opensAt) <= now && now <= Date.parse(lab.deadlineAt);
 }
 
 function fields(event: FormEvent<HTMLFormElement>): FormData {
@@ -95,6 +114,10 @@ export function App() {
   const [pollError, setPollError] = useState('');
   const [labs, setLabs] = useState<Lab[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const page = usePage(session?.role);
+  /** Verdicts without a TA decision, per lab id. */
+  const [waiting, setWaiting] = useState<Record<string, number>>({});
+  const [pendingAppeals, setPendingAppeals] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
 
@@ -366,8 +389,13 @@ export function App() {
     });
   }
 
+  const reviews = {
+    count: Object.values(waiting).reduce((sum, count) => sum + count, 0),
+    word: 'not reviewed',
+  };
+  const appeals = { count: pendingAppeals, word: 'pending' };
   const classList = (
-    <section className="card">
+    <section className={session.role === 'admin' ? 'card' : 'classes'}>
       <h2>Classes</h2>
       {classes.length === 0 ? (
         <p>No classes yet.</p>
@@ -412,11 +440,18 @@ export function App() {
       )}
     </section>
   );
+  const selectClass = (
+    <section className="card">
+      <h2>Select a class</h2>
+      <p>Choose a class to see its available actions.</p>
+    </section>
+  );
   const labCard = (
     <section className="card">
       <h2>{classes.find((item) => item.id === classId)?.name}</h2>
       {session.role !== 'admin' && (
         <>
+          {session.role === 'ta' && <LabForm onSubmit={createLab} />}
           <h3>Labs</h3>
           {labs.length === 0 ? (
             <p>No labs in this class.</p>
@@ -427,7 +462,14 @@ export function App() {
                 return (
                   <li key={lab.id}>
                     <strong>{lab.title}</strong>
-                    <span>Closes {new Date(lab.deadlineAt).toLocaleString()}</span>
+                    {isOpen(lab) && <span className="tag">Open</span>}
+                    {waiting[lab.id] && (
+                      <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
+                    )}
+                    <span>
+                      {Date.parse(lab.deadlineAt) < Date.now() ? 'Closed' : 'Closes'}{' '}
+                      {new Date(lab.deadlineAt).toLocaleString()}
+                    </span>
                     {lab.statement && <p className="preformatted">{lab.statement}</p>}
                     {lab.constraints && (
                       <ul>
@@ -495,7 +537,6 @@ export function App() {
           )}
         </>
       )}
-      {session.role === 'ta' && <LabForm onSubmit={createLab} />}
     </section>
   );
   const memberCard = (
@@ -622,17 +663,30 @@ export function App() {
         </div>
       </header>
       <main>
-        <div className="intro">
-          <p className="eyebrow">{session.email}</p>
-          <h1>
-            {session.role === 'admin'
-              ? 'Administration'
-              : session.role === 'ta'
-                ? 'Teaching workspace'
-                : 'My labs'}
-          </h1>
-          <p>Classes, labs and submissions in one place.</p>
-        </div>
+        {session.role === 'admin' ? (
+          <div className="intro">
+            <p className="eyebrow">{session.email}</p>
+            <h1>Administration</h1>
+            <p>Classes, labs and submissions in one place.</p>
+          </div>
+        ) : (
+          <>
+            <div className="workspace-head">
+              <h1>{session.role === 'ta' ? 'Teaching workspace' : 'My labs'}</h1>
+              {classList}
+            </div>
+            <nav className="pages" aria-label="Pages">
+              {PAGES[session.role].map(({ id, title }) => (
+                <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>
+                  {title}
+                  <WaitingCount
+                    {...(id === 'review' ? reviews : id === 'appeals' ? appeals : {})}
+                  />
+                </a>
+              ))}
+            </nav>
+          </>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -643,30 +697,55 @@ export function App() {
             {notice}
           </p>
         )}
-        <div className="layout">
-          {classList}
-          <div className="stack">
-            {!classId ? (
-              <section className="card">
-                <h2>Select a class</h2>
-                <p>Choose a class to see its available actions.</p>
-              </section>
-            ) : (
-              <>
-                {labCard}
-                {session.role === 'ta' && (
-                  <>
-                    <TaAppeals classId={classId} token={session.token} />
-                    <ReviewQueue classId={classId} token={session.token} labs={labs} />
-                  </>
-                )}
-                {session.role !== 'student' && memberCard}
+        {session.role === 'admin' ? (
+          <div className="layout">
+            {classList}
+            <div className="stack">
+              {classId ? (
+                <>
+                  {labCard}
+                  {memberCard}
+                </>
+              ) : (
+                selectClass
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            {!classId && page !== 'submissions' && selectClass}
+            {classId && (
+              <div className="stack" hidden={page !== 'labs'}>
                 {session.role === 'student' && submitCard}
+                {labCard}
+              </div>
+            )}
+            {/* Hidden, not removed: a decision being typed survives a visit to another page. */}
+            {classId && session.role === 'ta' && (
+              <>
+                <div hidden={page !== 'review'}>
+                  <ReviewQueue
+                    classId={classId}
+                    token={session.token}
+                    labs={labs}
+                    onWaiting={setWaiting}
+                  />
+                </div>
+                <div hidden={page !== 'appeals'}>
+                  <TaAppeals
+                    classId={classId}
+                    token={session.token}
+                    onPending={setPendingAppeals}
+                  />
+                </div>
+                <div hidden={page !== 'students'}>{memberCard}</div>
               </>
             )}
-            {session.role === 'student' && submissionsCard}
-          </div>
-        </div>
+            {session.role === 'student' && (
+              <div hidden={page !== 'submissions'}>{submissionsCard}</div>
+            )}
+          </>
+        )}
       </main>
       <VersionFooter />
     </>

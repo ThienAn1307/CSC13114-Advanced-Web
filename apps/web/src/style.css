@@ -78,6 +78,82 @@ p {
   gap: 1.25rem;
   align-items: start;
 }
+/* An author `display`, such as the grid of .stack, would show a hidden page again. */
+[hidden] {
+  display: none !important;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.workspace-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.classes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.classes h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #354941;
+}
+.classes p {
+  margin: 0;
+}
+.classes .class-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+.classes .class-list li + li {
+  margin-top: 0;
+}
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+  margin: 1rem 0 1.25rem;
+}
+.pages a {
+  padding: 0.6rem 0.1rem;
+  border-bottom: 3px solid transparent;
+  color: #61716c;
+  font-weight: 500;
+  text-decoration: none;
+}
+.pages a:hover {
+  color: #123f39;
+  border-color: #7f978b;
+}
+.pages a[aria-current] {
+  color: #123f39;
+  border-color: #176a53;
+  font-weight: 700;
+}
+.count {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: #e7f2ed;
+  color: #175641;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+[aria-current] .count {
+  background: #176a53;
+  color: white;
+}
 .card {
   background: white;
   border: 1px solid #e0e8e4;
@@ -130,7 +206,9 @@ button:disabled {
 button:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
-select:focus-visible {
+select:focus-visible,
+a:focus-visible,
+summary:focus-visible {
   outline: 3px solid #176a53;
   outline-offset: 2px;
 }
@@ -190,6 +268,19 @@ pre {
   color: #687b72;
   overflow-wrap: anywhere;
 }
+.labs .tag {
+  display: inline-block;
+  margin: 0 0 0 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: #e2f5e9;
+  color: #205d43;
+  font-weight: 600;
+}
+.labs .waiting {
+  background: #fff0ef;
+  color: #812c2c;
+}
 .class-list small {
   color: #5b6d65;
 }
@@ -222,6 +313,9 @@ pre {
   }
   .login {
     margin: 3rem 1rem;
+  }
+  .pages {
+    gap: 0 0.9rem;
   }
 }
 footer.version {

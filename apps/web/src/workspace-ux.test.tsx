@@ -9,6 +9,7 @@ import type { Role } from './session.js';
 afterEach(() => {
   cleanup();
   window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
@@ -66,6 +67,7 @@ it('a failed poll followed by a successful one clears the error', async () => {
 });
 
 it('the status reads "Compile error", not CE', async () => {
+  window.history.replaceState(null, '', '/#submissions');
   openWorkspace('student', (url) =>
     url === '/v1/submissions' ? Promise.resolve(reply([attempt])) : undefined,
   );

@@ -146,12 +146,14 @@ function StudentForm({ token, submissionId, constraintId, appeal, onChange }: St
 interface TaProps {
   token: string;
   classId: string;
+  /** Hears how many appeals are pending. Must keep its identity. */
+  onPending?: (count: number) => void;
 }
 export function TaAppeals(props: TaProps) {
   return <Queue key={props.classId} {...props} />;
 }
 
-function Queue({ token, classId }: TaProps) {
+function Queue({ token, classId, onPending }: TaProps) {
   const [rows, setRows] = useState<AppealRow[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -189,6 +191,12 @@ function Queue({ token, classId }: TaProps) {
     };
   }, [classId, token, revision]);
 
+  const pending = rows.filter((row) => row.status === 'pending').length;
+  useEffect(() => {
+    onPending?.(pending);
+    return () => onPending?.(0);
+  }, [pending, onPending]);
+
   async function decide(appealId: string, action: Action, reason: string) {
     if (loading || saving || !reason.trim()) return;
     setSaving(true);
@@ -207,7 +215,7 @@ function Queue({ token, classId }: TaProps) {
 
   return (
     <section className="card" aria-busy={loading}>
-      <h2>Appeals ({rows.filter((row) => row.status === 'pending').length} pending)</h2>
+      <h2>Appeals ({pending} pending)</h2>
       <button
         className="secondary"
         type="button"
