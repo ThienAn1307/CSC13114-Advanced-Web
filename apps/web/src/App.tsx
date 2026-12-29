@@ -41,6 +41,12 @@ const submissionLabels: Record<string, string> = {
   MLE: 'Memory limit exceeded',
 };
 
+/** The colour next to the words above: green is accepted, red is wrong, the rest is not decided. */
+function statusTone(status: string): string {
+  if (status === 'AC') return '';
+  return ['WA', 'CE', 'RE', 'TLE', 'MLE', 'failed'].includes(status) ? 'wrong' : 'neutral';
+}
+
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   return (
     <>
@@ -629,7 +635,9 @@ export function App() {
         <ul className="labs">
           {submissions.map((submission) => (
             <li key={submission.id}>
-              <strong>{submissionLabels[submission.status] ?? 'Status unavailable'}</strong>
+              <strong className={`tag ${statusTone(submission.status)}`}>
+                {submissionLabels[submission.status] ?? 'Status unavailable'}
+              </strong>
               <span>{labs.find((lab) => lab.id === submission.labId)?.title ?? 'Lab'}</span>
               {latestSubmission(submissions, submission.labId)?.id === submission.id && (
                 <small>Latest submission</small>

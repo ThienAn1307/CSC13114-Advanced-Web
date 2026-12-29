@@ -264,7 +264,9 @@ function ReviewItem({
       <h3>
         {proposal.labTitle}: {proposal.constraint}
       </h3>
-      <p className="review-status">{proposal.decision ? 'Reviewed' : 'Not reviewed'}</p>
+      <p className={proposal.decision ? 'review-status' : 'review-status waiting'}>
+        {proposal.decision ? 'Reviewed' : 'Not reviewed'}
+      </p>
       <p>
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
       </p>
