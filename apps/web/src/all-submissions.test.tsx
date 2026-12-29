@@ -184,3 +184,36 @@ it('a decision being typed survives a look at the queue', async () => {
   expect(screen.getByLabelText('Lab').closest('[hidden]')).toBeNull();
   expect(screen.getByDisplayValue('Half a sentence')).toBeTruthy();
 });
+
+it('a save that ends after the TA has changed the lab does not bring the old lab back', async () => {
+  await open();
+  await choose('lab-1');
+  const an = row('An');
+  fireEvent.change(an.getByLabelText('Decision'), { target: { value: 'pass' } });
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  let saved!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementation((input, init) =>
+    init?.method === 'POST' ? new Promise((resolve) => (saved = resolve)) : answer(input, init),
+  );
+  fireEvent.click(an.getByRole('button', { name: 'Save decision' }));
+  await choose('lab-2');
+  saved(Response.json({ decision: 'pass' }));
+  await flush();
+  expect(screen.getByText('Dung')).toBeTruthy();
+  expect(screen.queryByText('Binh')).toBeNull();
+});
+
+it('coming back from the queue shows what changed there, and keeps what is typed', async () => {
+  await open();
+  await choose('lab-1');
+  const text = { target: { value: 'Half a sentence' } };
+  fireEvent.change(row('An').getByLabelText('Reason for the student'), text);
+  fireEvent.click(screen.getByRole('button', { name: 'Review queue' }));
+  labs['lab-1'] = reply('2026-12-29T00:00:00.000Z', [
+    submission('An', 'AC', [verdict('p1', false)]),
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'All submissions' }));
+  await flush();
+  expect(screen.getByText('Lab published: decisions are final.')).toBeTruthy();
+  expect(screen.getByDisplayValue('Half a sentence')).toBeTruthy();
+});
