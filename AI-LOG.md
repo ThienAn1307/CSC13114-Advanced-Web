@@ -288,7 +288,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** contract version 3 and D18 in their own commit, red tests, then the code. The TA writes the reason, and the box starts with the reason of a proposed violation. The assistant then went through it in the browser on a local copy, as the TA and as the student.
 - **Changed:** the review of the draft found that line breaks in a reason were lost on the student's page, that a long reason of the model was cut into a sentence with another meaning, and that the decision history did not show reasons. Tests first again, then the fix.
 - **Rejected:** showing the proposal's own reason to the student. An `unsure` has none, a TA may decide `violation` for another reason, and D18 keeps the model's words away from the student.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I approved the plan, which named the contract change and the older tests to edit, before any code.
 
 ## 2026-12-29: The workspace is split into pages (Thiên Ân)
 
@@ -297,7 +297,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** one address per page without a router library; hidden pages stay mounted, so a decision being typed is kept; the administrator's screen as it was. Red tests came first, and the code moved in two commits that change no behaviour.
 - **Changed:** a test found that a screen reader would hear "1not reviewed". The review of the draft found that a list that could not load looked like no work, that the count of appeals went stale, that wide buttons shrank for the administrator, and that "Open" was wrong for a student once a lab is published early. All four are fixed, three of them with a red test first.
 - **Rejected:** the skill's first palette, dark with a green action, because green would mean both "act" and "accepted"; and its web fonts, because the system font needs no download.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I said that one long page was hard to use, asked for a Figma prototype before any code, and approved the pages after it.
 
 ## 2026-12-29: Indigo colours, and waiting verdicts first (Thiên Ân)
 
@@ -306,4 +306,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** one meaning for each hue, every colour a named variable, and a test that computes the contrast of each pair. The queue sorts on opening the page or on Refresh, so nothing moves while a TA works. Red tests came first for both.
 - **Changed:** some shades of the skill's palette, and amber for a verdict that waits, which was red like an error. The review found that a background reload could cancel the sort of Refresh, that the focus ring of Sign out was hard to see on the header, and that some lines of `DESIGN.md` were not true. All are fixed. Phú Dinh's review of the pull requests then found that Tab went to the last line of the code when no line was chosen, and that "Open" and "Could not be judged" had the colours of a result. Those are fixed too, with red tests first.
 - **Rejected:** sorting on every reload, because a card would jump away right after a TA saves it.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I asked for new colours, chose indigo out of three palettes, and agreed to the queue order that the assistant proposed.
