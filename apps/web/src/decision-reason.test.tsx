@@ -97,6 +97,48 @@ it('cuts a long list of lines to whole entries and says how many are left out', 
   expect(posts()).toHaveLength(1);
 });
 
+it('cuts a long reason of the model at a word, with no count of entries', async () => {
+  const { reason } = await openCard({
+    ...violation,
+    decidedBy: 'model',
+    reason: `The loop is missing; ${'word 😀'.repeat(200)}`,
+  });
+  expect(reason.value.length).toBeLessThanOrEqual(1000);
+  expect(reason.value).toMatch(/^The loop is missing; word .*word…$/u);
+});
+
+const saved = (reason: string | null, decision = 'violation') => ({
+  reviewerId: 'ta-1',
+  previousDecision: null,
+  decision,
+  reason,
+  recordedAt: '2026-12-29T00:00:00.000Z',
+});
+
+it('shows the reason of each decision in the history, and starts with the latest', async () => {
+  const { reason } = await openCard({
+    ...violation,
+    decision: 'violation',
+    history: [saved('First words.'), saved(null, 'pass'), saved('Second words.')],
+  });
+  const entries = screen.getByText('Decision history').parentElement!.querySelectorAll('li');
+  expect([...entries].map((entry) => entry.querySelector('p')?.textContent)).toEqual([
+    'First words.',
+    undefined,
+    'Second words.',
+  ]);
+  expect(reason.value).toBe('Second words.');
+});
+
+it('keeps what the TA is typing when the queue reloads', async () => {
+  const { reason } = await openCard(violation);
+  fireEvent.change(reason, { target: { value: 'Half a sen' } });
+  stub([{ ...violation, decision: 'violation', history: [saved('Another TA wrote this.')] }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByText('Another TA wrote this.')).toBeTruthy();
+  expect(reason.value).toBe('Half a sen');
+});
+
 it('starts with the reason saved earlier when the queue is opened again', async () => {
   const { reason } = await openCard({
     ...violation,
@@ -137,5 +179,6 @@ it.each([
     ],
   });
   render(<LabResult labId="lab-1" token="test-token" hasSubmission />);
-  expect(await screen.findByText(text)).toBeTruthy();
+  // `preformatted` keeps the line breaks of the TA.
+  expect((await screen.findByText(text)).className).toBe('preformatted');
 });
