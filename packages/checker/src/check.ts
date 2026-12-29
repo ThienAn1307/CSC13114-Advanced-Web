@@ -189,7 +189,12 @@ export async function check(input: CheckInput, options: CheckOptions): Promise<C
         confirmed
           ? first.verdict
           : changedMind
-            ? unsure(constraint.id, 'unconfirmed')
+            ? {
+                ...unsure(constraint.id, 'unconfirmed'),
+                // The TA decides, so the TA sees what the first answer suspected (FAQ-09).
+                evidence: first.verdict.evidence,
+                reason: first.verdict.reason,
+              }
             : second.verdict,
       );
     }
