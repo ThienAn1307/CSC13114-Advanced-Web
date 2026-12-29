@@ -366,6 +366,138 @@ export function App() {
     });
   }
 
+  const classList = (
+    <section className="card">
+      <h2>Classes</h2>
+      {classes.length === 0 ? (
+        <p>No classes yet.</p>
+      ) : (
+        <ul className="class-list">
+          {classes.map((item) => (
+            <li key={item.id}>
+              <button
+                className={classId === item.id ? 'selected' : 'class-button'}
+                aria-pressed={classId === item.id}
+                onClick={() => {
+                  if (classId === item.id) setLabReload((current) => current + 1);
+                  else {
+                    setLabs([]);
+                    setClassId(item.id);
+                  }
+                }}
+              >
+                {item.code}
+                <small>{item.name}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {session.role === 'admin' && (
+        <form className="stack" onSubmit={createClass}>
+          <h3>New class</h3>
+          <label>
+            Class code
+            <input name="code" required maxLength={100} />
+          </label>
+          <label>
+            Name
+            <input name="name" required maxLength={200} />
+          </label>
+          <button disabled={feedback.createClass?.pending}>
+            {feedback.createClass?.pending ? 'Saving…' : 'Create class'}
+          </button>
+          <ActionFeedback feedback={feedback.createClass} />
+        </form>
+      )}
+    </section>
+  );
+  const labCard = (
+    <section className="card">
+      <h2>{classes.find((item) => item.id === classId)?.name}</h2>
+      {session.role !== 'admin' && (
+        <>
+          <h3>Labs</h3>
+          {labs.length === 0 ? (
+            <p>No labs in this class.</p>
+          ) : (
+            <ul className="labs">
+              {labs.map((lab) => {
+                const latest = latestSubmission(submissions, lab.id);
+                return (
+                  <li key={lab.id}>
+                    <strong>{lab.title}</strong>
+                    <span>Closes {new Date(lab.deadlineAt).toLocaleString()}</span>
+                    {lab.statement && <p className="preformatted">{lab.statement}</p>}
+                    {lab.constraints && (
+                      <ul>
+                        {lab.constraints.map((constraint) => (
+                          <li key={constraint.id}>
+                            {constraint.text} · {constraint.deduction}{' '}
+                            {constraint.deduction === 1 ? 'point' : 'points'}{' '}
+                            <ConstraintKind text={constraint.text} />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {session.role === 'student' && (
+                      <LabResult
+                        labId={lab.id}
+                        token={session.token}
+                        hasSubmission={!!latest}
+                        prePublish={
+                          latest &&
+                          (lab.constraints?.length ?? 0) > 0 && (
+                            <ul aria-label="Request an appeal">
+                              {lab.constraints?.map((constraint) => (
+                                <li key={constraint.id}>
+                                  <strong>{constraint.text}</strong>
+                                  <StudentAppeal
+                                    token={session.token}
+                                    submissionId={latest.id}
+                                    constraintId={constraint.id}
+                                    appeal={null}
+                                  />
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        }
+                        renderAppeal={(result, constraint) =>
+                          result.submissionId ? (
+                            <StudentAppeal
+                              token={session.token}
+                              submissionId={result.submissionId}
+                              constraintId={constraint.constraintId}
+                              appeal={constraint.appeal}
+                            />
+                          ) : null
+                        }
+                      />
+                    )}
+                    {session.role === 'ta' && lab.testCases && (
+                      <details>
+                        <summary>Test cases ({lab.testCases.length})</summary>
+                        {lab.testCases.map((testCase, index) => (
+                          <div key={index}>
+                            <p>Input</p>
+                            <pre>{testCase.input}</pre>
+                            <p>Expected output</p>
+                            <pre>{testCase.expectedOutput}</pre>
+                          </div>
+                        ))}
+                      </details>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+      {session.role === 'ta' && <LabForm onSubmit={createLab} />}
+    </section>
+  );
   const memberCard = (
     <section className="card">
       <h2>Add {session.role === 'admin' ? 'a TA' : 'a student'}</h2>
@@ -512,50 +644,7 @@ export function App() {
           </p>
         )}
         <div className="layout">
-          <section className="card">
-            <h2>Classes</h2>
-            {classes.length === 0 ? (
-              <p>No classes yet.</p>
-            ) : (
-              <ul className="class-list">
-                {classes.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      className={classId === item.id ? 'selected' : 'class-button'}
-                      aria-pressed={classId === item.id}
-                      onClick={() => {
-                        if (classId === item.id) setLabReload((current) => current + 1);
-                        else {
-                          setLabs([]);
-                          setClassId(item.id);
-                        }
-                      }}
-                    >
-                      {item.code}
-                      <small>{item.name}</small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {session.role === 'admin' && (
-              <form className="stack" onSubmit={createClass}>
-                <h3>New class</h3>
-                <label>
-                  Class code
-                  <input name="code" required maxLength={100} />
-                </label>
-                <label>
-                  Name
-                  <input name="name" required maxLength={200} />
-                </label>
-                <button disabled={feedback.createClass?.pending}>
-                  {feedback.createClass?.pending ? 'Saving…' : 'Create class'}
-                </button>
-                <ActionFeedback feedback={feedback.createClass} />
-              </form>
-            )}
-          </section>
+          {classList}
           <div className="stack">
             {!classId ? (
               <section className="card">
@@ -564,90 +653,7 @@ export function App() {
               </section>
             ) : (
               <>
-                <section className="card">
-                  <h2>{classes.find((item) => item.id === classId)?.name}</h2>
-                  {session.role !== 'admin' && (
-                    <>
-                      <h3>Labs</h3>
-                      {labs.length === 0 ? (
-                        <p>No labs in this class.</p>
-                      ) : (
-                        <ul className="labs">
-                          {labs.map((lab) => {
-                            const latest = latestSubmission(submissions, lab.id);
-                            return (
-                              <li key={lab.id}>
-                                <strong>{lab.title}</strong>
-                                <span>Closes {new Date(lab.deadlineAt).toLocaleString()}</span>
-                                {lab.statement && <p className="preformatted">{lab.statement}</p>}
-                                {lab.constraints && (
-                                  <ul>
-                                    {lab.constraints.map((constraint) => (
-                                      <li key={constraint.id}>
-                                        {constraint.text} · {constraint.deduction}{' '}
-                                        {constraint.deduction === 1 ? 'point' : 'points'}{' '}
-                                        <ConstraintKind text={constraint.text} />
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                                {session.role === 'student' && (
-                                  <LabResult
-                                    labId={lab.id}
-                                    token={session.token}
-                                    hasSubmission={!!latest}
-                                    prePublish={
-                                      latest &&
-                                      (lab.constraints?.length ?? 0) > 0 && (
-                                        <ul aria-label="Request an appeal">
-                                          {lab.constraints?.map((constraint) => (
-                                            <li key={constraint.id}>
-                                              <strong>{constraint.text}</strong>
-                                              <StudentAppeal
-                                                token={session.token}
-                                                submissionId={latest.id}
-                                                constraintId={constraint.id}
-                                                appeal={null}
-                                              />
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      )
-                                    }
-                                    renderAppeal={(result, constraint) =>
-                                      result.submissionId ? (
-                                        <StudentAppeal
-                                          token={session.token}
-                                          submissionId={result.submissionId}
-                                          constraintId={constraint.constraintId}
-                                          appeal={constraint.appeal}
-                                        />
-                                      ) : null
-                                    }
-                                  />
-                                )}
-                                {session.role === 'ta' && lab.testCases && (
-                                  <details>
-                                    <summary>Test cases ({lab.testCases.length})</summary>
-                                    {lab.testCases.map((testCase, index) => (
-                                      <div key={index}>
-                                        <p>Input</p>
-                                        <pre>{testCase.input}</pre>
-                                        <p>Expected output</p>
-                                        <pre>{testCase.expectedOutput}</pre>
-                                      </div>
-                                    ))}
-                                  </details>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </>
-                  )}
-                  {session.role === 'ta' && <LabForm onSubmit={createLab} />}
-                </section>
+                {labCard}
                 {session.role === 'ta' && (
                   <>
                     <TaAppeals classId={classId} token={session.token} />
