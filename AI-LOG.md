@@ -288,4 +288,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** contract version 3 and D18 in their own commit, red tests, then the code. The TA writes the reason, and the box starts with the reason of a proposed violation. The assistant then went through it in the browser on a local copy, as the TA and as the student.
 - **Changed:** the review of the draft found that line breaks in a reason were lost on the student's page, that a long reason of the model was cut into a sentence with another meaning, and that the decision history did not show reasons. Tests first again, then the fix.
 - **Rejected:** showing the proposal's own reason to the student. An `unsure` has none, a TA may decide `violation` for another reason, and D18 keeps the model's words away from the student.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I approved the plan, which named the contract change and the older tests to edit, before any code.
