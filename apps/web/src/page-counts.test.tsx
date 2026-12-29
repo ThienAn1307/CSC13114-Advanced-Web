@@ -41,8 +41,9 @@ async function open(role: 'ta' | 'student' = 'ta') {
     '/v1/classes/class-1/labs': () => Response.json([lab]),
     '/v1/classes/class-1/reviews': () => reviews(),
     '/v1/classes/class-1/appeals': () => appeals(),
-    '/v1/submissions': () => Response.json(submissions),
+    '/v1/submissions': () => Response.json([]),
   };
+  if (submissions.length) routes['/v1/submissions'] = () => Response.json(submissions);
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((input) => {
