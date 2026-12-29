@@ -186,6 +186,7 @@ export class PostgresReviewQueue {
             reviewerId: reviewDecisionEvents.reviewerId,
             previousDecision: reviewDecisionEvents.previousDecision,
             decision: reviewDecisionEvents.decision,
+            reason: reviewDecisionEvents.reason,
             evidence: reviewDecisionEvents.evidence,
             recordedAt: reviewDecisionEvents.recordedAt,
           })
@@ -207,6 +208,7 @@ export class PostgresReviewQueue {
           reviewerId: event.reviewerId,
           previousDecision: event.previousDecision,
           decision: event.decision,
+          reason: event.reason,
           evidence: event.evidence,
           recordedAt: event.recordedAt,
         })),
@@ -219,6 +221,8 @@ export class PostgresReviewQueue {
     proposalId: string,
     decision: 'pass' | 'violation',
     evidence: Evidence[],
+    /** The TA's own words; the student reads those of a violation after Publish (D18). */
+    reason: string | null = null,
   ): Promise<'unavailable' | 'invalid' | 'published' | { decision: 'pass' | 'violation' }> {
     if (principal.role !== 'ta') return 'unavailable';
     if (decision !== 'pass' && decision !== 'violation') return 'invalid';
@@ -298,6 +302,7 @@ export class PostgresReviewQueue {
         reviewerId: principal.id,
         previousDecision: proposal.previousDecision,
         decision,
+        reason,
         revision,
         evidence: cleanEvidence,
         recordedAt: reviewedAt,

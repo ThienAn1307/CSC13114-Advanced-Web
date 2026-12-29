@@ -38,8 +38,16 @@ interface Proposal {
     reviewerId: string;
     previousDecision: string | null;
     decision: string;
+    reason?: string | null;
     recordedAt: string;
   }[];
+}
+
+/** The body of POST /v1/classes/{classId}/reviews/{proposalId}/decision. */
+interface DecisionBody {
+  decision: 'pass' | 'violation';
+  evidence: Evidence[];
+  reason?: string;
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -144,6 +152,30 @@ const UNSURE_WORDS: Record<string, string> = {
     'the model said pass, but a comment, string or name in the code talks to the grader',
 };
 
+/** The server's limit (docs/contract/get-lab-result.md). */
+const MAX_REASON_LENGTH = 1000;
+
+/**
+ * The first text of the reason box: what the TA saved before, else the reason of a proposed
+ * violation. A `pass` or an `unsure` gives nothing, because its reason may say the opposite (D18).
+ */
+function draftReason({ verdict, reason, decidedBy, history = [] }: Proposal): string {
+  const saved = history.filter((entry) => entry.decision === 'violation').at(-1)?.reason;
+  if (saved) return saved;
+  if (verdict !== 'violation' || !reason) return '';
+  if (reason.length <= MAX_REASON_LENGTH) return reason;
+  // Whole words only, so half of a surrogate pair never reaches the server, which refuses it.
+  if (decidedBy !== 'hard-rule')
+    return `${reason.slice(0, MAX_REASON_LENGTH - 1).replace(/\s*\S*$/, '')}…`;
+  // A hard rule lists every line it found, joined by '; ': keep whole entries.
+  const entries = reason.split('; ');
+  const cut = (kept: number) =>
+    `${entries.slice(0, kept).join('; ')}; and ${entries.length - kept} more.`;
+  let kept = entries.length - 1;
+  while (kept > 0 && cut(kept).length > MAX_REASON_LENGTH) kept--;
+  return kept > 0 ? cut(kept) : '';
+}
+
 function ReviewItem({
   proposal,
   save,
@@ -151,7 +183,7 @@ function ReviewItem({
 }: {
   proposal: Proposal;
   /** Saves the decision and reloads the queue; throws when the server refuses. */
-  save: (id: string, decision: 'pass' | 'violation', evidence: Evidence[]) => Promise<void>;
+  save: (id: string, body: DecisionBody) => Promise<void>;
   locked: boolean;
 }) {
   const [decision, setDecision] = useState('');
@@ -159,11 +191,14 @@ function ReviewItem({
     proposal.evidence.map((item) => item.line).join(', '),
   );
   const [lineError, setLineError] = useState('');
+  const [reason, setReason] = useState(() => draftReason(proposal));
+  const [reasonError, setReasonError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const lines = proposal.source.split('\n');
   const lineErrorId = `line-error-${proposal.id}`;
+  const reasonErrorId = `reason-error-${proposal.id}`;
 
   /** The first problem with the typed line numbers, in words, or '' when they are fine. */
   function lineProblem(values: string[]): string {
@@ -187,17 +222,22 @@ function ReviewItem({
         ? lineNumbers.split(',').map((value) => value.trim())
         : [];
     const problem = lineProblem(values);
+    const missingReason = decision === 'violation' && !reason.trim();
     setLineError(problem);
+    setReasonError(missingReason ? 'A violation needs a reason. The student reads it.' : '');
     setError('');
     setNotice('');
-    if (problem) return;
+    if (problem || missingReason) return;
     setSaving(true);
     try {
-      await save(
-        proposal.id,
+      await save(proposal.id, {
         decision,
-        values.map(Number).map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
-      );
+        evidence: values
+          .map(Number)
+          .map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
+        // The student never reads the reason of a pass, and the draft argues for a violation.
+        ...(decision === 'violation' && { reason: reason.trim() }),
+      });
       setNotice('Decision saved.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save the decision.');
@@ -256,6 +296,7 @@ function ReviewItem({
               <li key={index}>
                 {entry.previousDecision ?? 'unreviewed'} → {entry.decision} · {entry.reviewerId} ·{' '}
                 {new Date(entry.recordedAt).toLocaleString()}
+                {entry.reason && <p className="preformatted">{entry.reason}</p>}
               </li>
             ))}
           </ul>
@@ -287,6 +328,22 @@ function ReviewItem({
         {lineError && (
           <p className="error" role="alert" id={lineErrorId}>
             {lineError}
+          </p>
+        )}
+        <label>
+          Reason for the student
+          <textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={MAX_REASON_LENGTH}
+            rows={3}
+            aria-invalid={reasonError !== ''}
+            aria-describedby={reasonError ? reasonErrorId : undefined}
+          />
+        </label>
+        {reasonError && (
+          <p className="error" role="alert" id={reasonErrorId}>
+            {reasonError}
           </p>
         )}
         {locked && <p>Lab published: decisions are final.</p>}
@@ -364,8 +421,8 @@ export function ReviewQueue({
     };
   }, [url, load]);
 
-  async function save(id: string, decision: 'pass' | 'violation', evidence: Evidence[]) {
-    await request(`${url}/${id}/decision`, token, { decision, evidence });
+  async function save(id: string, body: DecisionBody) {
+    await request(`${url}/${id}/decision`, token, body);
     await load();
   }
 

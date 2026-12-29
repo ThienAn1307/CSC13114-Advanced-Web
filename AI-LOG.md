@@ -280,3 +280,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the review found that no test covered the cap the dashboard shows for a lab with its own lower one, so one was added before the code was committed (026d227). The draft of D28 also said "200 calls out of the 160", which compares a cap over a lab's whole life with a cap per 24 hours; that sentence is gone.
 - **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
 - **By hand:** (Thiên Ân writes this line before the merge)
+
+## 2026-12-29: The student reads why points were deducted (Thiên Ân)
+
+- **Tool:** Claude Code, two sessions, with a `code-reviewer` subagent
+- **Asked for:** close the gap with FAQ-08 that the audit of the same day found: after Publish the student saw the constraint, the deduction and the lines, but no reason. Thiên Ân approved the plan, with the change to the contract and to three older tests, before any code.
+- **Kept:** contract version 3 and D18 in their own commit, red tests, then the code. The TA writes the reason, and the box starts with the reason of a proposed violation. The assistant then went through it in the browser on a local copy, as the TA and as the student.
+- **Changed:** the review of the draft found that line breaks in a reason were lost on the student's page, that a long reason of the model was cut into a sentence with another meaning, and that the decision history did not show reasons. Tests first again, then the fix.
+- **Rejected:** showing the proposal's own reason to the student. An `unsure` has none, a TA may decide `violation` for another reason, and D18 keeps the model's words away from the student.
+- **By hand:** I wrote no code by hand. I approved the plan, which named the contract change and the older tests to edit, before any code.

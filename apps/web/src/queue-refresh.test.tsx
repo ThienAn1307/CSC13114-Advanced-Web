@@ -133,6 +133,9 @@ it('an older reload answering last does not undo a newer one', async () => {
   // The TA saves a decision: the POST, then the reload that follows it.
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
   fireEvent.change(screen.getByLabelText('Evidence line numbers'), { target: { value: '1' } });
+  fireEvent.change(screen.getByLabelText('Reason for the student'), {
+    target: { value: 'No loop.' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
   await vi.waitFor(() => expect(pending).toHaveLength(2));
 
