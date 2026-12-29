@@ -15,7 +15,9 @@ export function SourceLines({
   selected: Set<number>;
   onToggle: (line: number) => void;
 }) {
-  const [current, setCurrent] = useState(() => Math.min(lines.length, ...selected));
+  const [current, setCurrent] = useState(() =>
+    selected.size ? Math.min(lines.length, ...selected) : 1,
+  );
 
   function move(event: KeyboardEvent<HTMLButtonElement>) {
     const button = event.currentTarget;

@@ -264,7 +264,9 @@ function ReviewItem({
       <h3>
         {proposal.labTitle}: {proposal.constraint}
       </h3>
-      <p className="review-status">{proposal.decision ? 'Reviewed' : 'Not reviewed'}</p>
+      <p className={proposal.decision ? 'review-status' : 'review-status waiting'}>
+        {proposal.decision ? 'Reviewed' : 'Not reviewed'}
+      </p>
       <p>
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
       </p>
@@ -383,15 +385,29 @@ function ReviewItem({
   );
 }
 
+/** The verdicts that wait for a TA first; each group keeps the order of the server. */
+const waitingFirst = (items: Proposal[]) =>
+  [...items].sort((a, b) => Number(!!a.decision) - Number(!!b.decision));
+
+/** The items on screen keep their places, so nothing moves under the hands of the TA. New ones go last. */
+function inPlace(shown: Proposal[], next: Proposal[]): Proposal[] {
+  const place = new Map(shown.map((item, index) => [item.id, index]));
+  const last = shown.length;
+  return [...next].sort((a, b) => (place.get(a.id) ?? last) - (place.get(b.id) ?? last));
+}
+
 export function ReviewQueue({
   classId,
   token,
   labs = [],
+  shown = true,
   onWaiting,
 }: {
   classId: string;
   token: string;
   labs?: LabRef[];
+  /** False while the TA is on another page; coming back sorts the queue again. */
+  shown?: boolean;
   /**
    * Hears how many verdicts of each lab still wait for a TA, null when the queue cannot load.
    * Must keep its identity.
@@ -408,21 +424,31 @@ export function ReviewQueue({
   // Only the newest reload may change the screen: an older answer that arrives late (a slow poll
   // overtaken by the reload after a save, or one for a class the TA has left) is dropped.
   const latest = useRef(0);
+  // Refresh asked for a new order. Kept until a reload succeeds, which may not be the one it started.
+  const sortNext = useRef(false);
 
-  const load = useCallback(async () => {
-    const sequence = ++latest.current;
-    try {
-      const result = await request<Proposal[]>(url, token);
-      if (sequence !== latest.current) return;
-      if (!Array.isArray(result)) throw new Error('The review queue is not a list.');
-      setItems(result);
-      setLoaded(true);
-      setLoadError('');
-      setUpdatedAt(new Date());
-    } catch {
-      if (sequence === latest.current) setLoadError('Unable to load the review queue.');
-    }
-  }, [url, token]);
+  const load = useCallback(
+    async (sort = false) => {
+      const sequence = ++latest.current;
+      if (sort) sortNext.current = true;
+      try {
+        const result = await request<Proposal[]>(url, token);
+        if (sequence !== latest.current) return;
+        if (!Array.isArray(result)) throw new Error('The review queue is not a list.');
+        const sorted = sortNext.current;
+        sortNext.current = false;
+        setItems((current) =>
+          sorted || !current.length ? waitingFirst(result) : inPlace(current, result),
+        );
+        setLoaded(true);
+        setLoadError('');
+        setUpdatedAt(new Date());
+      } catch {
+        if (sequence === latest.current) setLoadError('Unable to load the review queue.');
+      }
+    },
+    [url, token],
+  );
 
   useEffect(() => {
     latest.current += 1;
@@ -445,6 +471,10 @@ export function ReviewQueue({
       document.removeEventListener('visibilitychange', reload);
     };
   }, [url, load]);
+
+  useEffect(() => {
+    if (shown) setItems(waitingFirst);
+  }, [shown]);
 
   useEffect(() => {
     const perLab: Record<string, number> = {};
@@ -471,7 +501,7 @@ export function ReviewQueue({
       )}
       <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
       <div>
-        <button type="button" className="secondary" onClick={() => void load()}>
+        <button type="button" className="secondary" onClick={() => void load(true)}>
           Refresh
         </button>
         {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}

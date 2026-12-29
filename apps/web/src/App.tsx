@@ -41,6 +41,12 @@ const submissionLabels: Record<string, string> = {
   MLE: 'Memory limit exceeded',
 };
 
+/** The colour next to the words above: green is accepted, red is a wrong answer, the rest says nothing about the code. */
+function statusTone(status: string): string {
+  if (status === 'AC') return '';
+  return ['WA', 'CE', 'RE', 'TLE', 'MLE'].includes(status) ? 'wrong' : 'neutral';
+}
+
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   return (
     <>
@@ -464,7 +470,9 @@ export function App() {
                   <li key={lab.id}>
                     <strong>{lab.title}</strong>
                     {/* Not for students: a lab published early takes no more submissions. */}
-                    {session.role === 'ta' && isOpen(lab) && <span className="tag">Open</span>}
+                    {session.role === 'ta' && isOpen(lab) && (
+                      <span className="tag neutral">Open</span>
+                    )}
                     {waiting?.[lab.id] && (
                       <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
                     )}
@@ -629,7 +637,9 @@ export function App() {
         <ul className="labs">
           {submissions.map((submission) => (
             <li key={submission.id}>
-              <strong>{submissionLabels[submission.status] ?? 'Status unavailable'}</strong>
+              <strong className={`tag ${statusTone(submission.status)}`}>
+                {submissionLabels[submission.status] ?? 'Status unavailable'}
+              </strong>
               <span>{labs.find((lab) => lab.id === submission.labId)?.title ?? 'Lab'}</span>
               {latestSubmission(submissions, submission.labId)?.id === submission.id && (
                 <small>Latest submission</small>
@@ -730,6 +740,7 @@ export function App() {
                     classId={classId}
                     token={session.token}
                     labs={labs}
+                    shown={page === 'review'}
                     onWaiting={setWaiting}
                   />
                 </div>
