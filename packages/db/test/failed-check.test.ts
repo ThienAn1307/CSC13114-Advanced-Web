@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CheckQueue, MAX_ATTEMPTS } from '../src/job-queue.js';
 import type { Claim } from '../src/job-queue.js';
 import { PostgresReviewQueue } from '../src/review-queue.js';
-import { checkJobs, labs, reviewProposals } from '../src/schema.js';
+import { checkJobs, judgeResults, labs, reviewProposals } from '../src/schema.js';
 import { SEED } from '../src/seed.js';
 import { SOURCE, database, newLab, submit, useTestDatabase } from './review-sample-helpers.js';
 
@@ -86,6 +86,24 @@ describe('a check job that fails for good', () => {
 
     expect(await stored(first.submissionId)).toHaveLength(1);
     expect(await stored(second.submissionId)).toHaveLength(1);
+  });
+
+  it('a lost job that cannot be stored does not stop the check of another submission', async () => {
+    const lost = await checking(MAX_ATTEMPTS, 1);
+    await expire(lost.submissionId);
+    // storeProposals refuses a submission that is not Accepted.
+    await database.db
+      .update(judgeResults)
+      .set({ status: 'WA' })
+      .where(eq(judgeResults.submissionId, lost.submissionId));
+    const healthy = await submit((await newLab()).labId);
+    await database.db.insert(checkJobs).values({ submissionId: healthy, status: 'queued' });
+
+    const queue = new CheckQueue(database.db);
+    expect(await queue.claim(LEASE_MS)).toMatchObject({ submissionId: healthy });
+    // It still fails loudly, and the job stays in the pipeline, so Publish stays blocked.
+    await expect(queue.claim(LEASE_MS)).rejects.toThrow('Submission is not Accepted.');
+    expect(await publish(lost.labId)).toMatchObject({ kind: 'blocked', pending: { pipeline: 1 } });
   });
 
   it('writes no verdict while the job will be tried again', async () => {

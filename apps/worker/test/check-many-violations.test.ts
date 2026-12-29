@@ -59,9 +59,12 @@ it('a banned name on 101 lines reaches the TA as a violation and blocks Publish'
   expect(step).toBe('checked');
   const ta = { id: SEED.users.ta, role: 'ta' as const };
   const reviews = new PostgresReviewQueue(db);
-  expect(await reviews.list(ta, SEED.classes.sorting)).toMatchObject([
-    { verdict: 'violation', decidedBy: 'hard-rule' },
-  ]);
+  const queue = (await reviews.list(ta, SEED.classes.sorting))!;
+  expect(queue).toMatchObject([{ verdict: 'violation', decidedBy: 'hard-rule' }]);
+  // The first 100 of the lines 2 to 102.
+  expect(queue[0]!.evidence.map(({ line }) => line)).toEqual(
+    Array.from({ length: 100 }, (_, i) => i + 2),
+  );
   expect(await reviews.publish(ta, SEED.labs.open)).toMatchObject({
     kind: 'blocked',
     pending: { unreviewed: 1 },
