@@ -156,7 +156,7 @@ Only a `violation` must come with evidence. A `pass` may have none, because a co
 
 ## D15. Line numbers never move
 
-Comments are replaced by spaces and every newline is kept, so line N of the prompt is line N of the submission. The student's name, email and student id are replaced by placeholders on the same line. Each evidence entry's text from the model (trimmed) is first compared with line N **of the prompt**; a mismatch makes the pair `unsure` ("evidence does not match the code", FAQ-09). Only then is the entry written with the text of the original line, which `eval.mjs` compares. Comparing with the original line instead would hide a made-up line behind the real one.
+Comments are replaced by spaces and every newline is kept, so line N of the prompt is line N of the submission. The student's name, email and student id are replaced by placeholders on the same line. Each evidence entry's text from the model (trimmed) is first compared with line N **of the prompt**; a mismatch makes the pair `unsure` ("evidence does not match the code", FAQ-09), and the TA sees the model's reason but none of its lines. Only then is the entry written with the text of the original line, which `eval.mjs` compares. Comparing with the original line instead would hide a made-up line behind the real one.
 
 ## D16. Deployment: one VM from Azure for Students
 
