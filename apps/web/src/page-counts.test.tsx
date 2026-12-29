@@ -145,8 +145,14 @@ it.each([
   ['AC', 'Accepted', 'tag '],
   ['WA', 'Wrong answer', 'tag wrong'],
   ['queued', 'Queued', 'tag neutral'],
+  ['failed', 'Could not be judged', 'tag neutral'],
 ])('a submission that is %s has the colour of its state', async (status, words, tone) => {
   submissions = [{ id: 's1', status, createdAt: '2026-12-20T00:00:00Z' }];
   await open('student');
   expect(screen.getByText(words).className).toBe(tone);
+});
+
+it('Open is not green, which means accepted', async () => {
+  await open();
+  expect(screen.getByText('Open').className).toBe('tag neutral');
 });

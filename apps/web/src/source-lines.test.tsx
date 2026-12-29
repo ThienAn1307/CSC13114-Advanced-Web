@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReviewQueue } from './ReviewQueue.js';
+import { SourceLines } from './SourceLines.js';
 
 afterEach(() => {
   cleanup();
@@ -92,4 +93,9 @@ it('the code is one Tab stop, and the arrow keys move between its lines', async 
   expect(document.activeElement).toBe(line(12));
   fireEvent.keyDown(line(12), { key: 'ArrowUp' });
   expect(document.activeElement).toBe(line(11));
+});
+
+it('with no line chosen, Tab stops at the first line of the code', () => {
+  render(<SourceLines lines={['one', 'two', 'three']} selected={new Set()} onToggle={() => {}} />);
+  expect(screen.getAllByRole('button').map((button) => button.tabIndex)).toEqual([0, -1, -1]);
 });
