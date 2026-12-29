@@ -307,3 +307,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** some shades of the skill's palette, and amber for a verdict that waits, which was red like an error. The review found that a background reload could cancel the sort of Refresh, that the focus ring of Sign out was hard to see on the header, and that some lines of `DESIGN.md` were not true. All are fixed. Phú Dinh's review of the pull requests then found that Tab went to the last line of the code when no line was chosen, and that "Open" and "Could not be judged" had the colours of a result. Those are fixed too, with red tests first.
 - **Rejected:** sorting on every reload, because a card would jump away right after a TA saves it.
 - **By hand:** I wrote no code by hand. I asked for new colours, chose indigo out of three palettes, and agreed to the queue order that the assistant proposed.
+
+## 2026-12-29: A failed check no longer gives full marks (Thiên Ân)
+
+- **Tool:** Claude Code, two sessions, with a `code-reviewer` subagent
+- **Asked for:** compare the app with every entry of the product owner's FAQ, then plan and build the fixes. Thiên Ân approved the plan before any code.
+- **Kept:** the audit found that a check job that failed three times left nothing in the TA's queue, against FAQ-12 and our own contract. The assistant reproduced it on a local copy: with a banned name on 100 lines Publish was blocked, on 101 lines it went through and the student got 10 out of 10. Red tests first (c88c51d), then the fix.
+- **Changed:** the review found that the first draft let one lost job that cannot be stored stop every other check. That became a red test before the fix was committed; healthy jobs are now claimed first.
+- **Rejected:** cutting the evidence inside `storeProposals`, because an older test requires that function to refuse 101 lines. Also counting old failed jobs in Publish: a lab with one would stay blocked with nothing in the queue to decide.
+- **By hand:** I wrote no code by hand. I asked for the check against the FAQ and approved the plan before any code.

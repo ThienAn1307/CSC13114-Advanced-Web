@@ -32,7 +32,7 @@ export interface ReviewPrincipal {
   role: 'student' | 'ta' | 'admin';
 }
 
-const MAX_EVIDENCE_ITEMS = 100;
+export const MAX_EVIDENCE_ITEMS = 100;
 
 /** The TA sees every violation, every unsure, and only the passes the server drew (D18). */
 export const awaitsReview = or(

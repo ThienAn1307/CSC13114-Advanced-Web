@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
-import { PostgresReviewQueue } from './review-queue.js';
+import type { SQL } from 'drizzle-orm';
+import { MAX_EVIDENCE_ITEMS, PostgresReviewQueue } from './review-queue.js';
 import type { ReviewProposal } from './review-queue.js';
 import {
   checkJobs,
@@ -207,21 +208,11 @@ export class CheckQueue {
 
   async claim(leaseMs: number): Promise<Claim | null> {
     const t = checkJobs;
-    return this.db.transaction(async (tx) => {
-      const claimable = or(
-        eq(t.status, 'queued'),
-        and(eq(t.status, 'checking'), lt(t.leaseUntil, sql`now()`)),
-      );
-      const spent = tx
-        .select({ id: t.submissionId })
-        .from(t)
-        .where(and(claimable, gte(t.attempts, MAX_ATTEMPTS)))
-        .for('update', { skipLocked: true });
-      await tx
-        .update(t)
-        .set({ status: 'failed', failureCause: WORKER_LOST, ...FREE })
-        .where(inArray(t.submissionId, spent));
-
+    const claimable = or(
+      eq(t.status, 'queued'),
+      and(eq(t.status, 'checking'), lt(t.leaseUntil, sql`now()`)),
+    );
+    const claim = await this.db.transaction(async (tx) => {
       const [next] = await tx
         .select({ id: t.submissionId })
         .from(t)
@@ -244,6 +235,55 @@ export class CheckQueue {
         .returning({ attempts: t.attempts, traceParent: t.traceParent, queuedAt: t.createdAt });
       return { submissionId: next.id, token, ...row! };
     });
+    // Only when no job is waiting: an error here must not stop the check of a healthy submission.
+    if (!claim) while (await this.failOneSpent(claimable));
+    return claim;
+  }
+
+  /**
+   * Fails one job that has no attempt left. One job per transaction: each locks its lab row, and
+   * two workers that held several labs at once could deadlock.
+   */
+  private async failOneSpent(claimable: SQL | undefined): Promise<boolean> {
+    const t = checkJobs;
+    return this.db.transaction(async (tx) => {
+      const [spent] = await tx
+        .select({ id: t.submissionId })
+        .from(t)
+        .where(and(claimable, gte(t.attempts, MAX_ATTEMPTS)))
+        .limit(1)
+        .for('update', { skipLocked: true });
+      if (!spent) return false;
+      await tx
+        .update(t)
+        .set({ status: 'failed', failureCause: WORKER_LOST, ...FREE })
+        .where(eq(t.submissionId, spent.id));
+      await this.storeUnchecked(tx, spent.id);
+      return true;
+    });
+  }
+
+  /**
+   * A failed job has no verdict, so the TA decides every constraint of the submission; without a
+   * row in the queue, Publish would go through and give the student full marks.
+   * Theo FAQ-12: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12
+   */
+  private async storeUnchecked(tx: Database, submissionId: string): Promise<void> {
+    const constraints = await tx
+      .select({ id: labConstraints.id })
+      .from(labConstraints)
+      .innerJoin(submissions, eq(submissions.labId, labConstraints.labId))
+      .where(eq(submissions.id, submissionId));
+    await new PostgresReviewQueue(tx).storeProposals(
+      submissionId,
+      constraints.map(({ id }) => ({
+        constraintId: id,
+        verdict: 'unsure',
+        evidence: [],
+        decidedBy: 'guardrail',
+        unsureCause: 'check-error',
+      })),
+    );
   }
 
   async task(submissionId: string): Promise<CheckTask> {
@@ -292,7 +332,8 @@ export class CheckQueue {
 
   /**
    * Stores the proposals in the TA's review queue (D18) and finishes the job in one transaction.
-   * False, and nothing written, when the claim is lost.
+   * False, and nothing written, when the claim is lost. The queue refuses more than
+   * MAX_EVIDENCE_ITEMS lines, so a verdict keeps its first ones: they are enough to decide on.
    */
   async complete(claim: Claim, proposals: ReviewProposal[]): Promise<boolean> {
     return this.db.transaction(async (tx) => {
@@ -302,24 +343,34 @@ export class CheckQueue {
         .where(this.held(claim))
         .returning({ id: checkJobs.submissionId });
       if (rows.length === 0) return false;
-      await new PostgresReviewQueue(tx).storeProposals(claim.submissionId, proposals);
+      await new PostgresReviewQueue(tx).storeProposals(
+        claim.submissionId,
+        proposals.map((item) => ({
+          ...item,
+          evidence: item.evidence.slice(0, MAX_EVIDENCE_ITEMS),
+        })),
+      );
       return true;
     });
   }
 
   async giveUp(claim: Claim, cause: string, retryMs: number): Promise<GiveUpResult> {
     const last = claim.attempts >= MAX_ATTEMPTS;
-    const rows = await this.db
-      .update(checkJobs)
-      .set(
-        last
-          ? { status: 'failed', failureCause: cause, ...FREE }
-          : { claimToken: null, leaseUntil: leaseEnd(retryMs) },
-      )
-      .where(this.held(claim))
-      .returning({ id: checkJobs.submissionId });
-    if (rows.length === 0) return 'lost';
-    return last ? 'failed' : 'retry';
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .update(checkJobs)
+        .set(
+          last
+            ? { status: 'failed', failureCause: cause, ...FREE }
+            : { claimToken: null, leaseUntil: leaseEnd(retryMs) },
+        )
+        .where(this.held(claim))
+        .returning({ id: checkJobs.submissionId });
+      if (rows.length === 0) return 'lost';
+      if (!last) return 'retry';
+      await this.storeUnchecked(tx, claim.submissionId);
+      return 'failed';
+    });
   }
 
   private held(claim: Claim) {
