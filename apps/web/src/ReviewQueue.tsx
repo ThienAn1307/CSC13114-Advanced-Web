@@ -389,8 +389,11 @@ export function ReviewQueue({
   classId: string;
   token: string;
   labs?: LabRef[];
-  /** Hears how many verdicts of each lab still wait for a TA. Must keep its identity. */
-  onWaiting?: (perLab: Record<string, number>) => void;
+  /**
+   * Hears how many verdicts of each lab still wait for a TA, null when the queue cannot load.
+   * Must keep its identity.
+   */
+  onWaiting?: (perLab: Record<string, number> | null) => void;
 }) {
   const [items, setItems] = useState<Proposal[]>([]);
   const [published, setPublished] = useState<Record<string, Published>>({});
@@ -444,9 +447,9 @@ export function ReviewQueue({
     const perLab: Record<string, number> = {};
     for (const item of items)
       if (!item.decision) perLab[item.labId] = (perLab[item.labId] ?? 0) + 1;
-    onWaiting?.(perLab);
+    onWaiting?.(loadError ? null : perLab);
     return () => onWaiting?.({});
-  }, [items, onWaiting]);
+  }, [items, loadError, onWaiting]);
 
   async function save(id: string, body: DecisionBody) {
     await request(`${url}/${id}/decision`, token, body);

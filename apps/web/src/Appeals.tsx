@@ -143,11 +143,13 @@ function StudentForm({ token, submissionId, constraintId, appeal, onChange }: St
   );
 }
 
+const REFRESH_MS = 10_000;
+
 interface TaProps {
   token: string;
   classId: string;
-  /** Hears how many appeals are pending. Must keep its identity. */
-  onPending?: (count: number) => void;
+  /** Hears how many appeals are pending, null when the list cannot load. Must keep its identity. */
+  onPending?: (count: number | null) => void;
 }
 export function TaAppeals(props: TaProps) {
   return <Queue key={props.classId} {...props} />;
@@ -178,10 +180,8 @@ function Queue({ token, classId, onPending }: TaProps) {
         setError('');
       })
       .catch((cause: unknown) => {
-        if (active) {
-          setRows([]);
-          setError(problem(cause));
-        }
+        // The rows stay: a TA may be typing a reason in one of them.
+        if (active) setError(problem(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -191,11 +191,24 @@ function Queue({ token, classId, onPending }: TaProps) {
     };
   }, [classId, token, revision]);
 
+  useEffect(() => {
+    // Without setLoading, so the reason being typed is not disabled every few seconds.
+    const reload = () => {
+      if (document.visibilityState !== 'hidden') setRevision((value) => value + 1);
+    };
+    const timer = setInterval(reload, REFRESH_MS);
+    window.addEventListener('focus', reload);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', reload);
+    };
+  }, []);
+
   const pending = rows.filter((row) => row.status === 'pending').length;
   useEffect(() => {
-    onPending?.(pending);
+    onPending?.(error ? null : pending);
     return () => onPending?.(0);
-  }, [pending, onPending]);
+  }, [pending, error, onPending]);
 
   async function decide(appealId: string, action: Action, reason: string) {
     if (loading || saving || !reason.trim()) return;

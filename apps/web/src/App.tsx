@@ -58,14 +58,15 @@ function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   );
 }
 
-/** The number next to a page's name. A screen reader also hears what is counted. */
-function WaitingCount({ count = 0, word = '' }: { count?: number; word?: string }) {
-  if (!count) return null;
+/** The number next to a page's name, null when unknown. A screen reader also hears what it counts. */
+function WaitingCount({ count = 0, word = '' }: { count?: number | null; word?: string }) {
+  if (count === 0) return null;
   return (
     <>
       {' '}
       <span className="count">
-        {count} <span className="visually-hidden">{word}</span>
+        {count ?? '!'}{' '}
+        <span className="visually-hidden">{count === null ? 'could not load' : word}</span>
       </span>
     </>
   );
@@ -115,9 +116,9 @@ export function App() {
   const [labs, setLabs] = useState<Lab[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const page = usePage(session?.role);
-  /** Verdicts without a TA decision, per lab id. */
-  const [waiting, setWaiting] = useState<Record<string, number>>({});
-  const [pendingAppeals, setPendingAppeals] = useState(0);
+  /** Verdicts without a TA decision, per lab id; null when the queue cannot load. */
+  const [waiting, setWaiting] = useState<Record<string, number> | null>({});
+  const [pendingAppeals, setPendingAppeals] = useState<number | null>(0);
   const [file, setFile] = useState<File | null>(null);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
 
@@ -390,7 +391,7 @@ export function App() {
   }
 
   const reviews = {
-    count: Object.values(waiting).reduce((sum, count) => sum + count, 0),
+    count: waiting && Object.values(waiting).reduce((sum, count) => sum + count, 0),
     word: 'not reviewed',
   };
   const appeals = { count: pendingAppeals, word: 'pending' };
@@ -462,8 +463,9 @@ export function App() {
                 return (
                   <li key={lab.id}>
                     <strong>{lab.title}</strong>
-                    {isOpen(lab) && <span className="tag">Open</span>}
-                    {waiting[lab.id] && (
+                    {/* Not for students: a lab published early takes no more submissions. */}
+                    {session.role === 'ta' && isOpen(lab) && <span className="tag">Open</span>}
+                    {waiting?.[lab.id] && (
                       <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
                     )}
                     <span>
