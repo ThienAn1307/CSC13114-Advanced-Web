@@ -58,6 +58,14 @@ it('a typed line number marks its line, and a wrong one marks nothing', async ()
   expect(code.getAllByRole('button').filter(pressed)).toEqual([line(3)]);
 });
 
+it('a number the form refuses, such as 5.0, does not mark a line, and a click still adds the line', async () => {
+  const { code, line, field } = await open();
+  fireEvent.change(field, { target: { value: '5.0, 1e1' } });
+  expect(code.getAllByRole('button').filter(pressed)).toEqual([]);
+  fireEvent.click(line(5));
+  expect(pressed(line(5))).toBe(true);
+});
+
 it('a clicked line is what the decision sends', async () => {
   const { fetchMock, line } = await open();
   fireEvent.click(line(10));
