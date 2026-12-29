@@ -133,6 +133,7 @@ const DECIDED_BY_WORDS: Record<string, string> = {
 const UNSURE_WORDS: Record<string, string> = {
   'model-off': 'the model is turned off',
   'model-unsure': 'the model was not sure',
+  'check-error': 'the check failed, so this constraint was not checked',
   'model-error': 'the model call failed',
   timeout: 'the model call hit its timeout',
   'bad-schema': 'the model answered in the wrong format',
