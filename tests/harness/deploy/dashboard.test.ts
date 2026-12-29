@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 // https://grafana.com/docs/loki/latest/send-data/otel/
 interface Panel {
   type: string;
+  title?: string;
   targets?: { expr?: string; query?: string; queryType?: string }[];
   fieldConfig?: { defaults: { links?: { url: string }[] } };
 }
@@ -42,4 +43,24 @@ it('a Viewer opens the trace of a submission without Explore', () => {
   expect(link).toContain('var-trace=${__value.text}');
   expect(link).toContain('var-submission=${submission}');
   expect(JSON.stringify(dashboard)).not.toContain('/explore');
+});
+
+// `submissionId=""` also matches every line without that label, such as the health checks.
+it('an empty submission box finds no line, and the rows say what to type', () => {
+  for (const type of ['logs', 'table']) {
+    const expr = dashboard.panels.find((panel) => panel.type === type)?.targets?.[0]?.expr;
+    expect(expr).toContain('| submissionId="$submission" | submissionId!=""');
+  }
+  const rows = dashboard.panels.filter((panel) => panel.type === 'row').map(({ title }) => title);
+  expect(rows).toContain('Logs of one submission: type its id in the box at the top');
+  expect(rows).toContain(
+    'Trace of one submission: type its id at the top, then click the trace id',
+  );
+});
+
+// Over a long range Grafana asks for one point every few minutes, and a short peak falls between.
+it('the queue panels keep a short peak over a long range', () => {
+  const exprs = dashboard.panels.flatMap((panel) => panel.targets ?? []).map(({ expr }) => expr);
+  for (const metric of ['leetkob_queue_depth', 'leetkob_queue_oldest_age_seconds'])
+    expect(exprs).toContain(`max by (queue) (max_over_time(${metric}[$__rate_interval]))`);
 });

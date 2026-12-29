@@ -59,7 +59,10 @@ describe('a violation stands only when the model says it twice', () => {
       {
         constraintId: 'C2',
         verdict: 'unsure',
-        evidence: [],
+        // Theo FAQ-09: the TA also reads the model's reason and the lines it suspected.
+        // https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-09
+        evidence: [{ line: 3, text: '    std::reverse(w.begin(), w.end());' }],
+        reason: 'said violation',
         decidedBy: 'guardrail',
         unsureCause: 'unconfirmed',
       },
