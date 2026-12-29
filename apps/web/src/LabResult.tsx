@@ -14,6 +14,8 @@ export type LabResultData = {
     decision: 'violation' | 'pass';
     deduction: number;
     evidence: { line: number; text: string }[];
+    /** Null for a decision saved before the TA's form asked for a reason. */
+    reason: string | null;
     appeal: null | {
       appealId: string;
       status: 'pending' | 'accepted' | 'rejected';
@@ -112,6 +114,7 @@ export function LabResult({ labId, token, hasSubmission, prePublish, renderAppea
                   ? `−${(constraint.deduction / 100).toFixed(2)} points`
                   : 'Deduction removed'}
               </p>
+              <p className="preformatted">Reason: {constraint.reason ?? 'none was recorded.'}</p>
               {constraint.evidence.map(({ line, text }, index) => (
                 <pre key={index}>
                   Line {line}: {text}

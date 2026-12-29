@@ -281,6 +281,33 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Rejected:** restarting the check worker with a lower `MAX_MODEL_CALLS_PER_LAB` for the demo. It needs access to the VM and lowers the cap of every lab at once.
 - **By hand:** (Thiên Ân writes this line before the merge)
 
+## 2026-12-29: The student reads why points were deducted (Thiên Ân)
+
+- **Tool:** Claude Code, two sessions, with a `code-reviewer` subagent
+- **Asked for:** close the gap with FAQ-08 that the audit of the same day found: after Publish the student saw the constraint, the deduction and the lines, but no reason. Thiên Ân approved the plan, with the change to the contract and to three older tests, before any code.
+- **Kept:** contract version 3 and D18 in their own commit, red tests, then the code. The TA writes the reason, and the box starts with the reason of a proposed violation. The assistant then went through it in the browser on a local copy, as the TA and as the student.
+- **Changed:** the review of the draft found that line breaks in a reason were lost on the student's page, that a long reason of the model was cut into a sentence with another meaning, and that the decision history did not show reasons. Tests first again, then the fix.
+- **Rejected:** showing the proposal's own reason to the student. An `unsure` has none, a TA may decide `violation` for another reason, and D18 keeps the model's words away from the student.
+- **By hand:** I wrote no code by hand. I approved the plan, which named the contract change and the older tests to edit, before any code.
+
+## 2026-12-29: The workspace is split into pages (Thiên Ân)
+
+- **Tool:** Claude Code with the `ui-ux-pro-max` skill, Figma, and a `code-reviewer` subagent
+- **Asked for:** a workspace that is not one long page. Thiên Ân asked for a clickable prototype in Figma first, then approved the pages and the code beside the decision, and chose new colours for a later change.
+- **Kept:** one address per page without a router library; hidden pages stay mounted, so a decision being typed is kept; the administrator's screen as it was. Red tests came first, and the code moved in two commits that change no behaviour.
+- **Changed:** a test found that a screen reader would hear "1not reviewed". The review of the draft found that a list that could not load looked like no work, that the count of appeals went stale, that wide buttons shrank for the administrator, and that "Open" was wrong for a student once a lab is published early. All four are fixed, three of them with a red test first.
+- **Rejected:** the skill's first palette, dark with a green action, because green would mean both "act" and "accepted"; and its web fonts, because the system font needs no download.
+- **By hand:** I wrote no code by hand. I said that one long page was hard to use, asked for a Figma prototype before any code, and approved the pages after it.
+
+## 2026-12-29: Indigo colours, and waiting verdicts first (Thiên Ân)
+
+- **Tool:** Claude Code with the `ui-ux-pro-max` skill, Figma, and a `code-reviewer` subagent
+- **Asked for:** new colours designed by the skill. Thiên Ân compared three palettes in Figma and chose indigo, then agreed to put the verdicts that wait for a TA at the top of the review queue.
+- **Kept:** one meaning for each hue, every colour a named variable, and a test that computes the contrast of each pair. The queue sorts on opening the page or on Refresh, so nothing moves while a TA works. Red tests came first for both.
+- **Changed:** some shades of the skill's palette, and amber for a verdict that waits, which was red like an error. The review found that a background reload could cancel the sort of Refresh, that the focus ring of Sign out was hard to see on the header, and that some lines of `DESIGN.md` were not true. All are fixed. Phú Dinh's review of the pull requests then found that Tab went to the last line of the code when no line was chosen, and that "Open" and "Could not be judged" had the colours of a result. Those are fixed too, with red tests first.
+- **Rejected:** sorting on every reload, because a card would jump away right after a TA saves it.
+- **By hand:** I wrote no code by hand. I asked for new colours, chose indigo out of three palettes, and agreed to the queue order that the assistant proposed.
+
 ## 2026-12-29: A failed check no longer gives full marks (Thiên Ân)
 
 - **Tool:** Claude Code, two sessions, with a `code-reviewer` subagent
@@ -288,4 +315,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** the audit found that a check job that failed three times left nothing in the TA's queue, against FAQ-12 and our own contract. The assistant reproduced it on a local copy: with a banned name on 100 lines Publish was blocked, on 101 lines it went through and the student got 10 out of 10. Red tests first (c88c51d), then the fix.
 - **Changed:** the review found that the first draft let one lost job that cannot be stored stop every other check. That became a red test before the fix was committed; healthy jobs are now claimed first.
 - **Rejected:** cutting the evidence inside `storeProposals`, because an older test requires that function to refuse 101 lines. Also counting old failed jobs in Publish: a lab with one would stay blocked with nothing in the queue to decide.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I asked for the check against the FAQ and approved the plan before any code.

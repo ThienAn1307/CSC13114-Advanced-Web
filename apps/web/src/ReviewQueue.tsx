@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { SourceLines } from './SourceLines.js';
 import { request } from './api.js';
 
 interface Evidence {
@@ -38,8 +39,16 @@ interface Proposal {
     reviewerId: string;
     previousDecision: string | null;
     decision: string;
+    reason?: string | null;
     recordedAt: string;
   }[];
+}
+
+/** The body of POST /v1/classes/{classId}/reviews/{proposalId}/decision. */
+interface DecisionBody {
+  decision: 'pass' | 'violation';
+  evidence: Evidence[];
+  reason?: string;
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -78,7 +87,7 @@ function PublishRow({
   }
 
   return (
-    <div className="stack" role="group" aria-label={lab.title}>
+    <div className="publish-row" role="group" aria-label={lab.title}>
       <strong>{lab.title}</strong>
       {published ? (
         <p className="notice" role="status">
@@ -145,6 +154,33 @@ const UNSURE_WORDS: Record<string, string> = {
     'the model said pass, but a comment, string or name in the code talks to the grader',
 };
 
+/** The server's limit (docs/contract/get-lab-result.md). */
+const MAX_REASON_LENGTH = 1000;
+
+/**
+ * The first text of the reason box: what the TA saved before, else the reason of a proposed
+ * violation. A `pass` or an `unsure` gives nothing, because its reason may say the opposite (D18).
+ */
+function draftReason({ verdict, reason, decidedBy, history = [] }: Proposal): string {
+  const saved = history.filter((entry) => entry.decision === 'violation').at(-1)?.reason;
+  if (saved) return saved;
+  if (verdict !== 'violation' || !reason) return '';
+  if (reason.length <= MAX_REASON_LENGTH) return reason;
+  // Whole words only, so half of a surrogate pair never reaches the server, which refuses it.
+  if (decidedBy !== 'hard-rule')
+    return `${reason.slice(0, MAX_REASON_LENGTH - 1).replace(/\s*\S*$/, '')}…`;
+  // A hard rule lists every line it found, joined by '; ': keep whole entries.
+  const entries = reason.split('; ');
+  const cut = (kept: number) =>
+    `${entries.slice(0, kept).join('; ')}; and ${entries.length - kept} more.`;
+  let kept = entries.length - 1;
+  while (kept > 0 && cut(kept).length > MAX_REASON_LENGTH) kept--;
+  return kept > 0 ? cut(kept) : '';
+}
+
+/** The line a typed value names, or NaN: `5.0` and `1e1` are numbers to JavaScript, not here. */
+const lineOf = (value: string) => (/^\d+$/.test(value) ? Number(value) : NaN);
+
 function ReviewItem({
   proposal,
   save,
@@ -152,7 +188,7 @@ function ReviewItem({
 }: {
   proposal: Proposal;
   /** Saves the decision and reloads the queue; throws when the server refuses. */
-  save: (id: string, decision: 'pass' | 'violation', evidence: Evidence[]) => Promise<void>;
+  save: (id: string, body: DecisionBody) => Promise<void>;
   locked: boolean;
 }) {
   const [decision, setDecision] = useState('');
@@ -160,45 +196,60 @@ function ReviewItem({
     proposal.evidence.map((item) => item.line).join(', '),
   );
   const [lineError, setLineError] = useState('');
+  const [reason, setReason] = useState(() => draftReason(proposal));
+  const [reasonError, setReasonError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const lines = proposal.source.split('\n');
+  const typedLines = lineNumbers
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
   const lineErrorId = `line-error-${proposal.id}`;
+  const reasonErrorId = `reason-error-${proposal.id}`;
 
   /** The first problem with the typed line numbers, in words, or '' when they are fine. */
   function lineProblem(values: string[]): string {
     if (decision === 'violation' && values.length === 0)
       return 'A violation needs at least one source line.';
     const wrong = values.find((value) => {
-      const line = Number(value);
-      return !/^\d+$/.test(value) || !Number.isSafeInteger(line) || line < 1 || line > lines.length;
+      const line = lineOf(value);
+      return !Number.isSafeInteger(line) || line < 1 || line > lines.length;
     });
     return wrong === undefined
       ? ''
       : `Line ${wrong} is not in the source (lines 1 to ${lines.length}).`;
   }
 
+  function toggleLine(line: number) {
+    const rest = typedLines.filter((value) => lineOf(value) !== line);
+    if (rest.length === typedLines.length) rest.push(String(line));
+    setLineNumbers(rest.sort((a, b) => Number(a) - Number(b)).join(', '));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (decision !== 'pass' && decision !== 'violation') return;
     // A pass confirms nothing in the code: prefilled lines would reach the student's result.
-    const values =
-      decision === 'violation' && lineNumbers.trim()
-        ? lineNumbers.split(',').map((value) => value.trim())
-        : [];
+    const values = decision === 'violation' ? typedLines : [];
     const problem = lineProblem(values);
+    const missingReason = decision === 'violation' && !reason.trim();
     setLineError(problem);
+    setReasonError(missingReason ? 'A violation needs a reason. The student reads it.' : '');
     setError('');
     setNotice('');
-    if (problem) return;
+    if (problem || missingReason) return;
     setSaving(true);
     try {
-      await save(
-        proposal.id,
+      await save(proposal.id, {
         decision,
-        values.map(Number).map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
-      );
+        evidence: values
+          .map(Number)
+          .map((line) => ({ line, text: lines[line - 1]!.replace(/\r$/, '') })),
+        // The student never reads the reason of a pass, and the draft argues for a violation.
+        ...(decision === 'violation' && { reason: reason.trim() }),
+      });
       setNotice('Decision saved.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to save the decision.');
@@ -214,7 +265,9 @@ function ReviewItem({
       <h3>
         {proposal.labTitle}: {proposal.constraint}
       </h3>
-      <p className="review-status">{proposal.decision ? 'Reviewed' : 'Not reviewed'}</p>
+      <p className={proposal.decision ? 'review-status' : 'review-status waiting'}>
+        {proposal.decision ? 'Reviewed' : 'Not reviewed'}
+      </p>
       <p>
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
       </p>
@@ -257,66 +310,110 @@ function ReviewItem({
               <li key={index}>
                 {entry.previousDecision ?? 'unreviewed'} → {entry.decision} · {entry.reviewerId} ·{' '}
                 {new Date(entry.recordedAt).toLocaleString()}
+                {entry.reason && <p className="preformatted">{entry.reason}</p>}
               </li>
             ))}
           </ul>
         </details>
       )}
-      <details>
-        <summary>Submission source</summary>
-        <pre>{lines.map((line, index) => `${index + 1}: ${line}`).join('\n')}</pre>
-      </details>
-      <form className="stack" onSubmit={(event) => void submit(event)}>
-        <label>
-          Decision
-          <select value={decision} onChange={(event) => setDecision(event.target.value)}>
-            <option value="">Choose a decision</option>
-            <option value="pass">Pass</option>
-            <option value="violation">Violation</option>
-          </select>
-        </label>
-        <label>
-          Evidence line numbers
-          <input
-            value={lineNumbers}
-            onChange={(event) => setLineNumbers(event.target.value)}
-            placeholder="For example, 2, 5"
-            aria-invalid={lineError !== ''}
-            aria-describedby={lineError ? lineErrorId : undefined}
+      <div className="review-work">
+        <div className="stack">
+          <strong>Submission source</strong>
+          <SourceLines
+            lines={lines}
+            selected={new Set(typedLines.map(lineOf))}
+            onToggle={toggleLine}
           />
-        </label>
-        {lineError && (
-          <p className="error" role="alert" id={lineErrorId}>
-            {lineError}
-          </p>
-        )}
-        {locked && <p>Lab published: decisions are final.</p>}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        <button disabled={!decision || locked || saving}>
-          {saving ? 'Saving…' : 'Save decision'}
-        </button>
-      </form>
+          <small>Click a line to add it as evidence, or to remove it.</small>
+        </div>
+        <form className="stack" onSubmit={(event) => void submit(event)}>
+          <label>
+            Decision
+            <select value={decision} onChange={(event) => setDecision(event.target.value)}>
+              <option value="">Choose a decision</option>
+              <option value="pass">Pass</option>
+              <option value="violation">Violation</option>
+            </select>
+          </label>
+          <label>
+            Evidence line numbers
+            <input
+              value={lineNumbers}
+              onChange={(event) => setLineNumbers(event.target.value)}
+              placeholder="For example, 2, 5"
+              aria-invalid={lineError !== ''}
+              aria-describedby={lineError ? lineErrorId : undefined}
+            />
+          </label>
+          {lineError && (
+            <p className="error" role="alert" id={lineErrorId}>
+              {lineError}
+            </p>
+          )}
+          <label>
+            Reason for the student
+            <textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              maxLength={MAX_REASON_LENGTH}
+              rows={3}
+              aria-invalid={reasonError !== ''}
+              aria-describedby={reasonError ? reasonErrorId : undefined}
+            />
+          </label>
+          {reasonError && (
+            <p className="error" role="alert" id={reasonErrorId}>
+              {reasonError}
+            </p>
+          )}
+          {locked && <p>Lab published: decisions are final.</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          )}
+          <button disabled={!decision || locked || saving}>
+            {saving ? 'Saving…' : 'Save decision'}
+          </button>
+        </form>
+      </div>
     </article>
   );
+}
+
+/** The verdicts that wait for a TA first; each group keeps the order of the server. */
+const waitingFirst = (items: Proposal[]) =>
+  [...items].sort((a, b) => Number(!!a.decision) - Number(!!b.decision));
+
+/** The items on screen keep their places, so nothing moves under the hands of the TA. New ones go last. */
+function inPlace(shown: Proposal[], next: Proposal[]): Proposal[] {
+  const place = new Map(shown.map((item, index) => [item.id, index]));
+  const last = shown.length;
+  return [...next].sort((a, b) => (place.get(a.id) ?? last) - (place.get(b.id) ?? last));
 }
 
 export function ReviewQueue({
   classId,
   token,
   labs = [],
+  shown = true,
+  onWaiting,
 }: {
   classId: string;
   token: string;
   labs?: LabRef[];
+  /** False while the TA is on another page; coming back sorts the queue again. */
+  shown?: boolean;
+  /**
+   * Hears how many verdicts of each lab still wait for a TA, null when the queue cannot load.
+   * Must keep its identity.
+   */
+  onWaiting?: (perLab: Record<string, number> | null) => void;
 }) {
   const [items, setItems] = useState<Proposal[]>([]);
   const [published, setPublished] = useState<Record<string, Published>>({});
@@ -328,20 +425,31 @@ export function ReviewQueue({
   // Only the newest reload may change the screen: an older answer that arrives late (a slow poll
   // overtaken by the reload after a save, or one for a class the TA has left) is dropped.
   const latest = useRef(0);
+  // Refresh asked for a new order. Kept until a reload succeeds, which may not be the one it started.
+  const sortNext = useRef(false);
 
-  const load = useCallback(async () => {
-    const sequence = ++latest.current;
-    try {
-      const result = await request<Proposal[]>(url, token);
-      if (sequence !== latest.current) return;
-      setItems(result);
-      setLoaded(true);
-      setLoadError('');
-      setUpdatedAt(new Date());
-    } catch {
-      if (sequence === latest.current) setLoadError('Unable to load the review queue.');
-    }
-  }, [url, token]);
+  const load = useCallback(
+    async (sort = false) => {
+      const sequence = ++latest.current;
+      if (sort) sortNext.current = true;
+      try {
+        const result = await request<Proposal[]>(url, token);
+        if (sequence !== latest.current) return;
+        if (!Array.isArray(result)) throw new Error('The review queue is not a list.');
+        const sorted = sortNext.current;
+        sortNext.current = false;
+        setItems((current) =>
+          sorted || !current.length ? waitingFirst(result) : inPlace(current, result),
+        );
+        setLoaded(true);
+        setLoadError('');
+        setUpdatedAt(new Date());
+      } catch {
+        if (sequence === latest.current) setLoadError('Unable to load the review queue.');
+      }
+    },
+    [url, token],
+  );
 
   useEffect(() => {
     latest.current += 1;
@@ -365,8 +473,20 @@ export function ReviewQueue({
     };
   }, [url, load]);
 
-  async function save(id: string, decision: 'pass' | 'violation', evidence: Evidence[]) {
-    await request(`${url}/${id}/decision`, token, { decision, evidence });
+  useEffect(() => {
+    if (shown) setItems(waitingFirst);
+  }, [shown]);
+
+  useEffect(() => {
+    const perLab: Record<string, number> = {};
+    for (const item of items)
+      if (!item.decision) perLab[item.labId] = (perLab[item.labId] ?? 0) + 1;
+    onWaiting?.(loadError ? null : perLab);
+    return () => onWaiting?.({});
+  }, [items, loadError, onWaiting]);
+
+  async function save(id: string, body: DecisionBody) {
+    await request(`${url}/${id}/decision`, token, body);
     await load();
   }
 
@@ -382,7 +502,7 @@ export function ReviewQueue({
       )}
       <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
       <div>
-        <button type="button" className="secondary" onClick={() => void load()}>
+        <button type="button" className="secondary" onClick={() => void load(true)}>
           Refresh
         </button>
         {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}

@@ -151,6 +151,7 @@ describe('GET /v1/labs/:labId/result', () => {
           text: 'Constraint 0',
           decision: 'violation',
           evidence,
+          reason: null,
           deduction: 50,
           appeal: null,
         },
