@@ -25,6 +25,7 @@ function contrast(one: string, two: string) {
 it.each([
   ['on-header', 'header'],
   ['brand-mark', 'header'],
+  ['header', 'page'],
   ['header', 'card'],
   ['header', 'soft'],
   ['header', 'code'],
@@ -58,5 +59,10 @@ it('the border of a field stands out from the card', () => {
 });
 
 it('a colour is written once, in :root, and used by its name', () => {
-  expect(css.replace(root, '')).not.toMatch(/#[0-9a-f]{3,8}\b|\bwhite\b(?!-)/i);
+  expect(css.replace(root, '')).not.toMatch(/#[0-9a-f]{3,8}\b|\brgba?\(|\bwhite\b(?!-)/i);
+});
+
+it('the focus ring is visible on the header', () => {
+  const ring = /header button:focus-visible \{\s*outline-color: var\(--([\w-]+)\)/.exec(css)?.[1];
+  expect(contrast(ring ?? 'action', 'header')).toBeGreaterThanOrEqual(3);
 });

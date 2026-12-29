@@ -25,6 +25,7 @@ const appeal = (appealId: string) => ({
 });
 let appeals: () => Response;
 let reviews: () => Response;
+let submissions: object[];
 const down = () => Response.json({ title: 'Server error', detail: 'Down.' }, { status: 500 });
 
 async function open(role: 'ta' | 'student' = 'ta') {
@@ -40,7 +41,7 @@ async function open(role: 'ta' | 'student' = 'ta') {
     '/v1/classes/class-1/labs': () => Response.json([lab]),
     '/v1/classes/class-1/reviews': () => reviews(),
     '/v1/classes/class-1/appeals': () => appeals(),
-    '/v1/submissions': () => Response.json([]),
+    '/v1/submissions': () => Response.json(submissions),
   };
   vi.stubGlobal(
     'fetch',
@@ -60,6 +61,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   appeals = () => Response.json({ appeals: [appeal('a1')] });
   reviews = () => Response.json([]);
+  submissions = [];
 });
 afterEach(() => {
   cleanup();
@@ -103,4 +105,47 @@ it('a student is not told a lab is open, because it may be published already', a
   await open('student');
   expect(screen.getByText('Loops', { selector: 'strong' })).toBeTruthy();
   expect(screen.queryByText('Open')).toBeNull();
+});
+
+it('leaving the review page and coming back puts the waiting verdicts first', async () => {
+  const proposal = (id: string, decision: 'pass' | null) => ({
+    id,
+    submissionId: `s-${id}`,
+    labId: 'lab-1',
+    labTitle: 'Loops',
+    constraint: id,
+    deduction: 1,
+    verdict: 'pass',
+    evidence: [],
+    reason: null,
+    unsureCause: null,
+    decidedBy: 'model',
+    decision,
+    source: 'int main() {}',
+  });
+  const go = async (hash: string) => {
+    window.history.replaceState(null, '', `/${hash}`);
+    fireEvent(window, new HashChangeEvent('hashchange'));
+    await pass(0);
+  };
+  const statuses = () => screen.getAllByText(/^(Not reviewed|Reviewed)$/).map((s) => s.textContent);
+  reviews = () => Response.json([proposal('A', null), proposal('B', null)]);
+  await open();
+  await go('#review');
+  reviews = () => Response.json([proposal('A', 'pass'), proposal('B', null)]);
+  await pass(10_000);
+  expect(statuses()).toEqual(['Reviewed', 'Not reviewed']);
+  await go('#labs');
+  await go('#review');
+  expect(statuses()).toEqual(['Not reviewed', 'Reviewed']);
+});
+
+it.each([
+  ['AC', 'Accepted', 'tag '],
+  ['WA', 'Wrong answer', 'tag wrong'],
+  ['queued', 'Queued', 'tag neutral'],
+])('a submission that is %s has the colour of its state', async (status, words, tone) => {
+  submissions = [{ id: 's1', status, createdAt: '2026-12-20T00:00:00Z' }];
+  await open('student');
+  expect(screen.getByText(words).className).toBe(tone);
 });

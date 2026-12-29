@@ -79,3 +79,13 @@ it('coming back to the page sorts the queue again', async () => {
   view.rerender(<ReviewQueue classId="c" token="t" shown />);
   expect(order()[0]).toBe('D');
 });
+
+it('Refresh still sorts when a background reload overtakes it', async () => {
+  render(<ReviewQueue classId="c" token="t" />);
+  await pass(0);
+  queue = queue.map((q) => (q.id === 'B' ? item('B', 'pass') : q));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  fireEvent.focus(window);
+  await pass(0);
+  expect(order()).toEqual(['D', 'A', 'B', 'C']);
+});
