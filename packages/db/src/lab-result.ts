@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { isLatestPublishedSubmission } from './published-submission.js';
 import {
   appeals,
@@ -29,6 +29,14 @@ export async function readLabResult(
       text: labConstraints.text,
       decision: reviewProposals.decision,
       evidence: reviewProposals.reviewEvidence,
+      // The TA's words, never the proposal's (D18). An accepted appeal adds a `pass` event with its
+      // own reason, so only a violation counts.
+      // Theo FAQ-08: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08
+      reason: sql<string | null>`(
+        select event.reason from review_decision_events event
+        where event.proposal_id = ${reviewProposals.id} and event.decision = 'violation'
+        order by event.revision desc limit 1
+      )`,
       deduction: labConstraints.deductionHundredths,
       appealId: appeals.id,
       appealStatus: appeals.status,
@@ -81,6 +89,7 @@ export async function readLabResult(
         text: row.text,
         decision: row.decision,
         evidence: (row.evidence ?? []).map(({ line, text }) => ({ line, text })),
+        reason: row.reason,
         deduction: row.decision === 'violation' ? row.deduction : 0,
         appeal:
           row.appealId && row.appealStatus && row.appealReason !== null
