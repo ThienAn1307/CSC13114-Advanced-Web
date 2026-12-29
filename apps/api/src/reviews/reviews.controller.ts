@@ -17,7 +17,10 @@ import type { PostgresReviewQueue } from './postgres-review-queue.js';
 import type { Evidence } from '../../../../packages/db/src/review-queue.js';
 
 export const REVIEWS = Symbol('REVIEWS');
-export type ReviewReader = Pick<PostgresReviewQueue, 'list' | 'decide' | 'publish' | 'result'>;
+export type ReviewReader = Pick<
+  PostgresReviewQueue,
+  'list' | 'labReviews' | 'decide' | 'publish' | 'result'
+>;
 
 const MAX_REASON_LENGTH = 1000;
 
