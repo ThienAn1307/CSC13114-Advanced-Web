@@ -288,7 +288,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** contract version 3 and D18 in their own commit, red tests, then the code. The TA writes the reason, and the box starts with the reason of a proposed violation. The assistant then went through it in the browser on a local copy, as the TA and as the student.
 - **Changed:** the review of the draft found that line breaks in a reason were lost on the student's page, that a long reason of the model was cut into a sentence with another meaning, and that the decision history did not show reasons. Tests first again, then the fix.
 - **Rejected:** showing the proposal's own reason to the student. An `unsure` has none, a TA may decide `violation` for another reason, and D18 keeps the model's words away from the student.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I approved the plan, which named the contract change and the older tests to edit, before any code.
 
 ## 2026-12-29: The workspace is split into pages (Thiên Ân)
 
@@ -297,4 +297,4 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** one address per page without a router library; hidden pages stay mounted, so a decision being typed is kept; the administrator's screen as it was. Red tests came first, and the code moved in two commits that change no behaviour.
 - **Changed:** a test found that a screen reader would hear "1not reviewed". The review of the draft found that a list that could not load looked like no work, that the count of appeals went stale, that wide buttons shrank for the administrator, and that "Open" was wrong for a student once a lab is published early. All four are fixed, three of them with a red test first.
 - **Rejected:** the skill's first palette, dark with a green action, because green would mean both "act" and "accepted"; and its web fonts, because the system font needs no download.
-- **By hand:** (Thiên Ân writes this line before the merge)
+- **By hand:** I wrote no code by hand. I said that one long page was hard to use, asked for a Figma prototype before any code, and approved the pages after it.
