@@ -219,7 +219,7 @@ The SLO: 95% of submissions get a judge result within 60 seconds, over a 1-hour 
 - the ratio is below 95% for 5 minutes;
 - `leetkob_queue_oldest_age_seconds{queue="judge"}` is above 60 for 1 minute. The `check` queue is left out: at 15 model calls per minute (D8) it is expected to wait longer than that under load.
 
-A synthetic check calls `/v1/version` every 5 minutes and emails all three of us after 2 failures in a row.
+We planned a synthetic check that calls `/v1/version` every 5 minutes and emails all three of us, but never created it: the Synthetics page of the stack listed no checks on 2026-12-30. So nothing outside the VM tells us that the site is down. `MetricsMissing` fires when no metrics arrive for 5 minutes, which covers a stopped VM but not a broken proxy or certificate. The alerts email Thiên Ân only.
 
 Metric labels hold no student id or name: `lab` is the lab's id, `queue` is `judge` or `check`, `outcome` and `verdict` are fixed words.
 
