@@ -171,3 +171,10 @@ it('the administrator keeps a single page', async () => {
   expect(await screen.findByRole('heading', { name: 'Add a TA' })).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
 });
+
+// Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06
+it('the submit form says that the model does not decide the grade', async () => {
+  open('student');
+  await screen.findByRole('heading', { name: 'Submit a solution' });
+  expect(screen.getByText(/The model does not decide your grade/)).toBeTruthy();
+});

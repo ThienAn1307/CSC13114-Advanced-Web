@@ -324,4 +324,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** the contract and D18 in their own commit, red tests, then the code. The queue still decides alone what holds back Publish. The assistant went through it in a browser on a local copy: a `pass` outside the sample became a violation, and the student's mark fell from 10 to 8.5 after Publish.
 - **Changed:** the review found that a save that ended after the TA had changed the lab showed the old lab under the new lab's name, and that the view did not follow decisions made in the queue. Both are fixed, with red tests first.
 - **Rejected:** putting every pass in the queue. FAQ-10 keeps the queue short on purpose, and Publish would then wait for all of them.
+
+## 2026-12-29: The smaller gaps with the FAQ (Thiên Ân)
+
+- **Tool:** Claude Code
+- **Asked for:** the last part of the plan Thiên Ân approved after the audit against the FAQ: the smaller gaps, the dashboard faults, and a record of what still differs.
+- **Kept:** an unconfirmed violation now shows the TA the model's reason and the lines it suspected, and an answer whose lines do not match the code shows its reason (FAQ-09); the submit form says that the model does not decide the grade (FAQ-06); D29 lists three differences we keep. Tests came first.
+- **Changed:** the first red run did not include the dashboard tests, because they belong to `npm run test:deploy`. The assistant ran them there against the old file and the new one. The reason of a mismatched answer needed an edit to an older test that was not in the plan; the assistant asked first and Thiên Ân agreed. The second red run of the real-model check looked like the provider again; the reviewer read its next attempt and found a real wrongful deduction, which is now written in PR #92. The reviewer also found that no test refused a decision on a superseded submission; it has one now.
+- **Rejected:** showing lines that do not match the code as evidence. A TA could take an invented line for a real one. Changing the prompt for the one dev pair that failed.
 - **By hand:** I wrote no code by hand. I approved the plan before any code.

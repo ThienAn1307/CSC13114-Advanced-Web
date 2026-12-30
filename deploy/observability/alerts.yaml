@@ -1,6 +1,7 @@
 # The alert rules of decisions.md D22, in Prometheus rule format, next to dashboard.json. In
 # Grafana Cloud: Alerts & IRM > Alert rules > Import, or type them in as Grafana-managed rules with
-# the same query, threshold and "for"; the contact point emails all three of us.
+# the same query, threshold and "for"; the contact point emails Thiên Ân,
+# who owns the Grafana Cloud stack.
 #
 # What happens with no data:
 # - Rule 1 divides by the number of results in the hour. With no submissions that is 0/0 = NaN, and

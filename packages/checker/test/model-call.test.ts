@@ -159,7 +159,9 @@ describe('the evidence the model gives (D15)', () => {
       {
         constraintId: 'C2',
         verdict: 'unsure',
+        // The TA reads the model's reason (FAQ-09), never a line that is not in the code.
         evidence: [],
+        reason: 'because',
         decidedBy: 'guardrail',
         unsureCause: 'evidence-mismatch',
       },

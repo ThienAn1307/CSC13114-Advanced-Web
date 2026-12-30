@@ -563,9 +563,9 @@ export function App() {
       {/* Theo FAQ-06: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-06 */}
       <p>
         Your code is reviewed by automated rules and a model. The model receives the lab statement,
-        constraints, and code with comments and your identity removed. The TA reviews the result
-        before grades are published. The free Gemini service may allow Google reviewers to inspect
-        the stripped code.
+        constraints, and code with comments and your identity removed. The model does not decide
+        your grade: the TA reviews the result before grades are published. The free Gemini service
+        may allow Google reviewers to inspect the stripped code.
       </p>
       <form className="stack" onSubmit={submit}>
         <label>
