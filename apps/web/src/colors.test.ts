@@ -45,6 +45,7 @@ it.each([
   ['muted', 'page'],
   ['muted', 'soft'],
   ['muted', 'code'],
+  ['soft-ink', 'card'],
   ['soft-ink', 'soft'],
   ['soft-ink', 'soft-hover'],
   ['ok-ink', 'ok'],

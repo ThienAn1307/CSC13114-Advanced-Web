@@ -55,12 +55,12 @@ Counts cover the **latest submission of each student** in the lab, the one that 
 }
 ```
 
-| Field                 | Type                 | Meaning                                                               |
-| --------------------- | -------------------- | --------------------------------------------------------------------- |
-| `labId`               | string, UUID         | the lab from the path                                                 |
-| `publishedAt`         | string, ISO 8601 UTC | when the lab was published; the same value on every later call        |
-| `decisions`           | integer              | TA decisions on the verdicts counted in section 3                     |
-| `deductedConstraints` | integer              | decisions that are `violation`; each is one deduction for one student |
+| Field                 | Type                 | Meaning                                                                                                           |
+| --------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `labId`               | string, UUID         | the lab from the path                                                                                             |
+| `publishedAt`         | string, ISO 8601 UTC | when the lab was published; the same value on every later call                                                    |
+| `decisions`           | integer              | TA decisions on the verdicts of those submissions, in the queue or not ([get-lab-reviews.md](get-lab-reviews.md)) |
+| `deductedConstraints` | integer              | decisions that are `violation`; each is one deduction for one student                                             |
 
 ## 5. Problem types
 

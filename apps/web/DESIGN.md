@@ -231,6 +231,10 @@ Left-aligned buttons that show the class code with the class name as a small lin
 
 Links with an address such as `#review`. The current one has Header text and a 3px Action line below. A count of waiting work follows the name; `!` means that the list could not load.
 
+### Views
+
+Two secondary buttons above the review page switch between the queue and all submissions. The pressed one keeps Soft and takes a 3px Action line below, like a page link; the other is on Card.
+
 ### Cards
 
 White, 1px Line border, 0.8rem radius, 1.4rem padding. A card should hold one task: a form, a list of labs, the review queue, or a member form.

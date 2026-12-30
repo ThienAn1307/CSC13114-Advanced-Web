@@ -9,7 +9,7 @@ interface Evidence {
 }
 const REFRESH_MS = 10_000;
 
-interface LabRef {
+export interface LabRef {
   id: string;
   title: string;
 }
@@ -19,7 +19,7 @@ interface Published {
   decisions: number;
   deductedConstraints: number;
 }
-interface Proposal {
+export interface Proposal {
   id: string;
   submissionId: string;
   labId: string;
@@ -33,6 +33,8 @@ interface Proposal {
   unsureCause: string | null;
   decidedBy: string;
   decision: 'pass' | 'violation' | null;
+  /** False for a pass outside the sample: a TA may decide it, but Publish does not wait for it. */
+  queued?: boolean;
   reviewEvidence?: Evidence[] | null;
   source: string;
   history?: {
@@ -45,13 +47,13 @@ interface Proposal {
 }
 
 /** The body of POST /v1/classes/{classId}/reviews/{proposalId}/decision. */
-interface DecisionBody {
+export interface DecisionBody {
   decision: 'pass' | 'violation';
   evidence: Evidence[];
   reason?: string;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function PublishRow({
   lab,
@@ -181,7 +183,7 @@ function draftReason({ verdict, reason, decidedBy, history = [] }: Proposal): st
 /** The line a typed value names, or NaN: `5.0` and `1e1` are numbers to JavaScript, not here. */
 const lineOf = (value: string) => (/^\d+$/.test(value) ? Number(value) : NaN);
 
-function ReviewItem({
+export function ReviewItem({
   proposal,
   save,
   locked,
@@ -258,6 +260,7 @@ function ReviewItem({
     }
   }
 
+  const waiting = !proposal.decision && proposal.queued !== false;
   const deduction = `${proposal.deduction} point${proposal.deduction === 1 ? '' : 's'}`;
 
   return (
@@ -265,8 +268,8 @@ function ReviewItem({
       <h3>
         {proposal.labTitle}: {proposal.constraint}
       </h3>
-      <p className={proposal.decision ? 'review-status' : 'review-status waiting'}>
-        {proposal.decision ? 'Reviewed' : 'Not reviewed'}
+      <p className={waiting ? 'review-status waiting' : 'review-status'}>
+        {proposal.decision ? 'Reviewed' : waiting ? 'Not reviewed' : 'Not in the review queue'}
       </p>
       <p>
         {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
