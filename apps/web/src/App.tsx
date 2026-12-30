@@ -4,7 +4,9 @@ import { StudentAppeal, TaAppeals } from './Appeals.js';
 import { LabResult } from './LabResult.js';
 import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
+import { AllSubmissions } from './AllSubmissions.js';
 import { ReviewQueue } from './ReviewQueue.js';
+import { statusTone, submissionLabels } from './submission-status.js';
 import { SubmissionResults } from './SubmissionResults.js';
 import { VersionFooter } from './VersionFooter.js';
 import { ApiError, request } from './api.js';
@@ -27,25 +29,6 @@ type Submission = { id: string; labId: string; status: string; receivedAt: strin
 
 type CardAction = 'createClass' | `addMember:${string}` | `submit:${string}`;
 type CardFeedback = { pending: boolean; notice?: string; error?: string };
-
-const submissionLabels: Record<string, string> = {
-  queued: 'Queued',
-  judging: 'Judging…',
-  judged: 'Judged',
-  failed: 'Could not be judged',
-  AC: 'Accepted',
-  WA: 'Wrong answer',
-  CE: 'Compile error',
-  RE: 'Runtime error',
-  TLE: 'Time limit exceeded',
-  MLE: 'Memory limit exceeded',
-};
-
-/** The colour next to the words above: green is accepted, red is a wrong answer, the rest says nothing about the code. */
-function statusTone(status: string): string {
-  if (status === 'AC') return '';
-  return ['WA', 'CE', 'RE', 'TLE', 'MLE'].includes(status) ? 'wrong' : 'neutral';
-}
 
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   return (
@@ -122,6 +105,7 @@ export function App() {
   const [labs, setLabs] = useState<Lab[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const page = usePage(session?.role);
+  const [allSubmissions, setAllSubmissions] = useState(false);
   /** Verdicts without a TA decision, per lab id; null when the queue cannot load. */
   const [waiting, setWaiting] = useState<Record<string, number> | null>({});
   const [pendingAppeals, setPendingAppeals] = useState<number | null>(0);
@@ -736,13 +720,42 @@ export function App() {
             {classId && session.role === 'ta' && (
               <>
                 <div hidden={page !== 'review'}>
-                  <ReviewQueue
-                    classId={classId}
-                    token={session.token}
-                    labs={labs}
-                    shown={page === 'review'}
-                    onWaiting={setWaiting}
-                  />
+                  <div className="views" role="group" aria-label="What to review">
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-pressed={!allSubmissions}
+                      onClick={() => setAllSubmissions(false)}
+                    >
+                      Review queue
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-pressed={allSubmissions}
+                      onClick={() => setAllSubmissions(true)}
+                    >
+                      All submissions
+                    </button>
+                  </div>
+                  <div hidden={!allSubmissions}>
+                    <AllSubmissions
+                      key={classId}
+                      classId={classId}
+                      token={session.token}
+                      labs={labs}
+                      shown={page === 'review' && allSubmissions}
+                    />
+                  </div>
+                  <div hidden={allSubmissions}>
+                    <ReviewQueue
+                      classId={classId}
+                      token={session.token}
+                      labs={labs}
+                      shown={page === 'review' && !allSubmissions}
+                      onWaiting={setWaiting}
+                    />
+                  </div>
                 </div>
                 <div hidden={page !== 'appeals'}>
                   <TaAppeals

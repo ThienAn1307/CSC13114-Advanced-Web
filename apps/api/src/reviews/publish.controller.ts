@@ -1,4 +1,4 @@
-import { Controller, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtGuard } from '../auth/auth.module.js';
 import { Problem } from '../common/problem.js';
 import { isUuid } from '../common/request.js';
@@ -25,6 +25,16 @@ function blockedDetail({ unreviewed, pipeline }: PublishPending): string {
 @UseGuards(JwtGuard)
 export class PublishController {
   constructor(@Inject(REVIEWS) private readonly reviews: ReviewReader) {}
+
+  /** docs/contract/get-lab-reviews.md */
+  @Get(':labId/reviews')
+  async labReviews(@Req() request: SubmissionRequest, @Param('labId') labId: string) {
+    if (request.user!.role !== 'ta')
+      throw new Problem('forbidden-role', 'Only TAs may review verdicts.');
+    const result = isUuid(labId) ? await this.reviews.labReviews(request.user!, labId) : null;
+    if (!result) throw new Problem('lab-not-found', 'Lab not found.');
+    return result;
+  }
 
   // No request body is read: the route does not look at it, and app.ts does not parse it.
   @Post(':labId/publish')

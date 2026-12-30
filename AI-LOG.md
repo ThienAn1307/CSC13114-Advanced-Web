@@ -316,3 +316,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the review found that the first draft let one lost job that cannot be stored stop every other check. That became a red test before the fix was committed; healthy jobs are now claimed first.
 - **Rejected:** cutting the evidence inside `storeProposals`, because an older test requires that function to refuse 101 lines. Also counting old failed jobs in Publish: a lab with one would stay blocked with nothing in the queue to decide.
 - **By hand:** I wrote no code by hand. I asked for the check against the FAQ and approved the plan before any code.
+
+## 2026-12-29: A TA opens every submission and may change any verdict (Thiên Ân)
+
+- **Tool:** Claude Code with a `code-reviewer` subagent
+- **Asked for:** close the gap with FAQ-10 that the audit of the same day found: a TA could decide only the verdicts of the review queue. Thiên Ân approved the plan, with the contract change and one older test to edit, before any code.
+- **Kept:** the contract and D18 in their own commit, red tests, then the code. The queue still decides alone what holds back Publish. The assistant went through it in a browser on a local copy: a `pass` outside the sample became a violation, and the student's mark fell from 10 to 8.5 after Publish.
+- **Changed:** the review found that a save that ended after the TA had changed the lab showed the old lab under the new lab's name, and that the view did not follow decisions made in the queue. Both are fixed, with red tests first.
+- **Rejected:** putting every pass in the queue. FAQ-10 keeps the queue short on purpose, and Publish would then wait for all of them.
+- **By hand:** I wrote no code by hand. I approved the plan before any code.

@@ -300,7 +300,8 @@ pre {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.labs .tag {
+.labs .tag,
+.submission-row summary .tag {
   display: inline-block;
   margin: 0 0 0 0.5rem;
   padding: 0.1rem 0.5rem;
@@ -310,15 +311,18 @@ pre {
   font-weight: 600;
 }
 .labs .waiting,
+.submission-row summary .waiting,
 .review-status.waiting {
   background: var(--waiting);
   color: var(--waiting-ink);
 }
-.labs .wrong {
+.labs .wrong,
+.submission-row summary .wrong {
   background: var(--error);
   color: var(--error-ink);
 }
-.labs .neutral {
+.labs .neutral,
+.submission-row summary .neutral {
   background: var(--soft);
   color: var(--soft-ink);
 }
@@ -380,6 +384,26 @@ pre {
 .source code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* Two views of one page: the pressed one is where the TA is. */
+.views {
+  margin-bottom: 1rem;
+}
+.views [aria-pressed='false'] {
+  background: var(--card);
+}
+.views [aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--action);
+}
+.submission-row {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.submission-row summary {
+  cursor: pointer;
+}
+pre.source {
+  padding: 0.8rem;
 }
 .review-item {
   margin-top: 1.4rem;
