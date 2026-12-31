@@ -342,3 +342,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the older test asked for the form before Publish; it now asks that the button is absent before Publish and present on a deduction after it.
 - **Rejected:** a note in `PA5.md` that the reviewer suggested. That file describes the version we handed in, which still shows the button.
 - **By hand:** I wrote no code by hand. I found the button while watching the demo, asked why it was there, and agreed to the fix.
+
+## 2026-12-31: Tables, search and dialogs in the web app (Thiên Ân)
+
+- **Tool:** Claude Code with the `impeccable` live mode, and `code-reviewer` and `pr-test-analyzer` subagents
+- **Asked for:** Thiên Ân went through the pages in the browser, picked what looked wrong and wrote a comment on it. The assistant changed the code after each comment. The labs, the review queue and the appeals became tables with search, filters and pages; "New lab" and a lab's details open in a dialog; the lab field of the submit form can be searched.
+- **Kept:** every rule stays on the server. The API changed in one place: a TA's list of labs now has `publishedAt`, and a test asks that a student's list does not.
+- **Changed:** the footer shows the version of the package and no longer the commit; `GET /v1/version` still answers the commit. The review found six faults in the assistant's code, among them a student's typed appeal lost on opening another lab, and a lab still shown as "Open" after Publish. Each has a test that was red before the fix (`lab-dialogs`, `appeal-table` and `student-labs`). Most of the other code was written before its tests.
+- **Rejected:** Thiên Ân refused the first layout of an opened appeal, the search bar on All submissions, the Student filter on Appeals, the arrows on the folded parts, and submission ids where a TA has no use for them. An API for the list of students was proposed and left out, because no rubric row asks for it.
+- **By hand:** I wrote no code by hand. I chose what to change on each page, tried the result in the browser, and agreed to stop here before the oral.
