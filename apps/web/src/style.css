@@ -596,10 +596,285 @@ pre.source {
    edge of the bar, so it needs no exception when the facts wrap. */
 .facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.8rem 0;
+  margin: 0 -1.25rem 0 calc(-1.25rem - 1px);
+}
+.facts div {
+  padding: 0 1.25rem;
+  border-left: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.evidence-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem 1.5rem;
+}
+.evidence-sides > div + div {
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--line);
+}
+.evidence-sides p {
+  margin: 0 0 0.5rem;
+}
+.review-item .evidence-lines {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  list-style: none;
+  border-radius: 0.4rem;
+  background: var(--code);
+  font-size: 0.85rem;
+}
+.evidence-lines span {
+  margin-right: 0.6rem;
+  color: var(--label);
+}
+.evidence-lines code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.part-source p,
+.part-decision p {
+  margin: 0 0 1rem;
+}
+.part-evidence .fold {
+  margin-top: 0.8rem;
+}
+.part-source small {
+  display: block;
+  margin-top: 0.5rem;
+}
+.search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.2rem 0 0.6rem;
+}
+.search-bar input {
+  flex: 0 1 20rem;
+  margin: 0;
+}
+.search-bar select {
+  width: auto;
+  margin: 0;
+}
+.search-bar p {
+  margin: 0;
+}
+.queue-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem 1.5rem;
+  align-items: center;
+  margin-bottom: 1.4rem;
+}
+.queue-head h2,
+.queue-head p,
+.queue-head button {
+  margin: 0;
+}
+.queue-head p {
+  grid-column: 1 / -1;
+}
+.queue-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.queue-refresh small {
+  color: var(--muted);
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th,
+.data-table td {
+  padding: 0.7rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.data-table thead th {
+  color: var(--label);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+/* The short columns are centred, so that a name stands right above its values. */
+.data-table tr > :not(:first-child) {
+  text-align: center;
+}
+.data-table tr > :last-child {
+  text-align: right;
+}
+.data-table button {
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+}
+.data-table .tag {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--soft);
+  color: var(--soft-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.data-table .tag + .tag {
+  margin-left: 0.4rem;
+}
+.data-table .tag.accepted {
+  background: var(--ok);
+  color: var(--ok-ink);
+}
+.data-table .tag.wrong {
+  background: var(--error);
+  color: var(--error-ink);
+}
+.data-table .tag.pending {
+  background: var(--waiting);
+  color: var(--waiting-ink);
+}
+/* One line of a long text; the whole is in the details. */
+.data-table .text span {
+  display: block;
+  max-width: 22rem;
+  margin: 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-table .tag.unpublished {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+}
+.data-table .waiting {
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--waiting);
+  color: var(--waiting-ink);
+  font-weight: 700;
+}
+/* A field to search in, over a list that scrolls instead of growing with the number of labs. */
+.picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.picker-side {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+.picker-side button {
+  margin: 0;
+}
+.picker {
+  position: relative;
+  flex: 0 1 28rem;
+}
+.picker input {
+  margin-top: 0.4rem;
+}
+.picker-list {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  left: 0;
+  margin-top: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--card);
+  box-shadow: 0 0.5rem 1.5rem var(--shadow);
+}
+.picker-list ul {
+  position: relative;
+  /* Six rows and a half: the cut row tells that the list goes on. */
+  max-height: 16.4rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.picker-list li,
+.picker-list p {
+  margin: 0;
+  padding: 0.6rem 0.7rem;
+}
+.picker-list li {
+  cursor: pointer;
+}
+.picker-list li:hover {
+  background: var(--page);
+}
+.picker-list li.active {
+  background: var(--soft);
+}
+.picker-list li[aria-selected='true'] {
+  color: var(--soft-ink);
+  font-weight: 700;
+}
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
   margin-top: 1rem;
+}
+.pager button {
+  margin: 0;
+}
+.detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.detail-title h2 {
+  margin: 0;
+}
+.detail-title h2:focus {
+  outline: none;
+}
+.detail-title > span {
+  color: var(--muted);
+}
+.detail-title strong {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+/* The arrow itself, not its padding, lines up with the text below. */
+.detail-title .back {
+  margin: 0 0 0 -0.6rem;
+  padding: 0.4rem;
+}
+.back:not(:hover) {
+  background: none;
+}
+.back svg {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .publish-row {
   display: flex;
@@ -610,6 +885,9 @@ pre.source {
 }
 .publish-row p {
   margin: 0;
+}
+.publish-row button:last-child {
+  margin-right: 0;
 }
 .publish-row > .error {
   flex-basis: 100%;
@@ -623,14 +901,43 @@ pre.source {
   color: var(--error-ink);
   background: var(--error);
 }
+.published {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .notice {
   color: var(--ok-ink);
   background: var(--ok);
 }
 @media (max-width: 720px) {
-  .review-work,
-  .layout {
+  .search-bar input {
+    flex-basis: 100%;
+  }
+  .search-bar select {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  /* What these columns say is also in the details; without them a table fits a phone. */
+  .data-table .wide {
+    display: none;
+  }
+  .data-table th,
+  .data-table td {
+    padding: 0.6rem 0.25rem;
+  }
+  .review-item,
+  .layout,
+  .constraints li {
     grid-template-columns: 1fr;
+  }
+  .constraints div {
+    grid-row: auto;
+  }
+  .constraints strong,
+  .constraints small {
+    padding-left: 0;
+    border-left: 0;
   }
   header {
     padding: 1rem;
@@ -650,4 +957,7 @@ footer.version {
   font-size: 0.8rem;
   color: var(--muted);
   text-align: center;
+}
+footer.version strong {
+  color: var(--ink);
 }
