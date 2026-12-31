@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -58,6 +59,7 @@ it('the TA publishes after confirming, and the lab shows Published', async () =>
     },
   });
   render(<ReviewQueue classId="class-1" token="test-token" labs={labs} />);
+  await openLab();
   await screen.findByText(/Use a loop/);
 
   fireEvent.click(screen.getByRole('button', { name: 'Publish Lab one' }));
@@ -87,6 +89,7 @@ it('a blocked Publish shows the pending counts and refreshes the queue', async (
     },
   });
   render(<ReviewQueue classId="class-1" token="test-token" labs={labs} />);
+  await openLab();
   await screen.findByText(/Use a loop/);
   expect(calls(mockFetch, '/v1/classes/class-1/reviews')).toHaveLength(1);
 
@@ -104,6 +107,7 @@ it('a blocked Publish shows the pending counts and refreshes the queue', async (
 it('Cancel sends nothing', async () => {
   const mockFetch = stubFetch({ status: 200, body: {} });
   render(<ReviewQueue classId="class-1" token="test-token" labs={labs} />);
+  await openLab();
   await screen.findByText(/Use a loop/);
 
   fireEvent.click(screen.getByRole('button', { name: 'Publish Lab one' }));

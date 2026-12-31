@@ -678,6 +678,7 @@ export function App() {
                       labs={labs}
                       shown={page === 'review' && !allSubmissions}
                       onWaiting={setWaiting}
+                      onPublished={() => setLabReload((value) => value + 1)}
                     />
                   </div>
                 </div>

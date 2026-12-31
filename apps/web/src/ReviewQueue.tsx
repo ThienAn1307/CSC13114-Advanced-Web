@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { ShowHide } from './ShowHide.js';
+import { BackButton, useOpened, useTable } from './table-parts.js';
 import { SourceLines } from './SourceLines.js';
 import { request } from './api.js';
 
@@ -439,12 +440,37 @@ function inPlace(shown: Proposal[], next: Proposal[]): Proposal[] {
   return [...next].sort((a, b) => (place.get(a.id) ?? last) - (place.get(b.id) ?? last));
 }
 
+type LabGroup = { lab: LabRef; items: Proposal[]; canPublish: boolean };
+
+/**
+ * The labs with their verdicts. They follow the order of the queue, so a lab that waits for a TA
+ * comes first and never hides on a later page; labs without verdicts close the list.
+ */
+function byLab(items: Proposal[], labs: LabRef[]): LabGroup[] {
+  const known = new Map(labs.map((lab) => [lab.id, lab]));
+  const groups = new Map<string, LabGroup>();
+  for (const item of items) {
+    const group = groups.get(item.labId);
+    if (group) group.items.push(item);
+    else
+      groups.set(item.labId, {
+        lab: known.get(item.labId) ?? { id: item.labId, title: item.labTitle },
+        items: [item],
+        canPublish: known.has(item.labId),
+      });
+  }
+  for (const lab of labs)
+    if (!groups.has(lab.id)) groups.set(lab.id, { lab, items: [], canPublish: true });
+  return [...groups.values()];
+}
+
 export function ReviewQueue({
   classId,
   token,
   labs = [],
   shown = true,
   onWaiting,
+  onPublished,
 }: {
   classId: string;
   token: string;
@@ -456,9 +482,26 @@ export function ReviewQueue({
    * Must keep its identity.
    */
   onWaiting?: (perLab: Record<string, number> | null) => void;
+  /** Called after a lab is published, so that the list of labs can say so too. */
+  onPublished?: () => void;
 }) {
   const [items, setItems] = useState<Proposal[]>([]);
   const [published, setPublished] = useState<Record<string, Published>>({});
+  const { card, opened: openLab, setOpened: setOpenLab } = useOpened();
+  const groups = byLab(items, labs);
+  const publishedOf = (lab: LabRef): Published | undefined =>
+    published[lab.id] ?? (lab.publishedAt ? { publishedAt: lab.publishedAt } : undefined);
+  const { onPage, pager, bar, reset } = useTable(groups, 'labs', ({ lab }) => lab.title, {
+    'Left to review': {
+      'Some left': ({ items }) => items.some((item) => !item.decision),
+      'All reviewed': ({ items }) => items.length > 0 && items.every((item) => item.decision),
+      'No verdicts yet': ({ items }) => items.length === 0,
+    },
+    Status: {
+      Published: ({ lab }) => publishedOf(lab) !== undefined,
+      'Not published': ({ lab }) => publishedOf(lab) === undefined,
+    },
+  });
   const url = `/v1/classes/${classId}/reviews`;
 
   const [loaded, setLoaded] = useState(false);
@@ -499,6 +542,8 @@ export function ReviewQueue({
     setLoaded(false);
     setLoadError('');
     setUpdatedAt(null);
+    setOpenLab('');
+    reset();
     void load();
     // New verdicts arrive while the TA watches; a hidden tab does not poll. The browser may also
     // slow the timer while the window sits behind others, so coming back reloads at once.
@@ -513,7 +558,7 @@ export function ReviewQueue({
       window.removeEventListener('focus', reload);
       document.removeEventListener('visibilitychange', reload);
     };
-  }, [url, load]);
+  }, [url, load, setOpenLab, reset]);
 
   useEffect(() => {
     if (shown) setItems(waitingFirst);
@@ -527,66 +572,135 @@ export function ReviewQueue({
     return () => onWaiting?.({});
   }, [items, loadError, onWaiting]);
 
+  /** Published in this visit, with its counts, or before it. */
+
   async function save(id: string, body: DecisionBody) {
     await request(`${url}/${id}/decision`, token, body);
     await load();
   }
 
-  return (
-    <section className="card">
-      <h2>Review queue</h2>
-      {loaded && items.length > 0 && (
-        <p>
-          <strong>
-            Not reviewed: {items.filter((item) => !item.decision).length} of {items.length}
-          </strong>
-        </p>
-      )}
-      <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
-      <div>
-        <button type="button" className="secondary" onClick={() => void load(true)}>
-          Refresh
-        </button>
-        {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}
+  const opened = groups.some((group) => group.lab.id === openLab);
+  const error = loadError && (
+    <p className="error" role="alert">
+      {loadError}
+    </p>
+  );
+
+  const row = ({ lab, items: verdicts }: LabGroup) => {
+    const left = verdicts.filter((item) => !item.decision).length;
+    return (
+      <tr key={lab.id}>
+        <th scope="row">{lab.title}</th>
+        <td className="wide">{verdicts.length}</td>
+        <td>
+          {left > 0 ? (
+            <span className="waiting">{left}</span>
+          ) : verdicts.length > 0 ? (
+            'All reviewed'
+          ) : (
+            'No verdicts yet'
+          )}
+        </td>
+        <td>
+          <span className={`tag ${publishedOf(lab) ? 'neutral' : 'unpublished'}`}>
+            {publishedOf(lab) ? 'Published' : 'Not published'}
+          </span>
+        </td>
+        <td>
+          <button
+            type="button"
+            className="secondary"
+            data-open={lab.id}
+            onClick={() => setOpenLab(lab.id)}
+          >
+            Open lab <span className="visually-hidden">{lab.title}</span>
+          </button>
+        </td>
+      </tr>
+    );
+  };
+  const detail = ({ lab, items: verdicts, canPublish }: LabGroup) => {
+    const left = verdicts.filter((item) => !item.decision).length;
+    const heading = (
+      <div className="detail-title">
+        <BackButton onClick={() => setOpenLab('')} />
+        <span>Review queue /</span>
+        <h2 tabIndex={-1}>{lab.title}</h2>
+        <strong>
+          {verdicts.length > 0 ? `Not reviewed: ${left} of ${verdicts.length}` : 'No verdicts yet'}
+        </strong>
       </div>
-      {loadError && (
-        <p className="error" role="alert">
-          {loadError}
-        </p>
-      )}
-      {labs.length > 0 && (
-        <div className="stack">
-          <h3>Publish</h3>
-          <p>The server refuses while any verdict has no TA decision.</p>
-          {labs.map((lab) => (
-            <PublishRow
-              key={lab.id}
-              lab={lab}
-              token={token}
-              published={published[lab.id]}
-              onPublished={(labId, result) =>
-                setPublished((current) => ({ ...current, [labId]: result }))
-              }
-              onBlocked={load}
-              heading={<strong>{lab.title}</strong>}
-            />
-          ))}
-        </div>
-      )}
-      {!loaded ? (
-        !loadError && <p>Loading…</p>
-      ) : items.length ? (
-        items.map((item) => (
+    );
+    return (
+      // A closed lab stays mounted, so a reason typed there is still there when it opens again.
+      <div className="detail" key={lab.id} hidden={openLab !== lab.id}>
+        {canPublish ? (
+          <PublishRow
+            lab={lab}
+            token={token}
+            published={publishedOf(lab)}
+            onPublished={(labId, result) => {
+              setPublished((current) => ({ ...current, [labId]: result }));
+              onPublished?.();
+            }}
+            onBlocked={load}
+            heading={heading}
+          />
+        ) : (
+          <div className="publish-row">{heading}</div>
+        )}
+        {openLab === lab.id && error}
+        {verdicts.map((item) => (
           <ReviewItem
             key={item.id}
             proposal={item}
             save={save}
-            locked={published[item.labId] !== undefined}
+            locked={publishedOf(lab) !== undefined}
+            grouped
           />
-        ))
-      ) : (
-        <p>No proposals to review.</p>
-      )}
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <section className="card" ref={card}>
+      <div hidden={opened}>
+        <div className="queue-head">
+          <h2>Review queue</h2>
+          <div className="queue-refresh">
+            {updatedAt && <small>Updated {updatedAt.toLocaleTimeString()}</small>}
+            <button type="button" className="secondary" onClick={() => void load(true)}>
+              Refresh
+            </button>
+          </div>
+          <p>Verdicts are proposals. A TA must decide before any grade can be published.</p>
+        </div>
+        {!opened && error}
+        {!loaded && !loadError && <p>Loading…</p>}
+        {loaded && groups.length === 0 && <p>No proposals to review.</p>}
+        {loaded && bar}
+        {loaded && onPage.length > 0 && (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Lab</th>
+                <th scope="col" className="wide">
+                  Verdicts
+                </th>
+                <th scope="col">Left to review</th>
+                <th scope="col">Status</th>
+                <th scope="col">
+                  <span className="visually-hidden">Action</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>{onPage.map(row)}</tbody>
+          </table>
+        )}
+        {loaded && pager}
+      </div>
+      {groups.map(detail)}
     </section>
   );
 }

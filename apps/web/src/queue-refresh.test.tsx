@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -131,6 +132,7 @@ it('an older reload answering last does not undo a newer one', async () => {
 
   // A reload (Refresh or a poll) is in flight and read the queue before the decision.
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await openLab();
   // The TA saves a decision: the POST, then the reload that follows it.
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
   fireEvent.change(screen.getByLabelText('Evidence line numbers'), { target: { value: '1' } });

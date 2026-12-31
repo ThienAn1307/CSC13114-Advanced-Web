@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { SourceLines } from './SourceLines.js';
 
@@ -30,6 +31,7 @@ async function open() {
   const fetchMock = vi.fn<typeof fetch>(() => Promise.resolve(Response.json([proposal])));
   vi.stubGlobal('fetch', fetchMock);
   render(<ReviewQueue classId="c" token="session" />);
+  await openLab();
   const code = within(await screen.findByRole('group', { name: 'Submission source' }));
   const line = (number: number) => code.getByRole('button', { name: `${number} step${number}();` });
   const field = screen.getByLabelText<HTMLInputElement>('Evidence line numbers');

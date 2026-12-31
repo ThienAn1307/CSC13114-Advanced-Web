@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -33,6 +34,7 @@ it('requires a TA to select a decision and sends matching source evidence', asyn
   });
   vi.stubGlobal('fetch', mockFetch);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   expect(await screen.findByText(/timeout/)).toBeTruthy();
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decision' });
   expect(submit.disabled).toBe(true);
