@@ -11,6 +11,8 @@ export interface LabSummary {
   memoryLimitMb?: number;
   /** The lab's own cap on model calls (D28); shown to the TA only. */
   maxModelCalls?: number;
+  /** When the lab was published; shown to the TA only, missing before Publish. */
+  publishedAt?: Date;
   constraints?: LabConstraint[];
   testCases?: LabTestCase[];
 }
@@ -23,7 +25,7 @@ export interface LabTestCase {
   input: string;
   expectedOutput: string;
 }
-export type LabDraft = Omit<LabSummary, 'id' | 'classId' | 'constraints'> & {
+export type LabDraft = Omit<LabSummary, 'id' | 'classId' | 'constraints' | 'publishedAt'> & {
   constraints?: Omit<LabConstraint, 'id'>[];
 };
 export interface Labs {
