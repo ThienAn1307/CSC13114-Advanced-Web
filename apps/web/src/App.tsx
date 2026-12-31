@@ -481,24 +481,6 @@ export function App() {
                         labId={lab.id}
                         token={session.token}
                         hasSubmission={!!latest}
-                        prePublish={
-                          latest &&
-                          (lab.constraints?.length ?? 0) > 0 && (
-                            <ul aria-label="Request an appeal">
-                              {lab.constraints?.map((constraint) => (
-                                <li key={constraint.id}>
-                                  <strong>{constraint.text}</strong>
-                                  <StudentAppeal
-                                    token={session.token}
-                                    submissionId={latest.id}
-                                    constraintId={constraint.id}
-                                    appeal={null}
-                                  />
-                                </li>
-                              ))}
-                            </ul>
-                          )
-                        }
                         renderAppeal={(result, constraint) =>
                           result.submissionId ? (
                             <StudentAppeal

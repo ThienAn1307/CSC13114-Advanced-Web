@@ -31,14 +31,13 @@ interface Props {
   labId: string;
   token: string;
   hasSubmission: boolean;
-  prePublish?: ReactNode;
   renderAppeal?: (
     result: LabResultData,
     constraint: LabResultData['constraints'][number],
   ) => ReactNode;
 }
 
-export function LabResult({ labId, token, hasSubmission, prePublish, renderAppeal }: Props) {
+export function LabResult({ labId, token, hasSubmission, renderAppeal }: Props) {
   const [requested, setRequested] = useState(false);
   const [result, setResult] = useState<LabResultData | null>();
   const [error, setError] = useState('');
@@ -90,12 +89,7 @@ export function LabResult({ labId, token, hasSubmission, prePublish, renderAppea
           {error}
         </p>
       )}
-      {result === null && (
-        <>
-          <p>No published result available yet.</p>
-          {prePublish}
-        </>
-      )}
+      {result === null && <p>No published result available yet.</p>}
       {result && (
         <>
           <p aria-live="polite">
