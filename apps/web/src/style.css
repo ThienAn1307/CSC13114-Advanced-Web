@@ -24,6 +24,7 @@
   --error: #fee2e2;
   --error-ink: #991b1b;
   --shadow: rgb(15 23 42 / 0.08);
+  --backdrop: rgb(15 23 42 / 0.5);
   font-family: system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -311,8 +312,7 @@ pre {
   font-weight: 600;
 }
 .labs .waiting,
-.submission-row summary .waiting,
-.review-status.waiting {
+.submission-row summary .waiting {
   background: var(--waiting);
   color: var(--waiting-ink);
 }
@@ -329,19 +329,136 @@ pre {
 .labs strong.tag {
   margin-left: 0;
 }
-.review-item > .review-status.waiting {
-  width: fit-content;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
 .class-list small {
   color: var(--muted);
+}
+.labs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.labs-head h3 {
+  margin: 0;
+}
+dialog {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 4rem);
+  padding: 1.4rem 1.4rem 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--ink);
+}
+dialog.lab {
+  width: min(56rem, calc(100vw - 2rem));
+}
+dialog.lab .constraints li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+dialog.lab h3 {
+  margin: 1.4rem 0 0.6rem;
+}
+dialog.lab .preformatted {
+  margin: 0;
+}
+dialog.lab .fold {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+dialog.lab .dialog-actions {
+  margin-top: 1.4rem;
+}
+dialog::backdrop {
+  background: var(--backdrop);
+}
+/* The form is long; its buttons stay in reach. */
+.dialog-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+  background: var(--card);
 }
 .labs li {
   padding: 0.8rem 0;
   border-bottom: 1px solid var(--line);
+}
+/* A word instead of the browser's arrow. */
+.fold summary {
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+}
+.fold b {
+  margin-left: 0.5rem;
+  color: var(--action);
+  font-weight: 600;
+}
+.fold summary:hover b {
+  text-decoration: underline;
+}
+.fold:not([open]) .when-open,
+.fold[open] .when-closed {
+  display: none;
+}
+.case {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.fold summary + .case {
+  margin-top: 0.7rem;
+}
+.case h4 {
+  grid-row: 1 / span 2;
+  margin: 0;
+}
+.case div {
+  grid-column: 2;
+}
+.case p {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+}
+.case pre {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.4rem;
+  background: var(--code);
+}
+/* The rule on the left; on the right its deduction, and below that what checks it. */
+.constraints {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.constraints li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  column-gap: 1.5rem;
+}
+.constraints li:last-child {
+  border-bottom: 0;
+}
+.constraints div {
+  grid-row: 1 / span 2;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.constraints strong,
+.constraints small {
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--line);
+}
+.constraints small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 /* A line of the submitted code. */
 .source {
@@ -405,22 +522,79 @@ pre {
 pre.source {
   padding: 0.8rem;
 }
+/* One verdict: what its state is, the evidence of both sides, then the code beside the decision. */
 .review-item {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1.5rem;
+  align-items: start;
   margin-top: 1.4rem;
   padding-top: 1.4rem;
   border-top: 1px solid var(--line);
 }
-.review-item > h3,
-.review-item > p {
-  margin: 0 0 0.4rem;
-}
 /* A hard rule can name a hundred lines; the form must stay within reach. */
-.review-item > p,
+.evidence-sides p,
 .review-item ul {
   max-height: 9rem;
   overflow: auto;
 }
-.review-work {
+.review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.review-head h3,
+.review-head p {
+  margin: 0;
+}
+.review-head .review-status {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--ok);
+  color: var(--ok-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.review-head .review-status.rejected {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+.review-head .review-status.pending,
+.review-head .review-status.waiting {
+  background: var(--waiting);
+  color: var(--waiting-ink);
+}
+.review-head,
+.part-status,
+.part-evidence {
+  grid-column: 1 / -1;
+}
+.part-status {
+  overflow: hidden;
+  padding: 1rem 1.25rem;
+  border-radius: 0.4rem;
+  background: var(--page);
+}
+.part-source,
+.part-decision {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.review-item h4 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.review-item h5 {
+  margin: 0 0 0.35rem;
+  color: var(--label);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+/* Equal columns over the whole width. The line before the first one of each row is cut off by the
+   edge of the bar, so it needs no exception when the facts wrap. */
+.facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
