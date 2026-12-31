@@ -333,3 +333,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the first red run did not include the dashboard tests, because they belong to `npm run test:deploy`. The assistant ran them there against the old file and the new one. The reason of a mismatched answer needed an edit to an older test that was not in the plan; the assistant asked first and Thiên Ân agreed. The second red run of the real-model check looked like the provider again; the reviewer read its next attempt and found a real wrongful deduction, which is now written in PR #92. The reviewer also found that no test refused a decision on a superseded submission; it has one now.
 - **Rejected:** showing lines that do not match the code as evidence. A TA could take an invented line for a real one. Changing the prompt for the one dev pair that failed.
 - **By hand:** I wrote no code by hand. I approved the plan before any code.
+
+## 2026-12-31: No appeal button before Publish (Thiên Ân)
+
+- **Tool:** Claude Code with a `code-reviewer` subagent
+- **Asked for:** Thiên Ân watched the demo video and asked why a student sees an "Appeal" button before the grades are published. The assistant compared the page with FAQ-13, proposed to hide it, and Thiên Ân agreed, with one older test to edit.
+- **Kept:** the button on each deduction after Publish, and the server's refusal (`409 lab-not-published`), which was right all along. The edited test was red first.
+- **Changed:** the older test asked for the form before Publish; it now asks that the button is absent before Publish and present on a deduction after it.
+- **Rejected:** a note in `PA5.md` that the reviewer suggested. That file describes the version we handed in, which still shows the button.
+- **By hand:** I wrote no code by hand. I found the button while watching the demo, asked why it was there, and agreed to the fix.
