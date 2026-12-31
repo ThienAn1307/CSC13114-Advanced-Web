@@ -27,7 +27,8 @@ type Lab = {
 };
 type Submission = { id: string; labId: string; status: string; receivedAt: string };
 
-type CardAction = 'createClass' | `addMember:${string}` | `submit:${string}`;
+type CardAction =
+  'createClass' | `createLab:${string}` | `addMember:${string}` | `submit:${string}`;
 type CardFeedback = { pending: boolean; notice?: string; error?: string };
 
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
@@ -98,6 +99,7 @@ export function App() {
   const [notice, setNotice] = useState('');
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [classId, setClassId] = useState(initial?.classId ?? '');
+  const labAction = `createLab:${classId}` as const;
   const memberAction = `addMember:${classId}` as const;
   const submitAction = `submit:${classId}` as const;
   const [labReload, setLabReload] = useState(0);
@@ -185,10 +187,6 @@ export function App() {
   async function refreshClasses(token: string) {
     setClasses(await request<Classroom[]>('/v1/classes', token));
   }
-  async function refreshLabs(token: string, selected: string) {
-    setLabs(await request<Lab[]>(`/v1/classes/${selected}/labs`, token));
-  }
-
   useEffect(() => {
     if (!session) return;
     let active = true;
@@ -336,10 +334,11 @@ export function App() {
     event: FormEvent<HTMLFormElement>,
     constraintCount: number,
     caseCount: number,
+    created: () => void,
   ) {
     const form = fields(event);
     const maxModelCalls = textField(form, 'maxModelCalls');
-    void perform(async () => {
+    void performCard(labAction, async () => {
       await request(`/v1/classes/${classId}/labs`, session!.token, {
         title: form.get('title'),
         statement: textField(form, 'statement'),
@@ -357,8 +356,10 @@ export function App() {
         opensAt: new Date(textField(form, 'opensAt')).toISOString(),
         deadlineAt: new Date(textField(form, 'deadlineAt')).toISOString(),
       });
-      await refreshLabs(session!.token, classId);
-      setNotice('Lab created.');
+      created();
+      // Not awaited: a list that fails to load is its own error, not a failed creation.
+      setLabReload((value) => value + 1);
+      return 'Lab created.';
     });
   }
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -442,8 +443,22 @@ export function App() {
       <h2>{classes.find((item) => item.id === classId)?.name}</h2>
       {session.role !== 'admin' && (
         <>
-          {session.role === 'ta' && <LabForm onSubmit={createLab} />}
-          <h3>Labs</h3>
+          <div className="labs-head">
+            <h3>Labs</h3>
+            {session.role === 'ta' && (
+              <LabForm
+                key={classId}
+                onSubmit={createLab}
+                pending={feedback[labAction]?.pending ?? false}
+                error={feedback[labAction]?.error}
+              />
+            )}
+          </div>
+          {feedback[labAction]?.notice && (
+            <p className="notice" role="status">
+              {feedback[labAction].notice}
+            </p>
+          )}
           {labs.length === 0 ? (
             <p>No labs in this class.</p>
           ) : (

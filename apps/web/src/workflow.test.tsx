@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 afterEach(() => {
   cleanup();
@@ -97,6 +100,7 @@ it('submits a TA lab with constraints and test cases', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'New lab' }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Loop lab' } });
   fireEvent.change(screen.getByLabelText('Problem statement'), {
     target: { value: 'Add numbers' },
