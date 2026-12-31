@@ -104,7 +104,7 @@ it('a failed refresh keeps the appeals and the reason being typed', async () => 
 
 it('a student is not told a lab is open, because it may be published already', async () => {
   await open('student');
-  expect(screen.getByText('Loops', { selector: 'strong' })).toBeTruthy();
+  expect(screen.getByRole('rowheader', { name: 'Loops' })).toBeTruthy();
   expect(screen.queryByText('Open')).toBeNull();
 });
 

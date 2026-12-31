@@ -4,6 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { saveSession } from './session.js';
 import { TaAppeals } from './Appeals.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 afterEach(() => {
   cleanup();
@@ -125,6 +128,12 @@ function openClass(role: 'student' | 'ta', result?: () => Response) {
   render(<App />);
 }
 
+/** The timers are fake, so nothing here may wait. */
+async function openStudentLab() {
+  fireEvent.click(screen.getByRole('button', { name: /^Open lab/ }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+}
+
 it('the TA finds Appeals on a page of its own', async () => {
   window.history.replaceState(null, '', '/#appeals');
   openClass('ta');
@@ -161,6 +170,7 @@ it('a student gets the appeal button only after Publish, on a deduction', async 
     );
     await vi.advanceTimersByTimeAsync(0);
   });
+  await openStudentLab();
   expect(screen.getByText('No published result available yet.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
   published = true;
@@ -194,6 +204,7 @@ it('polling the published result replaces the pending deduction with the correct
     );
     await vi.advanceTimersByTimeAsync(0);
   });
+  await openStudentLab();
   expect(screen.getByText('Published mark: 9.50 / 10')).toBeTruthy();
   expect(screen.getByText('Pending')).toBeTruthy();
   decision = accepted;

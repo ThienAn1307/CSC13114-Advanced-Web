@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { StudentAppeal, TaAppeals } from './Appeals.js';
-import { LabResult } from './LabResult.js';
-import { ConstraintKind } from './constraint-kind.js';
+import { TaAppeals } from './Appeals.js';
 import { LabForm } from './LabForm.js';
 import { LabPicker } from './LabPicker.js';
+import { LabTable } from './LabTable.js';
+import type { Lab } from './LabTable.js';
+import { StudentLabs } from './StudentLabs.js';
 import { AllSubmissions } from './AllSubmissions.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { statusTone, submissionLabels } from './submission-status.js';
@@ -17,15 +18,6 @@ import type { Session } from './session.js';
 import './style.css';
 
 type Classroom = { id: string; code: string; name: string };
-type Lab = {
-  id: string;
-  title: string;
-  opensAt: string;
-  deadlineAt: string;
-  statement?: string;
-  constraints?: { id: string; text: string; deduction: number }[];
-  testCases?: { input: string; expectedOutput: string }[];
-};
 type Submission = { id: string; labId: string; status: string; receivedAt: string };
 
 type CardAction =
@@ -74,11 +66,6 @@ function latestSubmission(submissions: Submission[], labId: string): Submission 
       return submission;
     return latest;
   }, undefined);
-}
-
-function isOpen(lab: Lab): boolean {
-  const now = Date.now();
-  return Date.parse(lab.opensAt) <= now && now <= Date.parse(lab.deadlineAt);
 }
 
 function fields(event: FormEvent<HTMLFormElement>): FormData {
@@ -379,6 +366,7 @@ export function App() {
       );
       setSubmissionKey(crypto.randomUUID());
       setFile(null);
+      setSubmitLab('');
       element.reset();
       return 'Submission received.';
     });
@@ -464,70 +452,15 @@ export function App() {
           )}
           {labs.length === 0 ? (
             <p>No labs in this class.</p>
+          ) : session.role === 'student' ? (
+            <StudentLabs
+              key={classId}
+              labs={labs}
+              token={session.token}
+              statusOf={(labId) => latestSubmission(submissions, labId)?.status}
+            />
           ) : (
-            <ul className="labs">
-              {labs.map((lab) => {
-                const latest = latestSubmission(submissions, lab.id);
-                return (
-                  <li key={lab.id}>
-                    <strong>{lab.title}</strong>
-                    {/* Not for students: a lab published early takes no more submissions. */}
-                    {session.role === 'ta' && isOpen(lab) && (
-                      <span className="tag neutral">Open</span>
-                    )}
-                    {waiting?.[lab.id] && (
-                      <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
-                    )}
-                    <span>
-                      {Date.parse(lab.deadlineAt) < Date.now() ? 'Closed' : 'Closes'}{' '}
-                      {new Date(lab.deadlineAt).toLocaleString()}
-                    </span>
-                    {lab.statement && <p className="preformatted">{lab.statement}</p>}
-                    {lab.constraints && (
-                      <ul>
-                        {lab.constraints.map((constraint) => (
-                          <li key={constraint.id}>
-                            {constraint.text} · {constraint.deduction}{' '}
-                            {constraint.deduction === 1 ? 'point' : 'points'}{' '}
-                            <ConstraintKind text={constraint.text} />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {session.role === 'student' && (
-                      <LabResult
-                        labId={lab.id}
-                        token={session.token}
-                        hasSubmission={!!latest}
-                        renderAppeal={(result, constraint) =>
-                          result.submissionId ? (
-                            <StudentAppeal
-                              token={session.token}
-                              submissionId={result.submissionId}
-                              constraintId={constraint.constraintId}
-                              appeal={constraint.appeal}
-                            />
-                          ) : null
-                        }
-                      />
-                    )}
-                    {session.role === 'ta' && lab.testCases && (
-                      <details>
-                        <summary>Test cases ({lab.testCases.length})</summary>
-                        {lab.testCases.map((testCase, index) => (
-                          <div key={index}>
-                            <p>Input</p>
-                            <pre>{testCase.input}</pre>
-                            <p>Expected output</p>
-                            <pre>{testCase.expectedOutput}</pre>
-                          </div>
-                        ))}
-                      </details>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <LabTable key={classId} labs={labs} waiting={waiting} />
           )}
         </>
       )}

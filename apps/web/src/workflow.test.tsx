@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { stubDialog } from './stub-dialog.js';
-import { chooseLab } from './open-lab.js';
+import { chooseLab, openLab } from './open-lab.js';
 
 stubDialog();
 
@@ -46,6 +46,7 @@ it('lets a student choose a lab and see its constraints without hidden test data
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
+  await openLab();
   expect(await screen.findByText('Example statement')).toBeTruthy();
   expect(screen.getByText(/Use a loop/)).toBeTruthy();
   expect(screen.getByText(/model receives/)).toBeTruthy();

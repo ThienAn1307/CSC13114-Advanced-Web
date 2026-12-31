@@ -59,6 +59,9 @@ interface StudentProps {
   constraintId: string;
   appeal: AppealView | null;
   onChange?: () => void;
+  /** A reason typed before, and who keeps it when this form goes away. */
+  draft?: string | undefined;
+  onDraft?: (reason: string) => void;
 }
 
 /** The parent polls /result, including appeals whose deduction has been removed. */
@@ -66,9 +69,21 @@ export function StudentAppeal(props: StudentProps) {
   return <StudentForm key={props.submissionId + ':' + props.constraintId} {...props} />;
 }
 
-function StudentForm({ token, submissionId, constraintId, appeal, onChange }: StudentProps) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
+function StudentForm({
+  token,
+  submissionId,
+  constraintId,
+  appeal,
+  onChange,
+  draft = '',
+  onDraft,
+}: StudentProps) {
+  const [open, setOpen] = useState(draft !== '');
+  const [reason, setText] = useState(draft);
+  const setReason = (text: string) => {
+    setText(text);
+    onDraft?.(text);
+  };
   const [sent, setSent] = useState<AppealView | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');

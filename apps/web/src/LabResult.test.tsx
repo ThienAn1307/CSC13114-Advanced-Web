@@ -2,6 +2,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
+import { openLab } from './open-lab.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 afterEach(() => {
   cleanup();
@@ -79,6 +83,8 @@ it('shows the mark and each deduction after Publish', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /MATH/ }));
   expect(await screen.findByText(/8\.25\s*\/\s*10/, {}, { timeout: 4500 })).toBeTruthy();
   expect(screen.queryByText('Lab not found.')).toBeNull();
+  await openLab();
+  await screen.findByText('Published mark: 8.25 / 10');
   expect(screen.getByText(/−0\.50 points/)).toBeTruthy();
   expect(screen.getByText(/−1\.25 points/)).toBeTruthy();
   expect(screen.getByText(/example\(\);/)).toBeTruthy();

@@ -135,7 +135,7 @@ it('the links and the lab list say how much work is waiting', async () => {
     (await screen.findByRole('heading', { name: 'Class one' })).closest('section')!,
   );
   const row = async (title: string) =>
-    within((await list.findByText(title, { selector: 'strong' })).closest('li')!);
+    within((await list.findByRole('rowheader', { name: title })).closest('tr')!);
   expect((await row('Loops')).getByText('1 not reviewed')).toBeTruthy();
   expect((await row('Loops')).queryByText('Open')).toBeNull();
   expect((await row('Sorting')).getByText('Open')).toBeTruthy();
