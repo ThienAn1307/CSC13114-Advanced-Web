@@ -91,6 +91,7 @@ it('a list that cannot load does not look like no work', async () => {
 it('a failed refresh keeps the appeals and the reason being typed', async () => {
   window.history.replaceState(null, '', '/#appeals');
   await open();
+  fireEvent.click(screen.getByRole('button', { name: /^Open appeal/ }));
   fireEvent.change(screen.getByLabelText('TA reason'), { target: { value: 'Half a sentence' } });
   appeals = down;
   await pass(10_000);

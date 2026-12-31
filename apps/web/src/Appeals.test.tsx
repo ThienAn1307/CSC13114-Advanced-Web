@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { StudentAppeal, TaAppeals } from './Appeals.js';
+import { openAppeal } from './open-lab.js';
 import { request } from './api.js';
 
 vi.mock('./api.js', () => ({ request: vi.fn() }));
@@ -99,6 +100,7 @@ it('the TA rejects with a reason and the student sees the reason', async () => {
     .mockResolvedValueOnce({ appeals: [{ ...row, ...rejected }] });
   const ta = render(<TaAppeals token={token} classId="class-1" />);
   expect(await screen.findByText('Appeals (1 pending)')).toBeTruthy();
+  await openAppeal();
   expect(button('Reject').disabled).toBe(true);
   write('TA reason', rejected.decisionReason);
   fireEvent.click(button('Reject'));
@@ -124,6 +126,7 @@ it('the TA reopens and accepts, and the student sees the new mark', async () => 
     .mockResolvedValueOnce({ appeals: [{ ...row, ...accepted, decision: 'pass' }] });
   const ta = render(<TaAppeals token={token} classId="class-1" />);
   await screen.findByText('Rejected');
+  await openAppeal();
   write('TA reason', 'Check the comment boundary again.');
   fireEvent.click(button('Reopen'));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Example Student'));
@@ -168,11 +171,15 @@ it('the TA sees who decided, when and why for each step; a pending appeal has no
   ];
   api.mockResolvedValueOnce({
     appeals: [
-      { ...row, appealId: 'appeal-2', history: [] },
+      { ...row, appealId: 'appeal-2', studentName: 'No History', history: [] },
       { ...row, ...accepted, decision: 'pass', history },
     ],
   });
   render(<TaAppeals token={token} classId="class-1" />);
+  await openAppeal('No History');
+  expect(screen.queryByText('Decision history')).toBeNull();
+  fireEvent.click(button('Back'));
+  await openAppeal('Example Student');
   expect(await screen.findAllByText('Decision history')).toHaveLength(1);
   const steps = screen.getAllByTestId('appeal-step').map((step) => step.textContent);
   expect(steps).toHaveLength(3);
@@ -190,6 +197,7 @@ it('the deduction is shown in points: 50 becomes −0.50 points', async () => {
   api.mockResolvedValueOnce({ appeals: [row] });
   render(<TaAppeals token={token} classId="class-1" />);
   expect(await screen.findByText(/−0\.50 points/)).toBeTruthy();
+  await openAppeal();
   expect(screen.getByText(/std::sort\(a, b\)/)).toBeTruthy();
   expect(screen.getByText(pending.reason)).toBeTruthy();
   expect(screen.queryByText(/appeal-1/)).toBeNull();
@@ -200,12 +208,15 @@ it('cancelling confirmation does not post, and Refresh preserves drafts for a pe
   api.mockResolvedValue({ appeals: [row] });
   render(<TaAppeals token={token} classId="class-1" />);
   await screen.findByText('Pending');
+  await openAppeal();
   write('TA reason', 'Review line 5.');
   fireEvent.click(button('Accept'));
   expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(button('Back'));
   fireEvent.click(button('Refresh'));
   await waitFor(() => expect(button('Refresh').disabled).toBe(false));
   expect(api).toHaveBeenNthCalledWith(2, queue, token);
+  await openAppeal();
   expect(screen.getByDisplayValue('Review line 5.')).toBeTruthy();
 });
 

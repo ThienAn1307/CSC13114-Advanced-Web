@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { saveSession } from './session.js';
 import { TaAppeals } from './Appeals.js';
+import { openAppeal } from './open-lab.js';
 import { stubDialog } from './stub-dialog.js';
 
 stubDialog();
@@ -60,6 +61,7 @@ it.each(['Reject', 'Accept'])(
       .mockResolvedValueOnce(Response.json({ appeals: [accepted] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<TaAppeals token="session" classId="c" />);
+    await openAppeal();
     fireEvent.change(await screen.findByLabelText('TA reason'), {
       target: { value: 'No loop found.' },
     });
@@ -90,8 +92,15 @@ it('describes the TA decision and the points affected in plain language', async 
     ),
   );
   render(<TaAppeals token="session" classId="c" />);
-  expect(await screen.findByText('TA decision: Violation confirmed · −0.50 points')).toBeTruthy();
-  expect(screen.getByText('TA decision: Requirement met · Deduction removed')).toBeTruthy();
+  await openAppeal(row.studentName);
+  const fact = (name: string) =>
+    screen.getByText(name, { selector: 'dt' }).nextElementSibling?.textContent;
+  expect(fact('TA decision')).toBe('Violation confirmed');
+  expect(fact('Deduction')).toBe('−0.50 points');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await openAppeal('Minh');
+  expect(fact('TA decision')).toBe('Requirement met');
+  expect(fact('Deduction')).toBe('Removed');
 });
 
 function openClass(role: 'student' | 'ta', result?: () => Response) {
@@ -226,6 +235,7 @@ it('a validation error keeps the TA draft and does not reload the list', async (
     );
   vi.stubGlobal('fetch', fetchMock);
   render(<TaAppeals token="session" classId="c" />);
+  await openAppeal();
   fireEvent.change(await screen.findByLabelText('TA reason'), {
     target: { value: 'Check line 3.' },
   });
