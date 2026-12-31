@@ -132,11 +132,39 @@ it('the TA finds Appeals on a page of its own', async () => {
   expect(screen.queryByRole('heading', { name: 'Review queue' })).toBeNull();
 });
 
-it('a student can open the appeal form before Publish', async () => {
-  openClass('student', () =>
-    Response.json({ title: 'Lab not found', detail: 'Lab not found.' }, { status: 404 }),
-  );
-  expect(await screen.findByText('No published result available yet.')).toBeTruthy();
+// Theo FAQ-13: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13
+it('a student gets the appeal button only after Publish, on a deduction', async () => {
+  vi.useFakeTimers();
+  let published = false;
+  await act(async () => {
+    openClass('student', () =>
+      published
+        ? Response.json({
+            labId: row.labId,
+            submissionId: row.submissionId,
+            publishedAt: '2026-12-20T11:00:00Z',
+            judgeStatus: 'AC',
+            mark: 950,
+            constraints: [
+              {
+                constraintId: row.constraintId,
+                text: row.constraintText,
+                decision: 'violation',
+                deduction: 50,
+                evidence: row.evidence,
+                reason: null,
+                appeal: null,
+              },
+            ],
+          })
+        : Response.json({ title: 'Lab not found', detail: 'Lab not found.' }, { status: 404 }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(screen.getByText('No published result available yet.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
+  published = true;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
   fireEvent.click(screen.getByRole('button', { name: 'Appeal' }));
   expect(screen.getByLabelText('Appeal reason')).toBeTruthy();
 });
