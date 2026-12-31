@@ -42,7 +42,8 @@ async function open() {
   fireEvent.click(screen.getByRole('button', { name: 'All submissions' }));
 }
 async function choose(lab: string) {
-  fireEvent.change(screen.getByLabelText('Lab'), { target: { value: lab } });
+  fireEvent.click(screen.getByLabelText('Lab'));
+  fireEvent.click(screen.getByRole('option', { name: lab === 'lab-1' ? 'Loops' : 'Arrays' }));
   await flush();
 }
 /** The row of a student, opened. */

@@ -4,6 +4,7 @@ import { StudentAppeal, TaAppeals } from './Appeals.js';
 import { LabResult } from './LabResult.js';
 import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
+import { LabPicker } from './LabPicker.js';
 import { AllSubmissions } from './AllSubmissions.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { statusTone, submissionLabels } from './submission-status.js';
@@ -113,6 +114,7 @@ export function App() {
   const [pendingAppeals, setPendingAppeals] = useState<number | null>(0);
   const [file, setFile] = useState<File | null>(null);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+  const [submitLab, setSubmitLab] = useState('');
 
   function clearSession(message = '') {
     saveSession(null, '');
@@ -364,12 +366,13 @@ export function App() {
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     const element = event.currentTarget;
-    const form = fields(event);
+    event.preventDefault();
     void performCard(submitAction, async () => {
+      if (!labs.some((lab) => lab.id === submitLab)) throw new Error('Choose a lab.');
       if (!file || !file.name.toLowerCase().endsWith('.cpp'))
         throw new Error('Choose a C++ source file ending in .cpp.');
       await request(
-        `/v1/labs/${textField(form, 'labId')}/submissions`,
+        `/v1/labs/${submitLab}/submissions`,
         session!.token,
         { source: await file.text() },
         { 'Idempotency-Key': submissionKey },
@@ -565,25 +568,16 @@ export function App() {
         may allow Google reviewers to inspect the stripped code.
       </p>
       <form className="stack" onSubmit={submit}>
-        <label>
-          Lab
-          <select
-            name="labId"
-            disabled={feedback[submitAction]?.pending}
-            required
-            defaultValue=""
-            onChange={() => setSubmissionKey(crypto.randomUUID())}
-          >
-            <option value="" disabled>
-              Choose a lab
-            </option>
-            {labs.map((lab) => (
-              <option key={lab.id} value={lab.id}>
-                {lab.title}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LabPicker
+          labs={labs}
+          value={submitLab}
+          required
+          disabled={feedback[submitAction]?.pending}
+          onChoose={(id) => {
+            setSubmitLab(id);
+            setSubmissionKey(crypto.randomUUID());
+          }}
+        />
         <label>
           C++ file
           <input

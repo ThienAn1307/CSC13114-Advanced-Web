@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { stubDialog } from './stub-dialog.js';
+import { chooseLab } from './open-lab.js';
 
 stubDialog();
 
@@ -148,8 +149,7 @@ it('submits a selected C++ file with an idempotency key', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
-  await screen.findByRole('option', { name: 'Lab one' });
-  fireEvent.change(screen.getByLabelText('Lab'), { target: { value: 'lab-1' } });
+  await chooseLab('Lab one');
   const file = new File(['int main() {}'], 'solution.cpp', { type: 'text/plain' });
   Object.defineProperty(file, 'text', { value: () => Promise.resolve('int main() {}') });
   fireEvent.change(screen.getByLabelText('C++ file'), { target: { files: [file] } });
