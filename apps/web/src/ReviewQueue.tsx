@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { ShowHide } from './ShowHide.js';
 import { SourceLines } from './SourceLines.js';
 import { request } from './api.js';
 
@@ -12,12 +13,14 @@ const REFRESH_MS = 10_000;
 export interface LabRef {
   id: string;
   title: string;
+  publishedAt?: string;
 }
 /** The 200 body of POST /v1/labs/{labId}/publish (docs/contract/post-lab-publish.md, section 4). */
 interface Published {
   publishedAt: string;
-  decisions: number;
-  deductedConstraints: number;
+  /** Both are missing for a lab that was published before this visit. */
+  decisions?: number;
+  deductedConstraints?: number;
 }
 export interface Proposal {
   id: string;
@@ -61,7 +64,9 @@ function PublishRow({
   published,
   onPublished,
   onBlocked,
+  heading,
 }: {
+  heading: ReactNode;
   lab: LabRef;
   token: string;
   published: Published | undefined;
@@ -90,12 +95,13 @@ function PublishRow({
 
   return (
     <div className="publish-row" role="group" aria-label={lab.title}>
-      <strong>{lab.title}</strong>
+      {heading}
       {published ? (
-        <p className="notice" role="status">
-          Published at {new Date(published.publishedAt).toLocaleString()} ·{' '}
-          {plural(published.decisions, 'decision')},{' '}
-          {plural(published.deductedConstraints, 'deduction')}.
+        <p className="published" role="status">
+          Published at {new Date(published.publishedAt).toLocaleString()}
+          {published.decisions === undefined || published.deductedConstraints === undefined
+            ? ''
+            : ` · ${plural(published.decisions, 'decision')}, ${plural(published.deductedConstraints, 'deduction')}.`}
         </p>
       ) : confirming ? (
         <div className="stack">
@@ -136,6 +142,11 @@ function PublishRow({
 }
 
 const VERDICT_WORDS = { pass: 'Pass', violation: 'Violation', unsure: 'Unsure' } as const;
+/** A decision of the history in words; before the first one there is none. */
+const verdictWord = (decision: string | null) =>
+  decision === null
+    ? 'Not reviewed'
+    : (VERDICT_WORDS[decision as keyof typeof VERDICT_WORDS] ?? decision);
 const DECIDED_BY_WORDS: Record<string, string> = {
   model: 'by the model',
   'hard-rule': 'by a hard rule',
@@ -183,15 +194,30 @@ function draftReason({ verdict, reason, decidedBy, history = [] }: Proposal): st
 /** The line a typed value names, or NaN: `5.0` and `1e1` are numbers to JavaScript, not here. */
 const lineOf = (value: string) => (/^\d+$/.test(value) ? Number(value) : NaN);
 
+export function EvidenceLines({ lines }: { lines: Evidence[] }) {
+  if (lines.length === 0) return <p>No evidence lines.</p>;
+  return (
+    <ul className="evidence-lines">
+      {lines.map((item) => (
+        <li key={`${item.line}-${item.text}`}>
+          <span>Line {item.line}</span> <code>{item.text}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ReviewItem({
   proposal,
   save,
   locked,
+  grouped = false,
 }: {
   proposal: Proposal;
   /** Saves the decision and reloads the queue; throws when the server refuses. */
   save: (id: string, body: DecisionBody) => Promise<void>;
   locked: boolean;
+  grouped?: boolean;
 }) {
   const [decision, setDecision] = useState('');
   const [lineNumbers, setLineNumbers] = useState(() =>
@@ -265,126 +291,139 @@ export function ReviewItem({
 
   return (
     <article className="review-item">
-      <h3>
-        {proposal.labTitle}: {proposal.constraint}
-      </h3>
-      <p className={waiting ? 'review-status waiting' : 'review-status'}>
-        {proposal.decision ? 'Reviewed' : waiting ? 'Not reviewed' : 'Not in the review queue'}
-      </p>
-      <p>
-        {proposal.studentName ?? 'Student'} · Submission {proposal.submissionId}
-      </p>
-      <p>
-        Proposed: {VERDICT_WORDS[proposal.verdict]},{' '}
-        {DECIDED_BY_WORDS[proposal.decidedBy] ?? `by ${proposal.decidedBy}`}
-        {proposal.verdict !== 'pass' && ` · Deduction: ${deduction}`}
-      </p>
-      {proposal.unsureCause && (
-        <p>Unsure because {UNSURE_WORDS[proposal.unsureCause] ?? proposal.unsureCause}.</p>
-      )}
-      {proposal.reason && <p>{proposal.reason}</p>}
-      {proposal.evidence.length > 0 && (
-        <ul>
-          {proposal.evidence.map((item) => (
-            <li key={`${item.line}-${item.text}`}>
-              Line {item.line}: {item.text}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p>TA decision: {proposal.decision ?? 'not reviewed'}</p>
-      {proposal.reviewEvidence && proposal.reviewEvidence.length > 0 && (
-        <div>
-          <strong>TA evidence</strong>
-          <ul>
-            {proposal.reviewEvidence.map((item) => (
-              <li key={`${item.line}-${item.text}`}>
-                Line {item.line}: {item.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {proposal.history && proposal.history.length > 0 && (
-        <details>
-          <summary>Decision history</summary>
-          <ul>
-            {proposal.history.map((entry, index) => (
-              <li key={index}>
-                {entry.previousDecision ?? 'unreviewed'} → {entry.decision} · {entry.reviewerId} ·{' '}
-                {new Date(entry.recordedAt).toLocaleString()}
-                {entry.reason && <p className="preformatted">{entry.reason}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <div className="review-work">
-        <div className="stack">
-          <strong>Submission source</strong>
-          <SourceLines
-            lines={lines}
-            selected={new Set(typedLines.map(lineOf))}
-            onToggle={toggleLine}
-          />
-          <small>Click a line to add it as evidence, or to remove it.</small>
-        </div>
-        <form className="stack" onSubmit={(event) => void submit(event)}>
-          <label>
-            Decision
-            <select value={decision} onChange={(event) => setDecision(event.target.value)}>
-              <option value="">Choose a decision</option>
-              <option value="pass">Pass</option>
-              <option value="violation">Violation</option>
-            </select>
-          </label>
-          <label>
-            Evidence line numbers
-            <input
-              value={lineNumbers}
-              onChange={(event) => setLineNumbers(event.target.value)}
-              placeholder="For example, 2, 5"
-              aria-invalid={lineError !== ''}
-              aria-describedby={lineError ? lineErrorId : undefined}
-            />
-          </label>
-          {lineError && (
-            <p className="error" role="alert" id={lineErrorId}>
-              {lineError}
-            </p>
-          )}
-          <label>
-            Reason for the student
-            <textarea
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              maxLength={MAX_REASON_LENGTH}
-              rows={3}
-              aria-invalid={reasonError !== ''}
-              aria-describedby={reasonError ? reasonErrorId : undefined}
-            />
-          </label>
-          {reasonError && (
-            <p className="error" role="alert" id={reasonErrorId}>
-              {reasonError}
-            </p>
-          )}
-          {locked && <p>Lab published: decisions are final.</p>}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
-          <button disabled={!decision || locked || saving}>
-            {saving ? 'Saving…' : 'Save decision'}
-          </button>
-        </form>
+      <div className="review-head">
+        <h3>
+          {!grouped && `${proposal.labTitle}: `}
+          {proposal.constraint}
+        </h3>
+        <p className={waiting ? 'review-status waiting' : 'review-status'}>
+          {proposal.decision ? 'Reviewed' : waiting ? 'Not reviewed' : 'Not in the review queue'}
+        </p>
       </div>
+      <section className="part-status" aria-label="Status">
+        <dl className="facts">
+          <div>
+            <dt>Student</dt>
+            <dd>{proposal.studentName ?? 'Student'}</dd>
+          </div>
+          <div>
+            <dt>Proposed</dt>
+            <dd>
+              {VERDICT_WORDS[proposal.verdict]},{' '}
+              {DECIDED_BY_WORDS[proposal.decidedBy] ?? `by ${proposal.decidedBy}`}
+            </dd>
+          </div>
+          {proposal.verdict !== 'pass' && (
+            <div>
+              <dt>Deduction</dt>
+              <dd>{deduction}</dd>
+            </div>
+          )}
+          <div>
+            <dt>TA decision</dt>
+            <dd>{proposal.decision ? VERDICT_WORDS[proposal.decision] : 'None yet'}</dd>
+          </div>
+        </dl>
+      </section>
+      <section className="part-evidence">
+        <h4>Evidence</h4>
+        <div className="evidence-sides">
+          <div>
+            <h5>From the check</h5>
+            {proposal.unsureCause && (
+              <p>Unsure because {UNSURE_WORDS[proposal.unsureCause] ?? proposal.unsureCause}.</p>
+            )}
+            {proposal.reason && <p>{proposal.reason}</p>}
+            <EvidenceLines lines={proposal.evidence} />
+          </div>
+          {proposal.reviewEvidence && proposal.reviewEvidence.length > 0 && (
+            <div>
+              <h5>From the TA</h5>
+              <EvidenceLines lines={proposal.reviewEvidence} />
+            </div>
+          )}
+        </div>
+        {proposal.history && proposal.history.length > 0 && (
+          <details className="fold">
+            <summary>
+              Decision history <ShowHide />
+            </summary>
+            <ul>
+              {proposal.history.map((entry, index) => (
+                <li key={index}>
+                  {verdictWord(entry.previousDecision)} → {verdictWord(entry.decision)} ·{' '}
+                  {new Date(entry.recordedAt).toLocaleString()}
+                  {entry.reason && <p className="preformatted">{entry.reason}</p>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+      <section className="part-source">
+        <h4>Submission source</h4>
+        <SourceLines
+          lines={lines}
+          selected={new Set(typedLines.map(lineOf))}
+          onToggle={toggleLine}
+        />
+        <small>Click a line to add it as evidence, or to remove it.</small>
+      </section>
+      <form className="stack part-decision" onSubmit={(event) => void submit(event)}>
+        <label>
+          Decision
+          <select value={decision} onChange={(event) => setDecision(event.target.value)}>
+            <option value="">Choose a decision</option>
+            <option value="pass">Pass</option>
+            <option value="violation">Violation</option>
+          </select>
+        </label>
+        <label>
+          Evidence line numbers
+          <input
+            value={lineNumbers}
+            onChange={(event) => setLineNumbers(event.target.value)}
+            placeholder="For example, 2, 5"
+            aria-invalid={lineError !== ''}
+            aria-describedby={lineError ? lineErrorId : undefined}
+          />
+        </label>
+        {lineError && (
+          <p className="error" role="alert" id={lineErrorId}>
+            {lineError}
+          </p>
+        )}
+        <label>
+          Reason for the student
+          <textarea
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={MAX_REASON_LENGTH}
+            rows={3}
+            aria-invalid={reasonError !== ''}
+            aria-describedby={reasonError ? reasonErrorId : undefined}
+          />
+        </label>
+        {reasonError && (
+          <p className="error" role="alert" id={reasonErrorId}>
+            {reasonError}
+          </p>
+        )}
+        {locked && <p>Lab published: decisions are final.</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
+        <button disabled={!decision || locked || saving}>
+          {saving ? 'Saving…' : 'Save decision'}
+        </button>
+      </form>
     </article>
   );
 }
@@ -529,6 +568,7 @@ export function ReviewQueue({
                 setPublished((current) => ({ ...current, [labId]: result }))
               }
               onBlocked={load}
+              heading={<strong>{lab.title}</strong>}
             />
           ))}
         </div>

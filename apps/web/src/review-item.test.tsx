@@ -60,18 +60,30 @@ function stub(items: unknown[], decision: () => Promise<Response> = () => Promis
 const card = (heading: RegExp) =>
   screen.getByRole('heading', { name: heading }).closest('article')!;
 
+/** The facts of a card by their label, such as { Deduction: '1 point' }. */
+const facts = (heading: RegExp) =>
+  Object.fromEntries(
+    [...card(heading).querySelectorAll('dt')].map((label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]),
+  );
+
 it('a pass proposal shows no deduction and no raw codes', async () => {
   stub([violation, pass, unsure]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
   await screen.findAllByText(/TA decision/);
 
-  expect(within(card(/merge sort/)).getByText(/Proposed/).textContent).toBe(
-    'Proposed: Pass, by the model',
-  );
-  expect(within(card(/std::sort/)).getByText(/Proposed/).textContent).toBe(
-    'Proposed: Violation, by a hard rule · Deduction: 1 point',
-  );
-  expect(screen.getByText('Proposed: Unsure, by a guardrail · Deduction: 2 points')).toBeTruthy();
+  expect(facts(/merge sort/)).toMatchObject({ Proposed: 'Pass, by the model' });
+  expect(facts(/merge sort/)).not.toHaveProperty('Deduction');
+  expect(facts(/std::sort/)).toMatchObject({
+    Proposed: 'Violation, by a hard rule',
+    Deduction: '1 point',
+  });
+  expect(facts(/recursion/)).toMatchObject({
+    Proposed: 'Unsure, by a guardrail',
+    Deduction: '2 points',
+  });
   expect(screen.getByText('Unsure because the model is turned off.')).toBeTruthy();
   expect(screen.queryByText(/model-off|hard-rule|· guardrail ·/)).toBeNull();
 });
@@ -160,4 +172,20 @@ it('an unconfirmed unsure says the model did not repeat its violation (D24)', as
       'Unsure because the model found a violation once but not when asked again.',
     ),
   ).toBeTruthy();
+});
+
+it('the evidence of the check and of the TA are told apart', async () => {
+  const reviewEvidence = [{ line: 3, text: 'std::sort(c, d);' }];
+  stub([{ ...violation, decision: 'violation', reviewEvidence }]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  const lines = (side: HTMLElement) =>
+    within(side.parentElement!)
+      .getAllByRole('listitem')
+      .map((line) => line.textContent);
+
+  expect(lines(await screen.findByText('From the check'))).toEqual([
+    'Line 2 std::sort(a, b);',
+    'Line 3 std::sort(c, d);',
+  ]);
+  expect(lines(screen.getByText('From the TA'))).toEqual(['Line 3 std::sort(c, d);']);
 });

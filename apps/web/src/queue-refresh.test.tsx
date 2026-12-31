@@ -126,7 +126,8 @@ it('an older reload answering last does not undo a newer one', async () => {
     }),
   );
   render(<ReviewQueue classId="class-1" token="test-token" />);
-  await screen.findByText(/not reviewed/);
+  const decided = () => screen.getByText('TA decision').nextElementSibling?.textContent;
+  await screen.findByText('None yet');
 
   // A reload (Refresh or a poll) is in flight and read the queue before the decision.
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -143,14 +144,14 @@ it('an older reload answering last does not undo a newer one', async () => {
     pending[1]!(ok([{ ...proposal, decision: 'violation' }]));
     await Promise.resolve();
   });
-  await screen.findByText('TA decision: violation');
+  await vi.waitFor(() => expect(decided()).toBe('Violation'));
 
   await act(async () => {
     pending[0]!(ok([proposal]));
     await Promise.resolve();
     await Promise.resolve();
   });
-  expect(screen.getByText(/^TA decision:/).textContent).toBe('TA decision: violation');
+  expect(decided()).toBe('Violation');
 });
 
 describe('coming back to the page', () => {
