@@ -37,11 +37,10 @@ interface Props {
   ) => ReactNode;
 }
 
-export function LabResult({ labId, token, hasSubmission, renderAppeal }: Props) {
-  const [requested, setRequested] = useState(false);
+/** Polls the published result: undefined while it loads, null while there is none. */
+function useResult(labId: string, token: string, enabled: boolean) {
   const [result, setResult] = useState<LabResultData | null>();
   const [error, setError] = useState('');
-  const enabled = hasSubmission || requested;
 
   useEffect(() => {
     if (!enabled) return;
@@ -75,6 +74,22 @@ export function LabResult({ labId, token, hasSubmission, renderAppeal }: Props) 
       window.clearTimeout(timer);
     };
   }, [enabled, labId, token]);
+
+  return { result, error };
+}
+
+/** The published mark in a cell of the table of labs. */
+export function PublishedMark({ labId, token }: { labId: string; token: string }) {
+  const { result, error } = useResult(labId, token, true);
+  if (result) return <strong>{(result.mark / 100).toFixed(2)} / 10</strong>;
+  if (error) return <>Could not load</>;
+  return result === null ? <>Not published yet</> : <>Loading…</>;
+}
+
+export function LabResult({ labId, token, hasSubmission, renderAppeal }: Props) {
+  const [requested, setRequested] = useState(false);
+  const enabled = hasSubmission || requested;
+  const { result, error } = useResult(labId, token, enabled);
 
   if (!enabled)
     return (

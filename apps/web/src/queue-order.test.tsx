@@ -25,6 +25,8 @@ const order = () =>
     .getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent.replace('Loops: ', ''));
 
+const openLab = () => fireEvent.click(screen.getByRole('button', { name: 'Open lab Loops' }));
+
 beforeEach(() => {
   vi.useFakeTimers();
   queue = [item('A', 'pass'), item('B', null), item('C', 'violation'), item('D', null)];
@@ -45,25 +47,30 @@ afterEach(() => {
 it('the verdicts that wait for a TA come first, each group in the order of the server', async () => {
   render(<ReviewQueue classId="c" token="t" />);
   await pass(0);
+  openLab();
   expect(order()).toEqual(['B', 'D', 'A', 'C']);
 });
 
 it('a saved item stays in its place until Refresh', async () => {
   render(<ReviewQueue classId="c" token="t" />);
   await pass(0);
+  openLab();
   fireEvent.change(screen.getAllByLabelText('Decision')[0]!, { target: { value: 'pass' } });
   fireEvent.click(screen.getAllByRole('button', { name: 'Save decision' })[0]!);
   await pass(10_000);
   expect(screen.getByText('Decision saved.')).toBeTruthy();
   expect(order()).toEqual(['B', 'D', 'A', 'C']);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await pass(0);
+  openLab();
   expect(order()).toEqual(['D', 'A', 'B', 'C']);
 });
 
 it('a verdict that arrives by itself goes last and moves nothing', async () => {
   render(<ReviewQueue classId="c" token="t" />);
   await pass(0);
+  openLab();
   queue = [item('E', null), ...queue];
   await pass(10_000);
   expect(order()).toEqual(['B', 'D', 'A', 'C', 'E']);
@@ -72,6 +79,7 @@ it('a verdict that arrives by itself goes last and moves nothing', async () => {
 it('coming back to the page sorts the queue again', async () => {
   const view = render(<ReviewQueue classId="c" token="t" shown />);
   await pass(0);
+  openLab();
   queue = queue.map((q) => (q.id === 'B' ? item('B', 'pass') : q));
   await pass(10_000);
   expect(order()).toEqual(['B', 'D', 'A', 'C']);
@@ -87,5 +95,6 @@ it('Refresh still sorts when a background reload overtakes it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   fireEvent.focus(window);
   await pass(0);
+  openLab();
   expect(order()).toEqual(['D', 'A', 'B', 'C']);
 });

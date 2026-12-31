@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LabResult } from './LabResult.js';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -44,6 +45,7 @@ function stub(body: unknown) {
 async function openCard(proposal: object) {
   const posts = stub([proposal]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   const reason = await screen.findByLabelText<HTMLTextAreaElement>('Reason for the student');
   return { posts, reason };
 }
@@ -134,6 +136,7 @@ it('keeps what the TA is typing when the queue reloads', async () => {
   const { reason } = await openCard(violation);
   fireEvent.change(reason, { target: { value: 'Half a sen' } });
   stub([{ ...violation, decision: 'violation', history: [saved('Another TA wrote this.')] }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByText('Another TA wrote this.')).toBeTruthy();
   expect(reason.value).toBe('Half a sen');

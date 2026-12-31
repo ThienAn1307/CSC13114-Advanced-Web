@@ -1,3 +1,4 @@
+import { LabPicker } from './LabPicker.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReviewItem, plural } from './ReviewQueue.js';
 import type { DecisionBody, LabRef, Proposal } from './ReviewQueue.js';
@@ -143,35 +144,27 @@ export function AllSubmissions({
         The latest submission of each student. You may change any verdict until the lab is
         published; only those in the review queue must have a decision.
       </p>
-      <label>
-        Lab
-        <select value={labId} onChange={(event) => choose(event.target.value)}>
-          <option value="">Choose a lab</option>
-          {labs.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="picker-row">
+        <LabPicker labs={labs} value={labId} onChoose={choose} />
+        {lab && (
+          <div className="picker-side">
+            {data?.publishedAt && (
+              <p className="published">
+                Published at {new Date(data.publishedAt).toLocaleString()}
+              </p>
+            )}
+            <button type="button" className="secondary" onClick={() => void load()}>
+              Refresh
+            </button>
+          </div>
+        )}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {lab && (
-        <p>
-          <button type="button" className="secondary" onClick={() => void load()}>
-            Refresh
-          </button>
-        </p>
-      )}
       {lab && !data && !error && <p>Loading…</p>}
-      {data?.publishedAt && (
-        <p className="notice">
-          Published at {new Date(data.publishedAt).toLocaleString()}. Decisions are final.
-        </p>
-      )}
       {data?.submissions.length === 0 && <p>No submissions yet.</p>}
       {lab &&
         data?.submissions.map((submission) => (

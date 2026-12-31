@@ -235,13 +235,23 @@ Links with an address such as `#review`. The current one has Header text and a 3
 
 Two secondary buttons above the review page switch between the queue and all submissions. The pressed one keeps Soft and takes a 3px Action line below, like a page link; the other is on Card.
 
+### Tables
+
+The labs, the review queue and the appeals are tables: a bold name on the left, short values centred under their column names, and one Soft "Open" button on the right. Above the table stand one search field and one filter per column, with the number of rows found; ten rows make a page. A phone hides the columns that the details repeat.
+
+An open review lab or appeal takes the place of the table, with a bare arrow button to go back. A lab opens in a dialog instead, because it is read and not worked on.
+
+### Dialogs
+
+Card with a 1px Line border and 1rem radius, over `--backdrop`. The buttons stay in reach at the bottom while the content scrolls. Closing one keeps what was typed.
+
 ### Cards
 
 White, 1px Line border, 0.8rem radius, 1.4rem padding. A card should hold one task: a form, a list of labs, the review queue, or a member form.
 
 ### Inputs
 
-Full width, 0.7rem padding, Field line border, 0.4rem radius, Ink text on white. Every input sits inside a `label` that stacks the caption above it with a 0.35rem gap.
+Full width, 0.7rem padding, Field line border, 0.4rem radius, Ink text on white. Every input sits inside a `label` that stacks the caption above it with a 0.35rem gap. The search field and filters of a table are the exception: they name themselves in the field and have an `aria-label`.
 
 ### Messages
 
@@ -260,7 +270,7 @@ Full-width Header band, brand on the left, role and Sign out on the right.
 - **Do** keep cards flat: white, 1px Line border, 0.8rem radius, no shadow.
 - **Do** write every new state as a word a person would say (for example "Compile error", "Not reviewed"); colour may support it, never replace it.
 - **Do** show code with numbered lines, wrapped, never cropped sideways.
-- **Do** keep the label above every input, inside the same `label` element.
+- **Do** keep the label above every input of a form, inside the same `label` element.
 
 ### Don't:
 

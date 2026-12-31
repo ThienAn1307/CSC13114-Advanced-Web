@@ -2,6 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
+import { stubDialog } from './stub-dialog.js';
+import { chooseLab, openLab } from './open-lab.js';
+
+stubDialog();
 
 afterEach(() => {
   cleanup();
@@ -42,6 +46,7 @@ it('lets a student choose a lab and see its constraints without hidden test data
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
+  await openLab();
   expect(await screen.findByText('Example statement')).toBeTruthy();
   expect(screen.getByText(/Use a loop/)).toBeTruthy();
   expect(screen.getByText(/model receives/)).toBeTruthy();
@@ -97,6 +102,7 @@ it('submits a TA lab with constraints and test cases', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'New lab' }));
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Loop lab' } });
   fireEvent.change(screen.getByLabelText('Problem statement'), {
     target: { value: 'Add numbers' },
@@ -144,8 +150,7 @@ it('submits a selected C++ file with an idempotency key', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
-  await screen.findByRole('option', { name: 'Lab one' });
-  fireEvent.change(screen.getByLabelText('Lab'), { target: { value: 'lab-1' } });
+  await chooseLab('Lab one');
   const file = new File(['int main() {}'], 'solution.cpp', { type: 'text/plain' });
   Object.defineProperty(file, 'text', { value: () => Promise.resolve('int main() {}') });
   fireEvent.change(screen.getByLabelText('C++ file'), { target: { files: [file] } });

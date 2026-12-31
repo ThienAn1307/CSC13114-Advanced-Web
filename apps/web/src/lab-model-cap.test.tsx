@@ -2,6 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 // decisions.md D28: the TA may give a lab its own cap on model calls.
 afterEach(() => {
@@ -30,6 +33,7 @@ async function createLab(cap: string): Promise<Record<string, unknown>> {
   change('Password', 'example passphrase');
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'New lab' }));
   change('Title', 'Low cap');
   change('Problem statement', 'Add numbers');
   change('Constraint 1', 'Use a loop');

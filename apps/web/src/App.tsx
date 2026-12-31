@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { StudentAppeal, TaAppeals } from './Appeals.js';
-import { LabResult } from './LabResult.js';
-import { ConstraintKind } from './constraint-kind.js';
+import { TaAppeals } from './Appeals.js';
 import { LabForm } from './LabForm.js';
+import { LabPicker } from './LabPicker.js';
+import { LabTable } from './LabTable.js';
+import type { Lab } from './LabTable.js';
+import { StudentLabs } from './StudentLabs.js';
 import { AllSubmissions } from './AllSubmissions.js';
 import { ReviewQueue } from './ReviewQueue.js';
 import { statusTone, submissionLabels } from './submission-status.js';
@@ -16,18 +18,10 @@ import type { Session } from './session.js';
 import './style.css';
 
 type Classroom = { id: string; code: string; name: string };
-type Lab = {
-  id: string;
-  title: string;
-  opensAt: string;
-  deadlineAt: string;
-  statement?: string;
-  constraints?: { id: string; text: string; deduction: number }[];
-  testCases?: { input: string; expectedOutput: string }[];
-};
 type Submission = { id: string; labId: string; status: string; receivedAt: string };
 
-type CardAction = 'createClass' | `addMember:${string}` | `submit:${string}`;
+type CardAction =
+  'createClass' | `createLab:${string}` | `addMember:${string}` | `submit:${string}`;
 type CardFeedback = { pending: boolean; notice?: string; error?: string };
 
 function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
@@ -74,11 +68,6 @@ function latestSubmission(submissions: Submission[], labId: string): Submission 
   }, undefined);
 }
 
-function isOpen(lab: Lab): boolean {
-  const now = Date.now();
-  return Date.parse(lab.opensAt) <= now && now <= Date.parse(lab.deadlineAt);
-}
-
 function fields(event: FormEvent<HTMLFormElement>): FormData {
   event.preventDefault();
   return new FormData(event.currentTarget);
@@ -98,6 +87,7 @@ export function App() {
   const [notice, setNotice] = useState('');
   const [classes, setClasses] = useState<Classroom[]>([]);
   const [classId, setClassId] = useState(initial?.classId ?? '');
+  const labAction = `createLab:${classId}` as const;
   const memberAction = `addMember:${classId}` as const;
   const submitAction = `submit:${classId}` as const;
   const [labReload, setLabReload] = useState(0);
@@ -111,6 +101,7 @@ export function App() {
   const [pendingAppeals, setPendingAppeals] = useState<number | null>(0);
   const [file, setFile] = useState<File | null>(null);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+  const [submitLab, setSubmitLab] = useState('');
 
   function clearSession(message = '') {
     saveSession(null, '');
@@ -185,10 +176,6 @@ export function App() {
   async function refreshClasses(token: string) {
     setClasses(await request<Classroom[]>('/v1/classes', token));
   }
-  async function refreshLabs(token: string, selected: string) {
-    setLabs(await request<Lab[]>(`/v1/classes/${selected}/labs`, token));
-  }
-
   useEffect(() => {
     if (!session) return;
     let active = true;
@@ -336,10 +323,11 @@ export function App() {
     event: FormEvent<HTMLFormElement>,
     constraintCount: number,
     caseCount: number,
+    created: () => void,
   ) {
     const form = fields(event);
     const maxModelCalls = textField(form, 'maxModelCalls');
-    void perform(async () => {
+    void performCard(labAction, async () => {
       await request(`/v1/classes/${classId}/labs`, session!.token, {
         title: form.get('title'),
         statement: textField(form, 'statement'),
@@ -357,24 +345,28 @@ export function App() {
         opensAt: new Date(textField(form, 'opensAt')).toISOString(),
         deadlineAt: new Date(textField(form, 'deadlineAt')).toISOString(),
       });
-      await refreshLabs(session!.token, classId);
-      setNotice('Lab created.');
+      created();
+      // Not awaited: a list that fails to load is its own error, not a failed creation.
+      setLabReload((value) => value + 1);
+      return 'Lab created.';
     });
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     const element = event.currentTarget;
-    const form = fields(event);
+    event.preventDefault();
     void performCard(submitAction, async () => {
+      if (!labs.some((lab) => lab.id === submitLab)) throw new Error('Choose a lab.');
       if (!file || !file.name.toLowerCase().endsWith('.cpp'))
         throw new Error('Choose a C++ source file ending in .cpp.');
       await request(
-        `/v1/labs/${textField(form, 'labId')}/submissions`,
+        `/v1/labs/${submitLab}/submissions`,
         session!.token,
         { source: await file.text() },
         { 'Idempotency-Key': submissionKey },
       );
       setSubmissionKey(crypto.randomUUID());
       setFile(null);
+      setSubmitLab('');
       element.reset();
       return 'Submission received.';
     });
@@ -442,74 +434,33 @@ export function App() {
       <h2>{classes.find((item) => item.id === classId)?.name}</h2>
       {session.role !== 'admin' && (
         <>
-          {session.role === 'ta' && <LabForm onSubmit={createLab} />}
-          <h3>Labs</h3>
+          <div className="labs-head">
+            <h3>Labs</h3>
+            {session.role === 'ta' && (
+              <LabForm
+                key={classId}
+                onSubmit={createLab}
+                pending={feedback[labAction]?.pending ?? false}
+                error={feedback[labAction]?.error}
+              />
+            )}
+          </div>
+          {feedback[labAction]?.notice && (
+            <p className="notice" role="status">
+              {feedback[labAction].notice}
+            </p>
+          )}
           {labs.length === 0 ? (
             <p>No labs in this class.</p>
+          ) : session.role === 'student' ? (
+            <StudentLabs
+              key={classId}
+              labs={labs}
+              token={session.token}
+              statusOf={(labId) => latestSubmission(submissions, labId)?.status}
+            />
           ) : (
-            <ul className="labs">
-              {labs.map((lab) => {
-                const latest = latestSubmission(submissions, lab.id);
-                return (
-                  <li key={lab.id}>
-                    <strong>{lab.title}</strong>
-                    {/* Not for students: a lab published early takes no more submissions. */}
-                    {session.role === 'ta' && isOpen(lab) && (
-                      <span className="tag neutral">Open</span>
-                    )}
-                    {waiting?.[lab.id] && (
-                      <span className="tag waiting">{waiting[lab.id]} not reviewed</span>
-                    )}
-                    <span>
-                      {Date.parse(lab.deadlineAt) < Date.now() ? 'Closed' : 'Closes'}{' '}
-                      {new Date(lab.deadlineAt).toLocaleString()}
-                    </span>
-                    {lab.statement && <p className="preformatted">{lab.statement}</p>}
-                    {lab.constraints && (
-                      <ul>
-                        {lab.constraints.map((constraint) => (
-                          <li key={constraint.id}>
-                            {constraint.text} · {constraint.deduction}{' '}
-                            {constraint.deduction === 1 ? 'point' : 'points'}{' '}
-                            <ConstraintKind text={constraint.text} />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {session.role === 'student' && (
-                      <LabResult
-                        labId={lab.id}
-                        token={session.token}
-                        hasSubmission={!!latest}
-                        renderAppeal={(result, constraint) =>
-                          result.submissionId ? (
-                            <StudentAppeal
-                              token={session.token}
-                              submissionId={result.submissionId}
-                              constraintId={constraint.constraintId}
-                              appeal={constraint.appeal}
-                            />
-                          ) : null
-                        }
-                      />
-                    )}
-                    {session.role === 'ta' && lab.testCases && (
-                      <details>
-                        <summary>Test cases ({lab.testCases.length})</summary>
-                        {lab.testCases.map((testCase, index) => (
-                          <div key={index}>
-                            <p>Input</p>
-                            <pre>{testCase.input}</pre>
-                            <p>Expected output</p>
-                            <pre>{testCase.expectedOutput}</pre>
-                          </div>
-                        ))}
-                      </details>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <LabTable key={classId} labs={labs} waiting={waiting} />
           )}
         </>
       )}
@@ -550,25 +501,16 @@ export function App() {
         may allow Google reviewers to inspect the stripped code.
       </p>
       <form className="stack" onSubmit={submit}>
-        <label>
-          Lab
-          <select
-            name="labId"
-            disabled={feedback[submitAction]?.pending}
-            required
-            defaultValue=""
-            onChange={() => setSubmissionKey(crypto.randomUUID())}
-          >
-            <option value="" disabled>
-              Choose a lab
-            </option>
-            {labs.map((lab) => (
-              <option key={lab.id} value={lab.id}>
-                {lab.title}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LabPicker
+          labs={labs}
+          value={submitLab}
+          required
+          disabled={feedback[submitAction]?.pending}
+          onChoose={(id) => {
+            setSubmitLab(id);
+            setSubmissionKey(crypto.randomUUID());
+          }}
+        />
         <label>
           C++ file
           <input
@@ -736,6 +678,7 @@ export function App() {
                       labs={labs}
                       shown={page === 'review' && !allSubmissions}
                       onWaiting={setWaiting}
+                      onPublished={() => setLabReload((value) => value + 1)}
                     />
                   </div>
                 </div>
