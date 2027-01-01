@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -55,6 +56,7 @@ it('the queue says how many items are not reviewed yet', async () => {
 it('each item says Not reviewed or Reviewed in words', async () => {
   stub([item, decided]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findByText('Not reviewed: 1 of 2');
 
   expect(within(card(/merge sort/)).getByText('Not reviewed')).toBeTruthy();
@@ -64,6 +66,7 @@ it('each item says Not reviewed or Reviewed in words', async () => {
 it('saving a decision updates the count', async () => {
   stub([item, recursion, decided], [{ ...item, decision: 'pass' }, recursion, decided]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findByText('Not reviewed: 2 of 3');
 
   const merge = card(/merge sort/);

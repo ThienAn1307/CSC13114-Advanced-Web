@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -60,18 +61,31 @@ function stub(items: unknown[], decision: () => Promise<Response> = () => Promis
 const card = (heading: RegExp) =>
   screen.getByRole('heading', { name: heading }).closest('article')!;
 
+/** The facts of a card by their label, such as { Deduction: '1 point' }. */
+const facts = (heading: RegExp) =>
+  Object.fromEntries(
+    [...card(heading).querySelectorAll('dt')].map((label) => [
+      label.textContent,
+      label.nextElementSibling?.textContent,
+    ]),
+  );
+
 it('a pass proposal shows no deduction and no raw codes', async () => {
   stub([violation, pass, unsure]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findAllByText(/TA decision/);
 
-  expect(within(card(/merge sort/)).getByText(/Proposed/).textContent).toBe(
-    'Proposed: Pass, by the model',
-  );
-  expect(within(card(/std::sort/)).getByText(/Proposed/).textContent).toBe(
-    'Proposed: Violation, by a hard rule · Deduction: 1 point',
-  );
-  expect(screen.getByText('Proposed: Unsure, by a guardrail · Deduction: 2 points')).toBeTruthy();
+  expect(facts(/merge sort/)).toMatchObject({ Proposed: 'Pass, by the model' });
+  expect(facts(/merge sort/)).not.toHaveProperty('Deduction');
+  expect(facts(/std::sort/)).toMatchObject({
+    Proposed: 'Violation, by a hard rule',
+    Deduction: '1 point',
+  });
+  expect(facts(/recursion/)).toMatchObject({
+    Proposed: 'Unsure, by a guardrail',
+    Deduction: '2 points',
+  });
   expect(screen.getByText('Unsure because the model is turned off.')).toBeTruthy();
   expect(screen.queryByText(/model-off|hard-rule|· guardrail ·/)).toBeNull();
 });
@@ -79,6 +93,7 @@ it('a pass proposal shows no deduction and no raw codes', async () => {
 it('a violation is prefilled with the evidence lines of the proposal', async () => {
   stub([violation]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   const input = await screen.findByLabelText<HTMLInputElement>('Evidence line numbers');
   expect(input.value).toBe('2, 3');
 });
@@ -87,6 +102,7 @@ it('Save decision is disabled while its request runs', async () => {
   let answer: (value: Response) => void = () => undefined;
   stub([violation], () => new Promise<Response>((resolve) => (answer = resolve)));
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findByText(/TA decision/);
 
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
@@ -104,6 +120,7 @@ it('Save decision is disabled while its request runs', async () => {
 it('Save decision shows its notice inside the same card', async () => {
   stub([violation, pass]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findAllByText(/TA decision/);
 
   const item = card(/merge sort/);
@@ -117,6 +134,7 @@ it('Save decision shows its notice inside the same card', async () => {
 it('a line outside the source is named in an error under the line numbers', async () => {
   const mockFetch = stub([violation]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   const input = await screen.findByLabelText<HTMLInputElement>('Evidence line numbers');
 
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
@@ -134,6 +152,7 @@ it('a line outside the source is named in an error under the line numbers', asyn
 it('a pass decision sends no evidence lines, even when the box was prefilled', async () => {
   const mockFetch = stub([violation]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   await screen.findByLabelText('Evidence line numbers');
 
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'pass' } });
@@ -147,6 +166,7 @@ it('a pass decision sends no evidence lines, even when the box was prefilled', a
 it('a cost-cap unsure is described in words', async () => {
   stub([{ ...unsure, unsureCause: 'cost-cap' }]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   expect(
     await screen.findByText('Unsure because the lab or the deployment has used its model calls.'),
   ).toBeTruthy();
@@ -155,9 +175,46 @@ it('a cost-cap unsure is described in words', async () => {
 it('an unconfirmed unsure says the model did not repeat its violation (D24)', async () => {
   stub([{ ...unsure, unsureCause: 'unconfirmed' }]);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   expect(
     await screen.findByText(
       'Unsure because the model found a violation once but not when asked again.',
     ),
   ).toBeTruthy();
+});
+
+it('the evidence of the check and of the TA are told apart', async () => {
+  const reviewEvidence = [{ line: 3, text: 'std::sort(c, d);' }];
+  stub([{ ...violation, decision: 'violation', reviewEvidence }]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
+  const lines = (side: HTMLElement) =>
+    within(side.parentElement!)
+      .getAllByRole('listitem')
+      .map((line) => line.textContent);
+
+  expect(lines(await screen.findByText('From the check'))).toEqual([
+    'Line 2 std::sort(a, b);',
+    'Line 3 std::sort(c, d);',
+  ]);
+  expect(lines(screen.getByText('From the TA'))).toEqual(['Line 3 std::sort(c, d);']);
+});
+
+it('the history and the status show no ids', async () => {
+  const first = {
+    reviewerId: 'f68c029e-dcd4-4a9d-a0ca-e125f92a5cd6',
+    previousDecision: null,
+    decision: 'violation',
+    reason: 'Banned name.',
+    recordedAt: '2026-12-31T02:00:00.000Z',
+  };
+  const history = [first, { ...first, previousDecision: 'violation', decision: 'pass' }];
+  stub([{ ...violation, decision: 'pass', history }]);
+  render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
+  fireEvent.click(screen.getByText('Decision history'));
+
+  expect(screen.getByText(/^Not reviewed → Violation · /)).toBeTruthy();
+  expect(screen.getByText(/^Violation → Pass · /)).toBeTruthy();
+  expect(card(/std::sort/).textContent).not.toMatch(/f68c029e|submission-1/);
 });

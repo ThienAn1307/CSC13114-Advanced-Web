@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, ne, or } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import {
   classMembers,
   judgeResults,
@@ -11,6 +12,7 @@ import {
   users,
 } from './schema.js';
 import { readLabResult } from './lab-result.js';
+import { readLabReviews } from './lab-reviews.js';
 import { publishLab } from './publish.js';
 import { ensureSample, isLatestSubmission } from './review-sample.js';
 import type { Database } from './submission-data.js';
@@ -32,9 +34,9 @@ export interface ReviewPrincipal {
   role: 'student' | 'ta' | 'admin';
 }
 
-const MAX_EVIDENCE_ITEMS = 100;
+export const MAX_EVIDENCE_ITEMS = 100;
 
-/** The TA sees every violation, every unsure, and only the passes the server drew (D18). */
+/** The queue: every violation, every unsure, and only the passes the server drew (D18). */
 export const awaitsReview = or(
   ne(reviewProposals.verdict, 'pass'),
   eq(reviewProposals.sampled, true),
@@ -52,6 +54,83 @@ function matchesSource(evidence: Evidence[], source: string): boolean {
       item.text.trim().length > 0 &&
       lines[item.line - 1]?.replace(/\r$/, '').trim() === item.text.trim(),
   );
+}
+
+/** Verdicts with their lab, student and decision history, in the order a TA reads them. */
+export async function proposalRows(db: Database, where: SQL | undefined) {
+  const rows = await db
+    .select({
+      id: reviewProposals.id,
+      submissionId: reviewProposals.submissionId,
+      constraintId: reviewProposals.constraintId,
+      verdict: reviewProposals.verdict,
+      sampled: reviewProposals.sampled,
+      evidence: reviewProposals.evidence,
+      reason: reviewProposals.reason,
+      decidedBy: reviewProposals.decidedBy,
+      unsureCause: reviewProposals.unsureCause,
+      decision: reviewProposals.decision,
+      reviewEvidence: reviewProposals.reviewEvidence,
+      source: submissions.source,
+      studentId: submissions.studentId,
+      studentName: users.displayName,
+      labId: labs.id,
+      labTitle: labs.title,
+      constraint: labConstraints.text,
+      deductionHundredths: labConstraints.deductionHundredths,
+    })
+    .from(reviewProposals)
+    .innerJoin(submissions, eq(reviewProposals.submissionId, submissions.id))
+    .innerJoin(labs, eq(submissions.labId, labs.id))
+    .innerJoin(users, eq(submissions.studentId, users.id))
+    .innerJoin(labConstraints, eq(reviewProposals.constraintId, labConstraints.id))
+    .where(where)
+    // A TA reads one lab at a time, the one due first on top, then one student at a time; ids
+    // break ties between equal deadlines or names.
+    .orderBy(
+      labs.deadlineAt,
+      labs.id,
+      users.displayName,
+      users.id,
+      labConstraints.position,
+      reviewProposals.id,
+    );
+  const events = rows.length
+    ? await db
+        .select({
+          proposalId: reviewDecisionEvents.proposalId,
+          reviewerId: reviewDecisionEvents.reviewerId,
+          previousDecision: reviewDecisionEvents.previousDecision,
+          decision: reviewDecisionEvents.decision,
+          reason: reviewDecisionEvents.reason,
+          evidence: reviewDecisionEvents.evidence,
+          recordedAt: reviewDecisionEvents.recordedAt,
+        })
+        .from(reviewDecisionEvents)
+        .where(
+          inArray(
+            reviewDecisionEvents.proposalId,
+            rows.map((row) => row.id),
+          ),
+        )
+        .orderBy(reviewDecisionEvents.revision)
+    : [];
+  return rows.map(({ deductionHundredths, sampled, ...row }) => ({
+    ...row,
+    // The same rule as `awaitsReview`, for a row already read.
+    queued: row.verdict !== 'pass' || sampled,
+    deduction: deductionHundredths / 100,
+    history: events
+      .filter((event) => event.proposalId === row.id)
+      .map((event) => ({
+        reviewerId: event.reviewerId,
+        previousDecision: event.previousDecision,
+        decision: event.decision,
+        reason: event.reason,
+        evidence: event.evidence,
+        recordedAt: event.recordedAt,
+      })),
+  }));
 }
 
 /** Stores proposals only for an Accepted submission and constraints belonging to its lab. */
@@ -142,75 +221,16 @@ export class PostgresReviewQueue {
       .where(and(eq(classMembers.classId, classId), eq(classMembers.userId, principal.id)))
       .limit(1);
     if (!membership.length) return null;
-    const rows = await this.db
-      .select({
-        id: reviewProposals.id,
-        submissionId: reviewProposals.submissionId,
-        constraintId: reviewProposals.constraintId,
-        verdict: reviewProposals.verdict,
-        evidence: reviewProposals.evidence,
-        reason: reviewProposals.reason,
-        decidedBy: reviewProposals.decidedBy,
-        unsureCause: reviewProposals.unsureCause,
-        decision: reviewProposals.decision,
-        reviewEvidence: reviewProposals.reviewEvidence,
-        source: submissions.source,
-        studentId: submissions.studentId,
-        studentName: users.displayName,
-        labId: labs.id,
-        labTitle: labs.title,
-        constraint: labConstraints.text,
-        deductionHundredths: labConstraints.deductionHundredths,
-      })
-      .from(reviewProposals)
-      .innerJoin(submissions, eq(reviewProposals.submissionId, submissions.id))
-      .innerJoin(labs, eq(submissions.labId, labs.id))
-      .innerJoin(users, eq(submissions.studentId, users.id))
-      .innerJoin(labConstraints, eq(reviewProposals.constraintId, labConstraints.id))
+    return proposalRows(
+      this.db,
       // Theo FAQ-02: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-02
-      .where(and(eq(labs.classId, classId), isLatestSubmission, awaitsReview))
-      // A TA reads one lab at a time, the one due first on top, then one student at a time; ids
-      // break ties between equal deadlines or names.
-      .orderBy(
-        labs.deadlineAt,
-        labs.id,
-        users.displayName,
-        users.id,
-        labConstraints.position,
-        reviewProposals.id,
-      );
-    const events = rows.length
-      ? await this.db
-          .select({
-            proposalId: reviewDecisionEvents.proposalId,
-            reviewerId: reviewDecisionEvents.reviewerId,
-            previousDecision: reviewDecisionEvents.previousDecision,
-            decision: reviewDecisionEvents.decision,
-            evidence: reviewDecisionEvents.evidence,
-            recordedAt: reviewDecisionEvents.recordedAt,
-          })
-          .from(reviewDecisionEvents)
-          .where(
-            inArray(
-              reviewDecisionEvents.proposalId,
-              rows.map((row) => row.id),
-            ),
-          )
-          .orderBy(reviewDecisionEvents.revision)
-      : [];
-    return rows.map(({ deductionHundredths, ...row }) => ({
-      ...row,
-      deduction: deductionHundredths / 100,
-      history: events
-        .filter((event) => event.proposalId === row.id)
-        .map((event) => ({
-          reviewerId: event.reviewerId,
-          previousDecision: event.previousDecision,
-          decision: event.decision,
-          evidence: event.evidence,
-          recordedAt: event.recordedAt,
-        })),
-    }));
+      and(eq(labs.classId, classId), isLatestSubmission, awaitsReview),
+    );
+  }
+
+  /** Every counted submission of a lab, for a TA of its class (docs/contract/get-lab-reviews.md). */
+  labReviews(principal: ReviewPrincipal, labId: string) {
+    return readLabReviews(this.db, principal, labId);
   }
 
   async decide(
@@ -219,6 +239,8 @@ export class PostgresReviewQueue {
     proposalId: string,
     decision: 'pass' | 'violation',
     evidence: Evidence[],
+    /** The TA's own words; the student reads those of a violation after Publish (D18). */
+    reason: string | null = null,
   ): Promise<'unavailable' | 'invalid' | 'published' | { decision: 'pass' | 'violation' }> {
     if (principal.role !== 'ta') return 'unavailable';
     if (decision !== 'pass' && decision !== 'violation') return 'invalid';
@@ -263,8 +285,9 @@ export class PostgresReviewQueue {
           and(
             eq(reviewProposals.id, proposalId),
             eq(labs.classId, classId),
+            // Any verdict, in the queue or not: the queue does not limit the TA.
+            // Theo FAQ-10: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-10
             isLatestSubmission,
-            awaitsReview,
           ),
         )
         .for('update', { of: reviewProposals });
@@ -298,6 +321,7 @@ export class PostgresReviewQueue {
         reviewerId: principal.id,
         previousDecision: proposal.previousDecision,
         decision,
+        reason,
         revision,
         evidence: cleanEvidence,
         recordedAt: reviewedAt,

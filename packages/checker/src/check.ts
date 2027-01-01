@@ -134,7 +134,8 @@ async function askModel(
   const noEvidenceForViolation = answer.verdict === 'violation' && answer.evidence.length === 0;
   if (noEvidenceForViolation || !answer.evidence.every(shownAsPrompted)) {
     return {
-      verdict: unsure(constraint.id, 'evidence-mismatch'),
+      // The TA reads the reason (FAQ-09), but not the lines: one of them is not in the code.
+      verdict: { ...unsure(constraint.id, 'evidence-mismatch'), reason: answer.reason },
       call: { ...call, outcome: 'evidence-mismatch' },
     };
   }
@@ -189,7 +190,12 @@ export async function check(input: CheckInput, options: CheckOptions): Promise<C
         confirmed
           ? first.verdict
           : changedMind
-            ? unsure(constraint.id, 'unconfirmed')
+            ? {
+                ...unsure(constraint.id, 'unconfirmed'),
+                // The TA decides, so the TA sees what the first answer suspected (FAQ-09).
+                evidence: first.verdict.evidence,
+                reason: first.verdict.reason,
+              }
             : second.verdict,
       );
     }

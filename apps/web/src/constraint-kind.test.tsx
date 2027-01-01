@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { ConstraintKind } from './constraint-kind.js';
 import { LabForm } from './LabForm.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 afterEach(cleanup);
 
@@ -21,6 +24,7 @@ it('the lab form shows the hard-rule format next to each constraint', () => {
 
 it('Remove last then Add constraint gives an empty constraint', () => {
   render(<LabForm onSubmit={() => undefined} />);
+  fireEvent.click(screen.getByRole('button', { name: 'New lab' }));
   fireEvent.click(screen.getByRole('button', { name: 'Add constraint' }));
   fireEvent.change(screen.getByLabelText('Constraint 2'), {
     target: { value: 'Do not use `qsort`.' },

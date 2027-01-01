@@ -4,11 +4,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { saveSession } from './session.js';
 import { TaAppeals } from './Appeals.js';
+import { openAppeal } from './open-lab.js';
+import { stubDialog } from './stub-dialog.js';
+
+stubDialog();
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.sessionStorage.clear();
+  window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -56,6 +61,7 @@ it.each(['Reject', 'Accept'])(
       .mockResolvedValueOnce(Response.json({ appeals: [accepted] }));
     vi.stubGlobal('fetch', fetchMock);
     render(<TaAppeals token="session" classId="c" />);
+    await openAppeal();
     fireEvent.change(await screen.findByLabelText('TA reason'), {
       target: { value: 'No loop found.' },
     });
@@ -86,8 +92,15 @@ it('describes the TA decision and the points affected in plain language', async 
     ),
   );
   render(<TaAppeals token="session" classId="c" />);
-  expect(await screen.findByText('TA decision: Violation confirmed · −0.50 points')).toBeTruthy();
-  expect(screen.getByText('TA decision: Requirement met · Deduction removed')).toBeTruthy();
+  await openAppeal(row.studentName);
+  const fact = (name: string) =>
+    screen.getByText(name, { selector: 'dt' }).nextElementSibling?.textContent;
+  expect(fact('TA decision')).toBe('Violation confirmed');
+  expect(fact('Deduction')).toBe('−0.50 points');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await openAppeal('Minh');
+  expect(fact('TA decision')).toBe('Requirement met');
+  expect(fact('Deduction')).toBe('Removed');
 });
 
 function openClass(role: 'student' | 'ta', result?: () => Response) {
@@ -124,18 +137,53 @@ function openClass(role: 'student' | 'ta', result?: () => Response) {
   render(<App />);
 }
 
-it('the TA sees Appeals above the review queue', async () => {
+/** The timers are fake, so nothing here may wait. */
+async function openStudentLab() {
+  fireEvent.click(screen.getByRole('button', { name: /^Open lab/ }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+}
+
+it('the TA finds Appeals on a page of its own', async () => {
+  window.history.replaceState(null, '', '/#appeals');
   openClass('ta');
-  const appeals = await screen.findByRole('heading', { name: 'Appeals (1 pending)' });
-  const reviews = screen.getByRole('heading', { name: 'Review queue' });
-  expect(appeals.compareDocumentPosition(reviews) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Appeals (1 pending)' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Review queue' })).toBeNull();
 });
 
-it('a student can open the appeal form before Publish', async () => {
-  openClass('student', () =>
-    Response.json({ title: 'Lab not found', detail: 'Lab not found.' }, { status: 404 }),
-  );
-  expect(await screen.findByText('No published result available yet.')).toBeTruthy();
+// Theo FAQ-13: https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13
+it('a student gets the appeal button only after Publish, on a deduction', async () => {
+  vi.useFakeTimers();
+  let published = false;
+  await act(async () => {
+    openClass('student', () =>
+      published
+        ? Response.json({
+            labId: row.labId,
+            submissionId: row.submissionId,
+            publishedAt: '2026-12-20T11:00:00Z',
+            judgeStatus: 'AC',
+            mark: 950,
+            constraints: [
+              {
+                constraintId: row.constraintId,
+                text: row.constraintText,
+                decision: 'violation',
+                deduction: 50,
+                evidence: row.evidence,
+                reason: null,
+                appeal: null,
+              },
+            ],
+          })
+        : Response.json({ title: 'Lab not found', detail: 'Lab not found.' }, { status: 404 }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await openStudentLab();
+  expect(screen.getByText('No published result available yet.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
+  published = true;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
   fireEvent.click(screen.getByRole('button', { name: 'Appeal' }));
   expect(screen.getByLabelText('Appeal reason')).toBeTruthy();
 });
@@ -165,6 +213,7 @@ it('polling the published result replaces the pending deduction with the correct
     );
     await vi.advanceTimersByTimeAsync(0);
   });
+  await openStudentLab();
   expect(screen.getByText('Published mark: 9.50 / 10')).toBeTruthy();
   expect(screen.getByText('Pending')).toBeTruthy();
   decision = accepted;
@@ -186,6 +235,7 @@ it('a validation error keeps the TA draft and does not reload the list', async (
     );
   vi.stubGlobal('fetch', fetchMock);
   render(<TaAppeals token="session" classId="c" />);
+  await openAppeal();
   fireEvent.change(await screen.findByLabelText('TA reason'), {
     target: { value: 'Check line 3.' },
   });

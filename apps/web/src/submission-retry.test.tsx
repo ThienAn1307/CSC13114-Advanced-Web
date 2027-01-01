@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App.js';
+import { chooseLab } from './open-lab.js';
 
 afterEach(() => {
   cleanup();
@@ -37,8 +38,7 @@ it('reuses the key for a retry but changes it when a student selects another lab
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example passphrase' } });
   fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
   fireEvent.click(await screen.findByRole('button', { name: /CSC1/ }));
-  await screen.findByRole('option', { name: 'Lab 2' });
-  fireEvent.change(screen.getByLabelText('Lab'), { target: { value: 'lab-1' } });
+  await chooseLab('Lab 1');
   const file = new File(['int main() {}'], 'solution.cpp', { type: 'text/plain' });
   Object.defineProperty(file, 'text', { value: () => Promise.resolve('int main() {}') });
   fireEvent.change(screen.getByLabelText('C++ file'), { target: { files: [file] } });
@@ -56,7 +56,7 @@ it('reuses the key for a retry but changes it when a student selects another lab
   await send(1);
   await send(2);
   expect(key(1)).toBe(key(0));
-  fireEvent.change(screen.getByLabelText('Lab'), { target: { value: 'lab-2' } });
+  await chooseLab('Lab 2');
   await send(3);
   expect(submissions()[2]![0]).toBe('/v1/labs/lab-2/submissions');
   expect(key(2)).not.toBe(key(1));

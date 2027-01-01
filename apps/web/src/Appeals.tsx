@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { EvidenceLines } from './ReviewQueue.js';
+import { ShowHide } from './ShowHide.js';
+import { BackButton, choices, useOpened, useTable } from './table-parts.js';
 import { ApiError, request } from './api.js';
 
 export interface AppealView {
@@ -59,6 +62,9 @@ interface StudentProps {
   constraintId: string;
   appeal: AppealView | null;
   onChange?: () => void;
+  /** A reason typed before, and who keeps it when this form goes away. */
+  draft?: string | undefined;
+  onDraft?: (reason: string) => void;
 }
 
 /** The parent polls /result, including appeals whose deduction has been removed. */
@@ -66,9 +72,21 @@ export function StudentAppeal(props: StudentProps) {
   return <StudentForm key={props.submissionId + ':' + props.constraintId} {...props} />;
 }
 
-function StudentForm({ token, submissionId, constraintId, appeal, onChange }: StudentProps) {
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
+function StudentForm({
+  token,
+  submissionId,
+  constraintId,
+  appeal,
+  onChange,
+  draft = '',
+  onDraft,
+}: StudentProps) {
+  const [open, setOpen] = useState(draft !== '');
+  const [reason, setText] = useState(draft);
+  const setReason = (text: string) => {
+    setText(text);
+    onDraft?.(text);
+  };
   const [sent, setSent] = useState<AppealView | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -143,21 +161,47 @@ function StudentForm({ token, submissionId, constraintId, appeal, onChange }: St
   );
 }
 
+const REFRESH_MS = 10_000;
+
 interface TaProps {
   token: string;
   classId: string;
+  /** Hears how many appeals are pending, null when the list cannot load. Must keep its identity. */
+  onPending?: (count: number | null) => void;
 }
 export function TaAppeals(props: TaProps) {
   return <Queue key={props.classId} {...props} />;
 }
 
-function Queue({ token, classId }: TaProps) {
+function Queue({ token, classId, onPending }: TaProps) {
   const [rows, setRows] = useState<AppealRow[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState('');
+  // Reasons being typed. A new status starts a new reason, so it is part of the key.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const { card, opened, setOpened } = useOpened();
+  /** A conflict is about the appeal it was shown on, so it goes when the TA moves on. */
+  const goTo = (appealId: string) => {
+    setConflict('');
+    setOpened(appealId);
+  };
+  const { onPage, pager, bar } = useTable(
+    rows,
+    'appeals',
+    (row) => `${row.studentName} ${row.labTitle} ${row.constraintText}`,
+    {
+      Lab: choices(rows, (row) => row.labTitle),
+      Status: {
+        Pending: (row) => row.status === 'pending',
+        Rejected: (row) => row.status === 'rejected',
+        Accepted: (row) => row.status === 'accepted',
+      },
+    },
+  );
+  const current = rows.find((row) => row.appealId === opened);
 
   function refresh(message = '') {
     setConflict(message);
@@ -176,10 +220,8 @@ function Queue({ token, classId }: TaProps) {
         setError('');
       })
       .catch((cause: unknown) => {
-        if (active) {
-          setRows([]);
-          setError(problem(cause));
-        }
+        // The rows stay: a TA may be typing a reason in one of them.
+        if (active) setError(problem(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -188,6 +230,25 @@ function Queue({ token, classId }: TaProps) {
       active = false;
     };
   }, [classId, token, revision]);
+
+  useEffect(() => {
+    // Without setLoading, so the reason being typed is not disabled every few seconds.
+    const reload = () => {
+      if (document.visibilityState !== 'hidden') setRevision((value) => value + 1);
+    };
+    const timer = setInterval(reload, REFRESH_MS);
+    window.addEventListener('focus', reload);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', reload);
+    };
+  }, []);
+
+  const pending = rows.filter((row) => row.status === 'pending').length;
+  useEffect(() => {
+    onPending?.(error ? null : pending);
+    return () => onPending?.(0);
+  }, [pending, error, onPending]);
 
   async function decide(appealId: string, action: Action, reason: string) {
     if (loading || saving || !reason.trim()) return;
@@ -205,18 +266,8 @@ function Queue({ token, classId }: TaProps) {
     }
   }
 
-  return (
-    <section className="card" aria-busy={loading}>
-      <h2>Appeals ({rows.filter((row) => row.status === 'pending').length} pending)</h2>
-      <button
-        className="secondary"
-        type="button"
-        disabled={loading || saving}
-        onClick={() => refresh()}
-      >
-        Refresh
-      </button>
-      {loading && <p>Loading appeals…</p>}
+  const messages = (
+    <>
       {conflict && (
         <p className="error" role="alert">
           {conflict}
@@ -227,15 +278,99 @@ function Queue({ token, classId }: TaProps) {
           {error}
         </p>
       )}
-      {!loading && !error && !rows.length && <p>No appeals yet.</p>}
-      {rows.map((row) => (
-        <TaItem
-          key={row.appealId + ':' + row.status}
-          row={row}
-          decide={decide}
+    </>
+  );
+
+  if (current) {
+    const draft = current.appealId + ':' + current.status;
+    return (
+      <section className="card" aria-busy={loading} ref={card}>
+        <div className="detail">
+          <div className="detail-title">
+            <BackButton disabled={saving} onClick={() => goTo('')} />
+            <span>Appeals ({pending} pending)</span>
+            <span aria-hidden="true">/</span>
+            <h2 tabIndex={-1}>{current.studentName}</h2>
+          </div>
+          {messages}
+          <TaItem
+            key={draft}
+            row={current}
+            reason={drafts[draft] ?? ''}
+            setReason={(reason) => setDrafts((all) => ({ ...all, [draft]: reason }))}
+            decide={decide}
+            disabled={loading || saving}
+          />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="card" aria-busy={loading} ref={card}>
+      <div className="queue-head">
+        <h2>Appeals ({pending} pending)</h2>
+        <button
+          className="secondary"
+          type="button"
           disabled={loading || saving}
-        />
-      ))}
+          onClick={() => refresh()}
+        >
+          Refresh
+        </button>
+      </div>
+      {loading && <p>Loading appeals…</p>}
+      {messages}
+      {!loading && !error && !rows.length && <p>No appeals yet.</p>}
+      {bar}
+      {onPage.length > 0 && (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Student</th>
+              <th scope="col">Lab</th>
+              <th scope="col" className="wide">
+                Constraint
+              </th>
+              <th scope="col" className="wide">
+                Deduction
+              </th>
+              <th scope="col">Status</th>
+              <th scope="col">
+                <span className="visually-hidden">Action</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {onPage.map((row) => (
+              <tr key={row.appealId}>
+                <th scope="row">{row.studentName}</th>
+                <td>{row.labTitle}</td>
+                <td className="wide text">
+                  <span title={row.constraintText}>{row.constraintText}</span>
+                </td>
+                <td className="wide">
+                  {row.decision === 'pass' ? 'Removed' : formatDeduction(row.deduction)}
+                </td>
+                <td>
+                  <span className={`tag ${row.status}`}>{labels[row.status]}</span>
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="secondary"
+                    data-open={row.appealId}
+                    onClick={() => goTo(row.appealId)}
+                  >
+                    Open appeal <span className="visually-hidden">of {row.studentName}</span>
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {pager}
     </section>
   );
 }
@@ -243,14 +378,17 @@ function Queue({ token, classId }: TaProps) {
 type Action = 'accepted' | 'rejected' | 'reopen';
 function TaItem({
   row,
+  reason,
+  setReason,
   decide,
   disabled,
 }: {
   row: AppealRow;
+  reason: string;
+  setReason: (reason: string) => void;
   decide: (id: string, action: Action, reason: string) => Promise<void>;
   disabled: boolean;
 }) {
-  const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<Action | null>(null);
   const deduction = formatDeduction(row.deduction);
@@ -297,68 +435,99 @@ function TaItem({
 
   return (
     <article className="review-item">
-      <h3>
-        {row.studentName} · {row.labTitle}
-      </h3>
-      <p className="preformatted">{row.constraintText}</p>
-      <p>
-        TA decision:{' '}
-        {row.decision === 'pass'
-          ? 'Requirement met · Deduction removed'
-          : `Violation confirmed · ${deduction}`}
-      </p>
-      {row.evidence.length > 0 && (
-        <ul>
-          {row.evidence.map((item) => (
-            <li key={item.line} className="preformatted">
-              Line {item.line}: {item.text}
-            </li>
-          ))}
-        </ul>
-      )}
-      <strong>Student reason</strong>
-      <p className="preformatted">{row.reason}</p>
-      <Outcome appeal={row} />
-      {row.history && row.history.length > 0 && (
-        <details open>
-          <summary>Decision history</summary>
-          <ol>
-            {row.history.map((step, index) => (
-              <li key={index} data-testid="appeal-step">
-                {steps[step.action]} by {step.taName} · {new Date(step.recordedAt).toLocaleString()}
-                <p className="preformatted">{step.reason}</p>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-      {row.status !== 'accepted' && (
-        <div className="stack">
-          <label>
-            TA reason
-            <textarea
-              required
-              value={reason}
-              disabled={disabled || !!busy}
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </label>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
+      <div className="review-head">
+        <h3 className="preformatted">{row.constraintText}</h3>
+        <p className={`review-status ${row.status}`} aria-live="polite">
+          {labels[row.status]}
+        </p>
+      </div>
+      <section className="part-status" aria-label="Status">
+        <dl className="facts">
           <div>
-            {row.status === 'rejected' ? (
-              actionButton('reopen', 'Reopen')
-            ) : (
-              <>
-                {actionButton('rejected', 'Reject')}
-                {actionButton('accepted', 'Accept')}
-              </>
-            )}
+            <dt>Student</dt>
+            <dd>{row.studentName}</dd>
           </div>
-        </div>
+          <div>
+            <dt>Lab</dt>
+            <dd>{row.labTitle}</dd>
+          </div>
+          <div>
+            <dt>TA decision</dt>
+            <dd>{row.decision === 'pass' ? 'Requirement met' : 'Violation confirmed'}</dd>
+          </div>
+          <div>
+            <dt>Deduction</dt>
+            <dd>{row.decision === 'pass' ? 'Removed' : deduction}</dd>
+          </div>
+          {row.status === 'accepted' && row.previousMark != null && row.newMark != null && (
+            <div>
+              <dt>Mark</dt>
+              <dd>
+                {points(row.previousMark)} → {points(row.newMark)}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      <section className="part-source">
+        <h4>Student reason</h4>
+        <p className="preformatted">{row.reason}</p>
+        {row.evidence.length > 0 && (
+          <>
+            <h5>Evidence</h5>
+            <EvidenceLines lines={row.evidence} />
+          </>
+        )}
+      </section>
+      <section className="part-decision">
+        <h4>TA answer</h4>
+        {row.decisionReason && <p className="preformatted">{row.decisionReason}</p>}
+        {row.status !== 'accepted' && (
+          <div className="stack">
+            <label>
+              TA reason
+              <textarea
+                required
+                value={reason}
+                disabled={disabled || !!busy}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <div>
+              {row.status === 'rejected' ? (
+                actionButton('reopen', 'Reopen')
+              ) : (
+                <>
+                  {actionButton('rejected', 'Reject')}
+                  {actionButton('accepted', 'Accept')}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+      {row.history && row.history.length > 0 && (
+        <section className="part-evidence">
+          <details className="fold">
+            <summary>
+              Decision history <ShowHide />
+            </summary>
+            <ol>
+              {row.history.map((step, index) => (
+                <li key={index} data-testid="appeal-step">
+                  {steps[step.action]} by {step.taName} ·{' '}
+                  {new Date(step.recordedAt).toLocaleString()}
+                  <p className="preformatted">{step.reason}</p>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </section>
       )}
     </article>
   );

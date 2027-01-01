@@ -188,7 +188,7 @@
       },
       "targets": [
         {
-          "expr": "max by (queue) (leetkob_queue_depth)",
+          "expr": "max by (queue) (max_over_time(leetkob_queue_depth[$__rate_interval]))",
           "legendFormat": "{{queue}}",
           "refId": "A",
           "datasource": {
@@ -238,7 +238,7 @@
       },
       "targets": [
         {
-          "expr": "max by (queue) (leetkob_queue_oldest_age_seconds)",
+          "expr": "max by (queue) (max_over_time(leetkob_queue_oldest_age_seconds[$__rate_interval]))",
           "legendFormat": "{{queue}}",
           "refId": "A",
           "datasource": {
@@ -673,7 +673,7 @@
     },
     {
       "type": "row",
-      "title": "Logs of one submission",
+      "title": "Logs of one submission: type its id in the box at the top",
       "id": 21,
       "collapsed": false,
       "gridPos": {
@@ -704,7 +704,7 @@
       },
       "targets": [
         {
-          "expr": "{service_name=~\"leetkob-(api|judge|check)\"} | submissionId=\"$submission\"",
+          "expr": "{service_name=~\"leetkob-(api|judge|check)\"} | submissionId=\"$submission\" | submissionId!=\"\"",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -717,7 +717,7 @@
     },
     {
       "type": "row",
-      "title": "Trace of one submission",
+      "title": "Trace of one submission: type its id at the top, then click the trace id",
       "id": 23,
       "collapsed": false,
       "gridPos": {
@@ -755,7 +755,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (trace_id) (count_over_time({service_name=\"leetkob-judge\"} | submissionId=\"$submission\" [$__range]))",
+          "expr": "sum by (trace_id) (count_over_time({service_name=\"leetkob-judge\"} | submissionId=\"$submission\" | submissionId!=\"\" [$__range]))",
           "queryType": "instant",
           "refId": "A",
           "datasource": {

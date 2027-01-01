@@ -70,6 +70,7 @@ export class PostgresLabs implements Labs {
         ...(principal.role === 'ta' && row.maxModelCalls !== null
           ? { maxModelCalls: row.maxModelCalls }
           : {}),
+        ...(principal.role === 'ta' && row.publishedAt ? { publishedAt: row.publishedAt } : {}),
         ...(labRules.length ? { constraints: labRules } : {}),
         ...(labCases.length ? { testCases: labCases } : {}),
       };

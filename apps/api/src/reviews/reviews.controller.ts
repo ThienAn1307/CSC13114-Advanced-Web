@@ -17,7 +17,26 @@ import type { PostgresReviewQueue } from './postgres-review-queue.js';
 import type { Evidence } from '../../../../packages/db/src/review-queue.js';
 
 export const REVIEWS = Symbol('REVIEWS');
-export type ReviewReader = Pick<PostgresReviewQueue, 'list' | 'decide' | 'publish' | 'result'>;
+export type ReviewReader = Pick<
+  PostgresReviewQueue,
+  'list' | 'labReviews' | 'decide' | 'publish' | 'result'
+>;
+
+const MAX_REASON_LENGTH = 1000;
+
+/** The optional `reason` of a decision (docs/contract/get-lab-result.md); null when there is none. */
+function decisionReason(value: unknown): string | null {
+  if (value === undefined) return null;
+  const reason = typeof value === 'string' ? value.trim() : '';
+  // PostgreSQL text takes neither U+0000 nor half of a surrogate pair.
+  const storable = !reason.includes('\u0000') && /^[^\uD800-\uDFFF]*$/u.test(reason);
+  if (!reason || reason.length > MAX_REASON_LENGTH || !storable) {
+    throw new Problem('validation-failed', 'Invalid review decision.', [
+      { pointer: '/reason', detail: `expected 1 to ${MAX_REASON_LENGTH} characters of text` },
+    ]);
+  }
+  return reason;
+}
 
 @Controller('v1/classes/:classId/reviews')
 @UseGuards(JwtGuard)
@@ -53,6 +72,7 @@ export class ReviewsController {
         { pointer: '', detail: 'choose pass or violation and provide evidence' },
       ]);
     }
+    const reason = decisionReason(value.reason);
     const result =
       isUuid(classId) && isUuid(proposalId)
         ? await this.reviews.decide(
@@ -61,6 +81,7 @@ export class ReviewsController {
             proposalId,
             value.decision,
             value.evidence as Evidence[],
+            reason,
           )
         : 'unavailable';
     if (result === 'unavailable') throw new Problem('lab-not-found', 'Lab not found.');

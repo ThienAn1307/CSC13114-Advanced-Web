@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { openLab } from './open-lab.js';
 import { ReviewQueue } from './ReviewQueue.js';
 
 afterEach(() => {
@@ -33,17 +34,25 @@ it('requires a TA to select a decision and sends matching source evidence', asyn
   });
   vi.stubGlobal('fetch', mockFetch);
   render(<ReviewQueue classId="class-1" token="test-token" />);
+  await openLab();
   expect(await screen.findByText(/timeout/)).toBeTruthy();
   const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Save decision' });
   expect(submit.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Decision'), { target: { value: 'violation' } });
   fireEvent.change(screen.getByLabelText('Evidence line numbers'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Reason for the student'), {
+    target: { value: 'No loop.' },
+  });
   fireEvent.click(submit);
   expect((await screen.findByRole('status')).textContent).toContain('Decision saved');
   const call = mockFetch.mock.calls.find(
     ([input]) => input === '/v1/classes/class-1/reviews/proposal-1/decision',
   );
   expect(call?.[1]?.body).toBe(
-    JSON.stringify({ decision: 'violation', evidence: [{ line: 2, text: 'second line' }] }),
+    JSON.stringify({
+      decision: 'violation',
+      evidence: [{ line: 2, text: 'second line' }],
+      reason: 'No loop.',
+    }),
   );
 });
