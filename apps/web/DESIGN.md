@@ -208,7 +208,7 @@ The content security policy of the deployment allows only files from our own hos
 - **Mark** (serif, 600, up to 4.75rem): a published mark, only on the page of the student it belongs to.
 - **Headline** (`h2`, serif, 600, 1.875rem): the title of a sheet or a dialog.
 - **Title** (`h3`, serif, 600, 1.3125rem): a constraint under review, a section of a dialog. A lab title in a table is 1.25rem.
-- **Body** (400, 1rem, line-height 1.5): paragraphs, statements, table values.
+- **Body** (400, 1rem, line-height 1.5): paragraphs, statements, table values. A paragraph stops at 64 characters; the bar of a message takes the width of its sheet.
 - **Label** (600, 0.9375rem, Label): the caption above a control, the head of a column.
 - **Small** (0.875rem at least, Muted): ids, dates and counts.
 
@@ -226,7 +226,7 @@ Flat. The sheet lies on the pale ground, separated by a 1px border and the chang
 
 ## Shapes
 
-Two radii: 2px for a highlight and a label, 4px for controls, panels and dialogs. A sheet has square corners. Borders are 1px. Evidence and test data wrap instead of scrolling sideways (`white-space: pre-wrap`, `overflow-wrap: anywhere`).
+Two radii: 2px for a highlight and a label, 4px for controls, panels and dialogs. A sheet has square corners. Borders are 1px, and 2px only around the selected class of the administrator and for the Ink rules under a table head, under the pressed view and between two verdicts. Evidence and test data wrap instead of scrolling sideways (`white-space: pre-wrap`, `overflow-wrap: anywhere`).
 
 ## Components
 
@@ -241,7 +241,7 @@ Compact, one weight (600) for every label, at least 2.6rem high.
 
 ### Class list
 
-Left-aligned buttons that show the class code with the class name as a small line below: in a row on the slab, and full-width in the administrator's sidebar. On the slab the selected class is white with Ink text; in the sidebar it takes Soft and a 4px Action edge, so it does not depend on the background alone.
+Left-aligned buttons that show the class code with the class name as a small line below: in a row on the slab, and full-width in the administrator's sidebar. On the slab the selected class is white with Ink text; in the sidebar it takes Soft and a 2px Action border on all four sides, so it does not depend on the background alone.
 
 ### Page links
 
@@ -254,6 +254,8 @@ Two secondary buttons above the review page switch between the queue and all sub
 ### Tables
 
 The labs, the review queue and the appeals are tables: a name in the serif on the left, short values under their column names, and one outlined "Open" button on the right. A strong rule closes the head. Above the table stand one search field and one filter per column, with the number of rows found; ten rows make a page. A phone hides the columns that the details repeat.
+
+A long name breaks over more lines, and a long constraint is cut to one line, so a table never leaves its sheet. "My submissions" has rows of the same kind without column names: the state on the left, the lab and its time in the middle, the button on the right.
 
 An open review lab or appeal takes the place of the table, with a bare arrow button to go back. A lab opens in a dialog instead, because it is read and not worked on.
 

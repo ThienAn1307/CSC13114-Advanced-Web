@@ -110,8 +110,7 @@ main {
   margin: 12vh auto;
   background: var(--card);
   padding: 2.5rem;
-  border-radius: 1rem;
-  box-shadow: 0 12px 40px var(--shadow);
+  border: 1px solid var(--line);
 }
 .login .brand {
   margin-bottom: 2.5rem;
@@ -135,6 +134,7 @@ h2 {
   margin-top: 0;
   font-size: 1.875rem;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 h3 {
   margin: 1rem 0 0;
@@ -145,8 +145,10 @@ h4 {
   font-weight: 600;
 }
 p {
+  max-width: 64ch;
   color: var(--muted);
   line-height: 1.5;
+  overflow-wrap: break-word;
 }
 header h1,
 .classes h2 {
@@ -267,8 +269,12 @@ mark {
 .workspace .card:first-child {
   border-top: 0;
 }
+.card > h2:last-child {
+  margin-bottom: 0;
+}
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 /* The workspaces with pages only: sign-in and administration keep wide buttons. */
@@ -386,6 +392,7 @@ pre {
   border-color: var(--field-line);
   background: var(--code);
   color: var(--header);
+  overflow-wrap: anywhere;
 }
 .class-button:hover,
 .selected,
@@ -393,8 +400,10 @@ pre {
   background: var(--soft);
   color: var(--header);
 }
-.selected {
-  border-inline-start: 4px solid var(--action);
+/* One pixel less padding, so the thicker border does not move the text. */
+.card .selected {
+  padding: calc(0.4rem - 1px) calc(1.1rem - 1px);
+  border: 2px solid var(--action);
 }
 .class-list small,
 .labs span {
@@ -478,7 +487,6 @@ dialog.lab {
 }
 .dialog-head h2 {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 .dialog-head .facts {
   margin-top: 1rem;
@@ -508,9 +516,6 @@ dialog.lab {
 }
 dialog > form {
   margin-top: 1.5rem;
-}
-dialog p:not(.error) {
-  max-width: 64ch;
 }
 /* What one constraint took from the mark, and why. */
 .deduction {
@@ -583,6 +588,53 @@ dialog::backdrop {
   padding: 0.8rem 0;
   border-bottom: 1px solid var(--line);
 }
+/* One submission: its state, then the lab over the time, then the button. */
+@media (min-width: 721px) {
+  .labs > li {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr) auto;
+    gap: 0.25rem 1.5rem;
+    align-items: baseline;
+    padding: 1rem 0;
+  }
+  .labs .tag {
+    justify-self: start;
+    margin: 0;
+  }
+  .labs span {
+    grid-area: 2 / 2;
+    margin: 0;
+  }
+  .labs .tag + span {
+    grid-area: 1 / 2;
+    color: var(--ink);
+    font: 600 1.25rem/1.3 var(--serif);
+  }
+  .labs small {
+    grid-area: 2 / 1;
+    color: var(--muted);
+  }
+  /* The button and the verdicts that it opens take their own places in the row. */
+  .labs div {
+    display: contents;
+  }
+  .labs button {
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+    margin: 0;
+  }
+  .labs div > :not(button) {
+    grid-column: 2 / -1;
+    margin: 0.5rem 0 0;
+  }
+  .labs ul {
+    padding-left: 1.25rem;
+  }
+  .labs li li {
+    padding: 0.15rem 0;
+    border: 0;
+  }
+}
 /* A word instead of the browser's arrow. */
 .fold summary {
   width: fit-content;
@@ -620,12 +672,12 @@ dialog::backdrop {
 }
 .case p {
   margin: 0 0 0.25rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 .case pre {
   margin: 0;
   padding: 0.5rem 0.7rem;
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--code);
 }
 /* The rule on the left; on the right its deduction, and below that what checks it. */
@@ -644,6 +696,7 @@ dialog::backdrop {
 }
 .constraints div {
   grid-row: 1 / span 2;
+  max-width: 64ch;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -731,6 +784,7 @@ dialog::backdrop {
 }
 .submission-row summary {
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 pre.source {
   padding: 0.8rem;
@@ -936,6 +990,7 @@ pre.source {
 }
 .search-bar select {
   width: auto;
+  max-width: 20rem;
   margin: 0;
 }
 .search-bar p {
@@ -984,6 +1039,16 @@ pre.source {
 .data-table tbody th {
   font: 600 1.25rem/1.3 var(--serif);
 }
+/* A name without spaces breaks, so that it does not widen the page. */
+.data-table tbody th,
+.data-table .lab-title {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 721px) {
+  .data-table .lab-title {
+    min-width: 8rem;
+  }
+}
 .data-table tbody tr:hover {
   background: var(--code);
 }
@@ -994,10 +1059,14 @@ pre.source {
 .data-table button {
   margin: 0;
 }
-/* One line of a long text; the whole is in the details. */
+/* One line of a long text; the whole is in the details. With max-width 0 the text does not widen
+   its column, so the column takes 30% of the table, or less when the others need the room. */
+.data-table .text {
+  width: 30%;
+  max-width: 0;
+}
 .data-table .text span {
   display: block;
-  max-width: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1034,7 +1103,7 @@ pre.source {
   left: 0;
   margin-top: 0.25rem;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--card);
   box-shadow: 0 0.5rem 1.5rem var(--shadow);
 }
@@ -1055,6 +1124,7 @@ pre.source {
 }
 .picker-list li {
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .picker-list li:hover {
   background: var(--page);
@@ -1064,7 +1134,7 @@ pre.source {
 }
 .picker-list li[aria-selected='true'] {
   color: var(--soft-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 .pager {
   display: flex;
@@ -1094,7 +1164,7 @@ pre.source {
 }
 .detail-title strong {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 /* The arrow itself, not its padding, lines up with the text below. */
 .detail-title .back {
@@ -1130,9 +1200,11 @@ pre.source {
 }
 .publish-row > .error {
   flex-basis: 100%;
+  margin: 0.75rem 0;
 }
 .error,
 .notice {
+  max-width: none;
   border-radius: 4px;
   padding: 0.8rem;
 }
@@ -1156,6 +1228,7 @@ pre.source {
   .search-bar select {
     flex: 1 1 40%;
     min-width: 0;
+    max-width: none;
   }
   /* What these columns say is also in the details; without them a table fits a phone. */
   .data-table .wide {

@@ -351,7 +351,7 @@ function Queue({ token, classId, onPending }: TaProps) {
             {onPage.map((row) => (
               <tr key={row.appealId}>
                 <th scope="row">{row.studentName}</th>
-                <td>{row.labTitle}</td>
+                <td className="lab-title">{row.labTitle}</td>
                 <td className="wide text">
                   <span title={row.constraintText}>{row.constraintText}</span>
                 </td>
