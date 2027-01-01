@@ -1,30 +1,58 @@
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-vietnamese-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301,
+    U+303-304, U+306, U+308-309, U+31B, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
+    U+300-304, U+308-309, U+323, U+329, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7,
+    U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
 :root {
-  /* Indigo acts, green is accepted, amber waits, red is wrong. Pairs are checked in colors.test.ts. */
+  /* Indigo acts, green is accepted, yellow waits, rose is wrong, grey is idle.
+     Pairs are checked in colors.test.ts. */
   --header: #312e81;
   --on-header: #ffffff;
-  --brand-mark: #a5b4fc;
-  --action: #4f46e5;
-  --action-hover: #4338ca;
+  --header-muted: #dfdef6;
+  --header-line: #5d5aa6;
+  --header-hover: #433fa0;
+  --brand-mark: #a9a7d8;
+  --action: #3a34a0;
+  --action-hover: #2b2778;
   --on-action: #ffffff;
-  --page: #eef2ff;
+  --page: #eceef7;
   --card: #ffffff;
-  --code: #f5f7ff;
-  --ink: #0f172a;
-  --label: #334155;
-  --muted: #475569;
-  --line: #c7d2fe;
-  --field-line: #64748b;
-  --soft: #e0e7ff;
-  --soft-hover: #c7d2fe;
-  --soft-ink: #3730a3;
-  --ok: #dcfce7;
-  --ok-ink: #166534;
-  --waiting: #fef3c7;
-  --waiting-ink: #92400e;
-  --error: #fee2e2;
-  --error-ink: #991b1b;
-  --shadow: rgb(15 23 42 / 0.08);
-  --backdrop: rgb(15 23 42 / 0.5);
+  --code: #f4f5fb;
+  --ink: #1c1b3a;
+  --label: #3d3f5c;
+  --muted: #555770;
+  --line: #d8daea;
+  --field-line: #777a99;
+  --soft: #dcdff5;
+  --soft-hover: #c9cdec;
+  --soft-ink: #2b2778;
+  --ok: #bfe2c9;
+  --ok-ink: #14462a;
+  --waiting: #f6dc90;
+  --waiting-ink: #4a3200;
+  --error: #f3c0c7;
+  --error-ink: #7d1830;
+  --idle: #e6e7ef;
+  --shadow: rgb(28 27 58 / 0.08);
+  --backdrop: rgb(28 27 58 / 0.5);
+  --serif: 'Source Serif 4', Georgia, serif;
   font-family: system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -46,7 +74,7 @@ header {
 }
 .brand {
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--header);
 }
@@ -72,10 +100,20 @@ main {
 .login .brand {
   margin-bottom: 2.5rem;
 }
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--serif);
+}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+}
 h1 {
   margin: 0.2rem 0;
   font-size: 2.2rem;
-  letter-spacing: -0.04em;
 }
 h2 {
   margin-top: 0;
