@@ -236,7 +236,7 @@ Compact, one weight (600) for every label, at least 2.6rem high.
 
 - **Primary:** Action with white text; hover Action hover. A disabled button is grey, with a not-allowed cursor.
 - **Secondary:** Card with Action text and a 1px Action border; hover Code. Used for actions that open, add or toggle.
-- **Quiet:** transparent with a Brand mark border and white text; hover Header hover. It exists only on the slab (Sign out, Close).
+- **Quiet:** transparent with a Brand mark border and white text; hover Header hover. It exists only on the slab (Sign out).
 - **Focus:** a 3px outline 2px outside the control, in Action; on the slab in Brand mark, because Action is too dark there.
 
 ### Class list
@@ -267,7 +267,7 @@ White, 1px Line border, no radius, 2rem padding. A sheet holds one page: the lab
 
 ### Decision panel
 
-A 1px Field line border and a band at the top in the tone of the state: yellow while the verdict waits, then the tone of the decision. The band carries the title of the form, such as "Your decision"; the words of the state are in the label at the top of the verdict. The form is below the band.
+A 1px Field line border and a band at the top in the tone of the state: yellow while the verdict waits, then the tone of the decision. The band carries the title of the form, such as "Your decision"; the words of the state are in the label at the top of the verdict. The TA answer to an appeal has the same panel: its band is yellow while the appeal is pending, grey when it was rejected and green when it was accepted. The form is below the band.
 
 ### Inputs
 

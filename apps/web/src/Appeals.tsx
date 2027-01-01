@@ -29,7 +29,7 @@ interface AppealRow extends AppealView {
   }[];
 }
 
-const points = (amount: number) => (amount / 100).toFixed(2);
+export const points = (amount: number) => (amount / 100).toFixed(2);
 export const formatDeduction = (amount: number) => `−${points(amount)} points`;
 
 function problem(cause: unknown) {
@@ -440,10 +440,10 @@ function TaItem({
   }
 
   return (
-    <article className="review-item">
+    <article className={`review-item ${row.status}`}>
       <div className="review-head">
         <h3 className="preformatted">{row.constraintText}</h3>
-        <p className={`review-status ${row.status}`} aria-live="polite">
+        <p className="review-status" aria-live="polite">
           {labels[row.status]}
         </p>
       </div>
@@ -477,7 +477,7 @@ function TaItem({
       </section>
       <section className="part-source">
         <h4>Student reason</h4>
-        <p className="preformatted">{row.reason}</p>
+        <p className="preformatted student-reason">{row.reason}</p>
         {row.evidence.length > 0 && (
           <>
             <h5>Evidence</h5>
@@ -485,7 +485,7 @@ function TaItem({
           </>
         )}
       </section>
-      <section className="part-decision">
+      <section className="stack part-decision">
         <h4>TA answer</h4>
         {row.decisionReason && <p className="preformatted">{row.decisionReason}</p>}
         {row.status !== 'accepted' && (
@@ -514,11 +514,21 @@ function TaItem({
                 </>
               )}
             </div>
+            {!reason.trim() && (
+              <p>
+                <small>
+                  Write a reason first.{' '}
+                  {row.status === 'rejected'
+                    ? 'It stays in the decision history.'
+                    : 'The student reads it.'}
+                </small>
+              </p>
+            )}
           </div>
         )}
       </section>
       {row.history && row.history.length > 0 && (
-        <section className="part-evidence">
+        <section className="part-history">
           <details className="fold">
             <summary>
               Decision history <ShowHide />

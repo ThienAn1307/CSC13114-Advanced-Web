@@ -422,8 +422,7 @@ pre {
   color: var(--soft-ink);
 }
 .tag.unpublished,
-.tag.rejected,
-.review-status.rejected {
+.tag.rejected {
   background: var(--idle);
 }
 .tag.wrong {
@@ -431,8 +430,7 @@ pre {
 }
 .tag.pending,
 .tag.waiting,
-.data-table .waiting,
-.review-status.pending {
+.data-table .waiting {
   background: var(--waiting);
 }
 .tag:not(:last-child) {
@@ -656,8 +654,8 @@ dialog::backdrop {
 pre.source {
   padding: 0.8rem;
 }
-/* One verdict: what its state is, then the evidence and the code beside the decision.
-   --tone is the colour of that state. An appeal has none here. */
+/* One verdict or appeal: what its state is, then the evidence and the code beside the decision.
+   --tone is the colour of that state. */
 .review-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -671,17 +669,24 @@ pre.source {
   margin-top: 2.5rem;
   border-top: 2px solid var(--ink);
 }
-.review-item:has(> form) {
+.review-item:has(> form),
+.review-item.rejected {
   --tone: var(--idle);
 }
-.review-item.waiting {
+.review-item.waiting,
+.review-item.pending {
   --tone: var(--waiting);
 }
 .review-item.violation {
   --tone: var(--error);
 }
-.review-item.pass {
+.review-item.pass,
+.review-item.accepted {
   --tone: var(--ok);
+}
+/* The deduction stands until the appeal is accepted. */
+.review-item:is(.pending, .rejected) .evidence-lines {
+  --tone: var(--error);
 }
 /* Grey does not show on the code; a line picked here still has to be saved. */
 .review-item:not(.waiting, .violation, .pass) .source {
@@ -693,7 +698,8 @@ pre.source {
     grid-template: auto auto auto 1fr / minmax(0, 1fr) 22rem;
   }
   .review-head,
-  .part-status {
+  .part-status,
+  .part-history {
     grid-column: 1 / -1;
   }
   .part-evidence,
@@ -701,12 +707,9 @@ pre.source {
     grid-column: 1;
   }
   .part-decision {
-    grid-column: 2;
-  }
-  form.part-decision {
     position: sticky;
     top: 1rem;
-    grid-row: 3 / span 2;
+    grid-area: 3 / 2 / span 2;
   }
 }
 /* A hard rule can name a hundred lines; the form must stay within reach. */
@@ -738,7 +741,7 @@ pre.source {
   padding: 0.8rem 0;
   border-block: 1px solid var(--line);
 }
-form.part-decision {
+.part-decision {
   padding: 0 1.1rem 1.1rem;
   border: 1px solid var(--field-line);
   border-radius: 4px;
@@ -746,7 +749,7 @@ form.part-decision {
 .review-item h4 {
   margin: 0 0 0.6rem;
 }
-form.part-decision h4 {
+.part-decision h4 {
   margin: 0 -1.1rem;
   padding: 0.7rem 1.1rem;
   border-radius: 3px 3px 0 0;
@@ -790,10 +793,10 @@ form.part-decision h4 {
   font-size: 1.125rem;
 }
 .evidence-sides p:last-child,
-form.part-decision p {
+.part-decision p {
   margin: 0;
 }
-.review-item .evidence-lines {
+.evidence-lines {
   display: grid;
   gap: 0.35rem;
   margin: 0;
@@ -826,9 +829,11 @@ form.part-decision p {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.part-source p,
-.part-decision p {
-  margin: 0 0 1rem;
+.part-source .student-reason {
+  max-width: 42ch;
+  margin: 0 0 1.5rem;
+  color: var(--ink);
+  font: 400 1.375rem/1.45 var(--serif);
 }
 .part-evidence .fold {
   margin-top: 0.8rem;
