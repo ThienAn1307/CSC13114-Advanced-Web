@@ -407,7 +407,8 @@ pre {
 }
 /* Without another tone a label is green: accepted. */
 .tag,
-.data-table .waiting {
+.data-table .waiting,
+.review-status {
   display: inline-block;
   padding: 0.15rem 0.5rem;
   border-radius: 2px;
@@ -421,15 +422,17 @@ pre {
   color: var(--soft-ink);
 }
 .tag.unpublished,
-.tag.rejected {
+.tag.rejected,
+.review-status.rejected {
   background: var(--idle);
 }
 .tag.wrong {
   background: var(--error);
 }
 .tag.pending,
+.tag.waiting,
 .data-table .waiting,
-.submission-row .waiting {
+.review-status.pending {
   background: var(--waiting);
 }
 .tag:not(:last-child) {
@@ -580,42 +583,50 @@ dialog::backdrop {
   overflow: auto;
   padding: 0.5rem 0;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--code);
 }
+/* As in .evidence-lines, the number hangs in the padding and the code stays inline. */
 .source button {
-  display: flex;
-  gap: 0.9rem;
+  display: block;
   width: 100%;
-  min-height: 1.5rem;
+  min-height: 1.75rem;
   border: 0;
-  padding: 0.1rem 0.8rem;
+  padding: 0 0.8rem 0 calc(0.5rem + 5.5ch);
   border-radius: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 0.85rem;
-  font-weight: 400;
+  font:
+    400 0.9375rem/1.75rem ui-monospace,
+    Consolas,
+    monospace;
   text-align: left;
 }
 .source button:hover {
   background: var(--soft);
 }
-.source button[aria-pressed='true'] {
-  background: var(--soft);
-  box-shadow: inset 4px 0 var(--action);
-}
 .source button:focus-visible {
   outline-offset: -3px;
 }
 .source span {
-  flex: none;
-  min-width: 1.6rem;
+  display: inline-block;
+  min-width: 4ch;
+  margin: 0 0.5ch 0 -5.5ch;
   color: var(--label);
   text-align: right;
 }
+.source [aria-pressed='true'] span {
+  color: var(--ink);
+  font-weight: 700;
+}
 .source code {
+  font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* An empty line has no text to mark. */
+.source [aria-pressed='true'] code:empty::before {
+  content: '  ';
 }
 /* Two views of one page: the pressed one is where the TA is. */
 .views {
@@ -645,15 +656,58 @@ dialog::backdrop {
 pre.source {
   padding: 0.8rem;
 }
-/* One verdict: what its state is, the evidence of both sides, then the code beside the decision. */
+/* One verdict: what its state is, then the evidence and the code beside the decision.
+   --tone is the colour of that state. An appeal has none here. */
 .review-item {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2rem;
   align-items: start;
   margin-top: 1.4rem;
-  padding-top: 1.4rem;
+  padding-top: 1.75rem;
   border-top: 1px solid var(--line);
+}
+.review-item + .review-item {
+  margin-top: 2.5rem;
+  border-top: 2px solid var(--ink);
+}
+.review-item:has(> form) {
+  --tone: var(--idle);
+}
+.review-item.waiting {
+  --tone: var(--waiting);
+}
+.review-item.violation {
+  --tone: var(--error);
+}
+.review-item.pass {
+  --tone: var(--ok);
+}
+/* Grey does not show on the code; a line picked here still has to be saved. */
+.review-item:not(.waiting, .violation, .pass) .source {
+  --tone: var(--waiting);
+}
+@media (min-width: 1001px) {
+  /* The last row takes the rest, so a long form does not stretch the evidence. */
+  .review-item {
+    grid-template: auto auto auto 1fr / minmax(0, 1fr) 22rem;
+  }
+  .review-head,
+  .part-status {
+    grid-column: 1 / -1;
+  }
+  .part-evidence,
+  .part-source {
+    grid-column: 1;
+  }
+  .part-decision {
+    grid-column: 2;
+  }
+  form.part-decision {
+    position: sticky;
+    top: 1rem;
+    grid-row: 3 / span 2;
+  }
 }
 /* A hard rule can name a hundred lines; the form must stay within reach. */
 .evidence-sides p,
@@ -673,67 +727,47 @@ pre.source {
 }
 .review-head h3 {
   min-width: 0;
+  max-width: 62ch;
   overflow-wrap: anywhere;
 }
-.review-head .review-status {
+.review-status {
   flex: none;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--ok);
-  color: var(--ok-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.review-head .review-status.rejected {
-  background: var(--soft);
-  color: var(--soft-ink);
-}
-.review-head .review-status.pending,
-.review-head .review-status.waiting {
-  background: var(--waiting);
-  color: var(--waiting-ink);
-}
-.review-head,
-.part-status,
-.part-evidence {
-  grid-column: 1 / -1;
+  background: var(--tone, var(--ok));
 }
 .part-status {
-  overflow: hidden;
-  padding: 1rem 1.25rem;
-  border-radius: 0.4rem;
-  background: var(--page);
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--line);
 }
-.part-source,
-.part-decision {
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
+form.part-decision {
+  padding: 0 1.1rem 1.1rem;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
 }
 .review-item h4 {
   margin: 0 0 0.6rem;
-  font-size: 1rem;
+}
+form.part-decision h4 {
+  margin: 0 -1.1rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 3px 3px 0 0;
+  background: var(--tone);
+  font-size: 1.0625rem;
 }
 .review-item h5 {
   margin: 0 0 0.35rem;
   color: var(--label);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-/* Equal columns over the whole width. The line before the first one of each row is cut off by the
-   edge of the bar, so it needs no exception when the facts wrap. */
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.8rem 0;
-  margin: 0 -1.25rem 0 calc(-1.25rem - 1px);
-}
-.facts div {
-  padding: 0 1.25rem;
-  border-left: 1px solid var(--line);
+  gap: 0.8rem 1rem;
+  margin: 0;
 }
 .facts dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 .facts dd {
   margin: 0.15rem 0 0;
@@ -742,7 +776,7 @@ pre.source {
 }
 .evidence-sides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 1rem 1.5rem;
 }
 .evidence-sides > div + div {
@@ -750,23 +784,47 @@ pre.source {
   border-left: 1px solid var(--line);
 }
 .evidence-sides p {
-  margin: 0 0 0.5rem;
+  max-width: 62ch;
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font-size: 1.125rem;
+}
+.evidence-sides p:last-child,
+form.part-decision p {
+  margin: 0;
 }
 .review-item .evidence-lines {
+  display: grid;
+  gap: 0.35rem;
   margin: 0;
-  padding: 0.5rem 0.7rem;
+  padding: 0;
   list-style: none;
-  border-radius: 0.4rem;
-  background: var(--code);
-  font-size: 0.85rem;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+/* The number hangs in the padding, so the code stays inline: only then is each wrapped line marked. */
+.evidence-lines li {
+  padding: 0 0.28em 0 5rem;
 }
 .evidence-lines span {
-  margin-right: 0.6rem;
-  color: var(--label);
+  display: inline-block;
+  min-width: 4.5rem;
+  margin-left: -5rem;
+  color: var(--muted);
 }
 .evidence-lines code {
+  font-size: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.evidence-lines code,
+.source [aria-pressed='true'] code {
+  margin: 0 -0.28em;
+  padding: 0.1em 0.28em;
+  border-radius: 2px;
+  background: var(--tone, var(--error));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .part-source p,
 .part-decision p {
@@ -1048,7 +1106,21 @@ pre.source {
     margin-block: 0.15rem;
     white-space: normal;
   }
-  .review-item,
+  .review-head {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+  .evidence-sides > div + div {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .publish-row {
+    row-gap: 0.75rem;
+  }
   .layout,
   .workspace-head,
   .constraints li {

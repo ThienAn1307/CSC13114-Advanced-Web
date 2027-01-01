@@ -288,10 +288,11 @@ export function ReviewItem({
   }
 
   const waiting = !proposal.decision && proposal.queued !== false;
+  const state = proposal.decision ?? (waiting ? 'waiting' : '');
   const deduction = `${proposal.deduction} point${proposal.deduction === 1 ? '' : 's'}`;
 
   return (
-    <article className="review-item">
+    <article className={`review-item ${state}`.trim()}>
       <div className="review-head">
         <h3>
           {!grouped && `${proposal.labTitle}: `}
@@ -371,6 +372,13 @@ export function ReviewItem({
         <small>Click a line to add it as evidence, or to remove it.</small>
       </section>
       <form className="stack part-decision" onSubmit={(event) => void submit(event)}>
+        <h4>
+          {locked
+            ? `Final decision: ${proposal.decision ? VERDICT_WORDS[proposal.decision] : 'none'}`
+            : proposal.decision
+              ? 'Change your decision'
+              : 'Your decision'}
+        </h4>
         <label>
           Decision
           <select value={decision} onChange={(event) => setDecision(event.target.value)}>

@@ -152,14 +152,16 @@ We reject the look of a generic AI dashboard: no gradients, no gradient text, no
 
 The highlight is a plain background behind words or a line of code, with straight ends and a 2px radius. On a text that wraps, each line gets its own (`box-decoration-break: clone`). Its text is Ink.
 
-| Tone   | Variable    | Says                            | Where                                                                                         |
-| ------ | ----------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
-| Yellow | `--waiting` | A person still has to act       | the number in the large line, a count on a tab, "n not reviewed", a pending verdict or appeal |
-| Rose   | `--error`   | This breaks a rule, or is wrong | evidence lines, a violation, the points deducted                                              |
-| Green  | `--ok`      | Accepted, or passed             | an accepted result, a pass                                                                    |
-| Grey   | `--idle`    | Nothing to do                   | a rejected proposal, "Unpublished"                                                            |
+| Tone   | Variable    | Says                            | Where                                                                                                                                        |
+| ------ | ----------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Yellow | `--waiting` | A person still has to act       | the number in the large line, a count on a tab, "n not reviewed", a pending verdict or appeal, the evidence of a verdict that waits for a TA |
+| Rose   | `--error`   | This breaks a rule, or is wrong | the evidence and the decision of a confirmed violation, the points deducted                                                                  |
+| Green  | `--ok`      | Accepted, or passed             | an accepted result, a pass                                                                                                                   |
+| Grey   | `--idle`    | Nothing to do                   | a rejected proposal, "Unpublished"                                                                                                           |
 
-Indigo tint (`--soft`) is not a highlight. It marks a choice the user made, such as the line of code that is selected, and the Open label of a lab.
+While a verdict waits for a TA, its evidence is yellow, because rose would say that the student is already wrong. A verdict outside the review queue has no tone: its evidence is grey, and only a line of code that the TA selects there is yellow.
+
+Indigo tint (`--soft`) is not a highlight. It marks a choice the user made, such as a chosen entry of a list, and the Open label of a lab. A selected line of code has the highlight.
 
 **The Never Alone Rule.** The tones are pale: on white they reach only 1.2 to 1.6 to 1. A highlight therefore never replaces the word. Remove all four colours and the page must still say everything.
 
@@ -171,10 +173,10 @@ Every colour is a variable in `:root` of `src/style.css` and is used by its name
 
 ### Action and place
 
-- **Action** (`--action`, hover `--action-hover`): primary buttons, the outline and text of secondary ones, the focus ring, and the mark on a chosen line of code.
+- **Action** (`--action`, hover `--action-hover`): primary buttons, the outline and text of secondary ones, and the focus ring.
 - **Header** (`--header`, text `--on-header`): the slab at the top of a page and of a dialog. **Header muted** (`--header-muted`) for its small text, **Header line** (`--header-line`) for its rule, **Header hover** (`--header-hover`) for a control under the pointer.
 - **Brand mark** (`--brand-mark`): the border of a button on the slab and its focus ring, on the slab only.
-- **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): a chosen line of code, a chosen entry of a list, and a label that is not a result: an Open lab, or a submission without a result (Queued, Judging, Judged, Could not be judged).
+- **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): a chosen entry of a list, and a label that is not a result: an Open lab, or a submission without a result (Queued, Judging, Judged, Could not be judged).
 
 ### Neutral
 
@@ -214,7 +216,7 @@ Three weights: 400, 600 and, for the brand, 700. No spaced capitals.
 
 ## Layout
 
-Content is centred in a 1200px column; the slab spans the full width and keeps its content in the same column. The slab has the brand and the account in one row, then the large line with the classes beside it, then the page tabs. The sheet starts right under the tabs. The administrator has a two-column grid: a sidebar of 220–300px for classes and a flexible content column, 1.25rem apart. In the review queue the submitted code is on the left and the decision in a panel of 22rem on the right, which stays in view while the code scrolls. Inside a sheet, a vertical stack with a 1rem gap holds forms and lists. Below 720px these grids collapse to one column, the sheet touches the sides of the screen and its padding becomes 1rem. The numbers of the large line keep their place while they load, so that the page does not jump.
+Content is centred in a 1200px column; the slab spans the full width and keeps its content in the same column. The slab has the brand and the account in one row, then the large line with the classes beside it, then the page tabs. The sheet starts right under the tabs. The administrator has a two-column grid: a sidebar of 220–300px for classes and a flexible content column, 1.25rem apart. In the review queue the submitted code is on the left and the decision in a panel of 22rem on the right, which stays in view while the code scrolls. Inside a sheet, a vertical stack with a 1rem gap holds forms and lists. The review grid becomes one column at 1000px, the others at 720px. At 720px the sheet also touches the sides of the screen and its padding becomes 1rem. The numbers of the large line keep their place while they load, so that the page does not jump.
 
 ## Elevation & Depth
 
@@ -265,7 +267,7 @@ White, 1px Line border, no radius, 2rem padding. A sheet holds one page: the lab
 
 ### Decision panel
 
-A 1px Field line border and a band at the top in the tone of the state: yellow while the verdict or the appeal waits, then the tone of the decision. The band says the state in words. The form is below it.
+A 1px Field line border and a band at the top in the tone of the state: yellow while the verdict waits, then the tone of the decision. The band carries the title of the form, such as "Your decision"; the words of the state are in the label at the top of the verdict. The form is below the band.
 
 ### Inputs
 
