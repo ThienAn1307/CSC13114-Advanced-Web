@@ -369,3 +369,13 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** one thing the mocked pages had not shown. The box around the evidence lines was as tall as before while the new lines are taller, so the last of five lines was cut, and the keyboard stopped on a paragraph that had nothing to scroll. The box is taller now and scrolls only down.
 - **Rejected:** verdicts of the model on film. The model was off in this run, because its key stays with Thiên Ân, so the constraint it judges shows "Unsure" and the TA decides.
 - **By hand:** I wrote no code by hand. I agreed to a temporary database with sample accounts for this run, and asked for the recording.
+
+## 2027-01-02: The steps and decisions we kept for ourselves (Thiên Ân, for the team)
+
+- **Tool:** none for the steps under "What I did". Claude Code wrote the scripts and gave the commands; those parts have their own entries.
+- **What I did:**
+  - I started the measured runs that use the real key from my own terminal: the dev set (23 November, 25 November and 2 December), 12 prompt-injection calls (26 November), the final load test and the six-step script (23 December).
+  - On 22 December I created the Grafana Cloud account and its token, put the endpoint and the token in `deploy/.env` on the VM, and replaced the first token, which was in the wrong form.
+- **Why not the assistant:** these steps need the values in `.env`, and a secret that has been in a prompt cannot be taken back. The runs also spend our free quota, and the last two act on the live site, so a person decides when they start.
+- **What the team decided together:** the scope, the stack, the design decisions in `docs/decisions.md` and who builds which part. Here the assistant did help: it asked questions and proposed options, and the three of us made the choice.
+- **Written later:** this entry was written on 2 January 2027 from the entries of those days.
