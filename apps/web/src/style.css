@@ -847,11 +847,13 @@ pre.source {
     grid-area: 3 / 2 / span 2;
   }
 }
-/* A hard rule can name a hundred lines; the form must stay within reach. */
+/* A hard rule can name a hundred lines; the form must stay within reach. Seven lines fit. The text
+   wraps, so it scrolls only down: a line wider by a rounding error made a paragraph a Tab stop. */
 .evidence-sides p,
 .review-item ul {
-  max-height: 9rem;
-  overflow: auto;
+  max-height: 14rem;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
 }
 .review-head {
   display: flex;
