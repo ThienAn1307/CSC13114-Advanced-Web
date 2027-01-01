@@ -81,28 +81,25 @@ export function StudentLabs({
       {pager}
       <LabDialog opened={opened} lab={lab} facts={lab ? { 'My submission': submitted(lab) } : {}}>
         {lab && (
-          <>
-            <h3>Result</h3>
-            <LabResult
-              key={lab.id}
-              labId={lab.id}
-              token={token}
-              hasSubmission={!!statusOf(lab.id)}
-              renderAppeal={(result, constraint) => {
-                const draft = `${result.submissionId}:${constraint.constraintId}`;
-                return result.submissionId ? (
-                  <StudentAppeal
-                    token={token}
-                    submissionId={result.submissionId}
-                    constraintId={constraint.constraintId}
-                    appeal={constraint.appeal}
-                    draft={drafts[draft]}
-                    onDraft={(reason) => setDrafts((all) => ({ ...all, [draft]: reason }))}
-                  />
-                ) : null;
-              }}
-            />
-          </>
+          <LabResult
+            key={lab.id}
+            labId={lab.id}
+            token={token}
+            hasSubmission={!!statusOf(lab.id)}
+            renderAppeal={(result, constraint) => {
+              const draft = `${result.submissionId}:${constraint.constraintId}`;
+              return result.submissionId ? (
+                <StudentAppeal
+                  token={token}
+                  submissionId={result.submissionId}
+                  constraintId={constraint.constraintId}
+                  appeal={constraint.appeal}
+                  draft={drafts[draft]}
+                  onDraft={(reason) => setDrafts((all) => ({ ...all, [draft]: reason }))}
+                />
+              ) : null;
+            }}
+          />
         )}
       </LabDialog>
     </>
