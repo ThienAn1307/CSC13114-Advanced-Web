@@ -89,3 +89,13 @@ it('a refresh keeps the number on the line', async () => {
   await pass(0);
   expect(line()).toEqual(['2 appeals to answer', '2 appeals']);
 });
+
+it('a refresh of the review queue keeps the number on the line', async () => {
+  reviews = verdicts(2);
+  appeals = pending(0);
+  await open('review');
+  reviews = loading;
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await pass(0);
+  expect(line()).toEqual(['2 verdicts to review', '2 verdicts']);
+});
