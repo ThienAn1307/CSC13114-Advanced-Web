@@ -478,10 +478,10 @@ export function ReviewQueue({
   /** False while the TA is on another page; coming back sorts the queue again. */
   shown?: boolean;
   /**
-   * Hears how many verdicts of each lab still wait for a TA, null when the queue cannot load.
-   * Must keep its identity.
+   * Hears how many verdicts of each lab still wait for a TA, null when the queue cannot load,
+   * undefined while it loads. Must keep its identity.
    */
-  onWaiting?: (perLab: Record<string, number> | null) => void;
+  onWaiting?: (perLab: Record<string, number> | null | undefined) => void;
   /** Called after a lab is published, so that the list of labs can say so too. */
   onPublished?: () => void;
 }) {
@@ -568,9 +568,9 @@ export function ReviewQueue({
     const perLab: Record<string, number> = {};
     for (const item of items)
       if (!item.decision) perLab[item.labId] = (perLab[item.labId] ?? 0) + 1;
-    onWaiting?.(loadError ? null : perLab);
-    return () => onWaiting?.({});
-  }, [items, loadError, onWaiting]);
+    onWaiting?.(loadError ? null : loaded ? perLab : undefined);
+    return () => onWaiting?.(undefined);
+  }, [items, loadError, loaded, onWaiting]);
 
   /** Published in this visit, with its counts, or before it. */
 

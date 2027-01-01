@@ -65,29 +65,38 @@ body {
   margin: 0;
 }
 header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem max(1.5rem, calc((100vw - 1200px) / 2));
+  padding: 0 max(1.5rem, calc((100% - 1200px) / 2));
   background: var(--header);
   color: var(--on-header);
 }
+.bar,
+.account {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.bar {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--header-line);
+}
+.account {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
 .brand {
-  font-size: 1.15rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
   color: var(--header);
 }
 header .brand {
   color: var(--on-header);
 }
-.brand span {
-  color: var(--brand-mark);
-}
 main {
-  max-width: 1200px;
-  margin: auto;
-  padding: 2rem 1.5rem 4rem;
+  padding: 1.5rem max(1.5rem, calc((100% - 1200px) / 2)) 2rem;
+}
+/* The first sheet, or the message above it, joins the tab that is open. */
+.workspace {
+  padding-top: 0;
 }
 .login {
   max-width: 440px;
@@ -127,14 +136,47 @@ p {
   color: var(--muted);
   line-height: 1.5;
 }
-.eyebrow {
-  font-size: 0.75rem;
-  color: var(--action);
-  letter-spacing: 0.14em;
-  font-weight: 700;
+header h1,
+.classes h2 {
+  margin: 0;
+  color: var(--header-muted);
+  font:
+    400 1rem system-ui,
+    sans-serif;
 }
-.intro {
-  margin-bottom: 2rem;
+header h1 {
+  padding-left: 1rem;
+  border-left: 1px solid var(--brand-mark);
+}
+header p {
+  color: var(--header-muted);
+}
+.intro,
+.workspace-head {
+  padding: 1.75rem 0;
+}
+/* A fixed height: the text arrives after the page, and must not push it down. */
+.large-line {
+  min-height: clamp(2.52rem, 5.28vw, 3.9rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--on-header);
+  font: 600 clamp(2.1rem, 4.4vw, 3.25rem) / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+}
+.large-line.failed {
+  display: grid;
+  align-content: center;
+  font-size: clamp(1.45rem, 3vw, 2.25rem);
+}
+mark {
+  padding: 0.02em 0.16em;
+  border-radius: 2px;
+  background: var(--waiting);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .layout {
   display: grid;
@@ -155,22 +197,17 @@ p {
   white-space: nowrap;
 }
 .workspace-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem 1.5rem;
 }
 .classes {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.75rem;
-}
-.classes h2 {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--label);
 }
 .classes p {
   margin: 0;
@@ -187,49 +224,43 @@ p {
 .pages {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.75rem;
-  margin: 1rem 0 1.25rem;
+  gap: 0 0.25rem;
 }
 .pages a {
-  padding: 0.6rem 0.1rem;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font-weight: 500;
+  padding: 0.75rem 1.5rem;
+  border-radius: 4px 4px 0 0;
+  color: var(--on-header);
+  font-weight: 600;
   text-decoration: none;
 }
 .pages a:hover {
-  color: var(--header);
-  border-color: var(--field-line);
+  background: var(--header-hover);
 }
 .pages a[aria-current] {
-  color: var(--header);
-  border-color: var(--action);
-  font-weight: 700;
+  background: var(--card);
+  color: var(--ink);
 }
 .count {
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--soft);
-  color: var(--soft-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-[aria-current] .count {
-  background: var(--action);
-  color: var(--on-action);
+  margin-left: 0.3rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 2px;
+  background: var(--waiting);
+  color: var(--ink);
 }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  padding: 1.4rem;
+  padding: 1.75rem 2rem 2rem;
+}
+.workspace .card:first-child {
+  border-top: 0;
 }
 .stack {
   display: grid;
   gap: 1rem;
 }
 /* The workspaces with pages only: sign-in and administration keep wide buttons. */
-.pages ~ * .stack > button {
+.workspace .stack > button {
   justify-self: start;
 }
 label {
@@ -280,8 +311,13 @@ summary:focus-visible {
   outline: 3px solid var(--action);
   outline-offset: 2px;
 }
+header a:focus-visible,
 header button:focus-visible {
   outline-color: var(--brand-mark);
+}
+.pages a[aria-current]:focus-visible {
+  outline-color: var(--action);
+  outline-offset: -4px;
 }
 .secondary {
   background: var(--soft);
@@ -296,10 +332,18 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.quiet {
-  background: transparent;
+.quiet,
+.classes button {
   border: 1px solid var(--brand-mark);
-  margin-left: 1rem;
+  background: transparent;
+  color: var(--on-header);
+}
+.quiet {
+  white-space: nowrap;
+}
+.quiet:hover,
+.classes button:hover {
+  background: var(--header-hover);
 }
 .class-list,
 .labs {
@@ -326,9 +370,6 @@ pre {
 }
 .selected {
   border-inline-start: 4px solid var(--action);
-}
-.login .brand span {
-  color: var(--action);
 }
 .class-list small,
 .labs span {
@@ -367,8 +408,16 @@ pre {
 .labs strong.tag {
   margin-left: 0;
 }
-.class-list small {
-  color: var(--muted);
+.classes button {
+  max-width: 18rem;
+}
+.classes .selected,
+.classes .selected:hover {
+  background: var(--card);
+  color: var(--ink);
+}
+.classes .class-button small {
+  color: var(--header-muted);
 }
 .labs-head {
   display: flex;
@@ -542,7 +591,8 @@ dialog::backdrop {
 }
 /* Two views of one page: the pressed one is where the TA is. */
 .views {
-  margin-bottom: 1rem;
+  padding: 1rem 2rem 0;
+  background: var(--card);
 }
 .views [aria-pressed='false'] {
   background: var(--card);
@@ -966,6 +1016,7 @@ pre.source {
   }
   .review-item,
   .layout,
+  .workspace-head,
   .constraints li {
     grid-template-columns: 1fr;
   }
@@ -978,16 +1029,45 @@ pre.source {
     border-left: 0;
   }
   header {
-    padding: 1rem;
+    padding: 0 1rem;
   }
   main {
-    padding: 1.5rem 1rem;
+    padding: 1.5rem 0;
+  }
+  .card {
+    padding: 1.25rem 1rem 1.5rem;
+    border-inline: 0;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .bar h1 {
+    flex: 1 1 0;
+  }
+  .account {
+    display: contents;
+  }
+  .account span {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .quiet {
+    margin-left: auto;
+  }
+  .classes {
+    justify-content: flex-start;
+  }
+  .views {
+    padding-inline: 1rem;
   }
   .login {
     margin: 3rem 1rem;
   }
   .pages {
-    gap: 0 0.9rem;
+    gap: 0;
+  }
+  .pages a {
+    padding: 0.75rem 0.5rem;
   }
 }
 footer.version {

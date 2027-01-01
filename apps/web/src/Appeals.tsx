@@ -166,8 +166,11 @@ const REFRESH_MS = 10_000;
 interface TaProps {
   token: string;
   classId: string;
-  /** Hears how many appeals are pending, null when the list cannot load. Must keep its identity. */
-  onPending?: (count: number | null) => void;
+  /**
+   * Hears how many appeals are pending, null when the list cannot load, undefined while it loads.
+   * Must keep its identity.
+   */
+  onPending?: (count: number | null | undefined) => void;
 }
 export function TaAppeals(props: TaProps) {
   return <Queue key={props.classId} {...props} />;
@@ -177,6 +180,8 @@ function Queue({ token, classId, onPending }: TaProps) {
   const [rows, setRows] = useState<AppealRow[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  /** Stays true during a refresh, when the rows on screen still count. */
+  const [loaded, setLoaded] = useState(false);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState('');
@@ -217,6 +222,7 @@ function Queue({ token, classId, onPending }: TaProps) {
         if (!Array.isArray(appeals)) throw new Error('Unable to load the appeal list.');
         // The server groups pending first. Keep its creation order and tie-breaks on refresh.
         setRows(appeals);
+        setLoaded(true);
         setError('');
       })
       .catch((cause: unknown) => {
@@ -246,9 +252,9 @@ function Queue({ token, classId, onPending }: TaProps) {
 
   const pending = rows.filter((row) => row.status === 'pending').length;
   useEffect(() => {
-    onPending?.(error ? null : pending);
-    return () => onPending?.(0);
-  }, [pending, error, onPending]);
+    onPending?.(error ? null : loaded ? pending : undefined);
+    return () => onPending?.(undefined);
+  }, [pending, error, loaded, onPending]);
 
   async function decide(appealId: string, action: Action, reason: string) {
     if (loading || saving || !reason.trim()) return;
