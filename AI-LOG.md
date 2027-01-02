@@ -324,6 +324,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** the contract and D18 in their own commit, red tests, then the code. The queue still decides alone what holds back Publish. The assistant went through it in a browser on a local copy: a `pass` outside the sample became a violation, and the student's mark fell from 10 to 8.5 after Publish.
 - **Changed:** the review found that a save that ended after the TA had changed the lab showed the old lab under the new lab's name, and that the view did not follow decisions made in the queue. Both are fixed, with red tests first.
 - **Rejected:** putting every pass in the queue. FAQ-10 keeps the queue short on purpose, and Publish would then wait for all of them.
+- **By hand:** I wrote no code by hand. I approved the plan, with the contract change and the older test to edit, before any code.
 
 ## 2026-12-29: The smaller gaps with the FAQ (Thiên Ân)
 
@@ -379,3 +380,12 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Why not the assistant:** these steps need the values in `.env`, and a secret that has been in a prompt cannot be taken back. The runs also spend our free quota, and the last two act on the live site, so a person decides when they start.
 - **What the team decided together:** the scope, the stack, the design decisions in `docs/decisions.md` and who builds which part. Here the assistant did help: it asked questions and proposed options, and the three of us made the choice.
 - **Written later:** this entry was written on 2 January 2027 from the entries of those days.
+
+## 2027-01-02: The documents match the code again (Thiên Ân)
+
+- **Tool:** Claude Code, with two read-only subagents
+- **Asked for:** find where the documents disagree with each other or with what was built, make them agree, and fill what was left open.
+- **Kept:** the submitted records as they were: PA3.md, PA5.md, PA4.md, the postmortems and the older entries of this log.
+- **Changed:** the README still said that the checker was not connected to the queue and that there was no Publish; both were true only in PA#3. `docs/decisions.md` still promised real-time updates, and said that a TA sees why judging failed, which no page shows. Two contracts said that a decision is final after Publish, but an accepted appeal changes it. No code changed; the unused `REDIS_URL` left `.env.example`.
+- **Rejected:** nothing was taken from a subagent's list without opening the code first. The line that Phú Dinh and Hoàng Hải still had to confirm D11 to D20 now names the two pull requests that show it, not a confirmation we have no record of.
+- **By hand:** I wrote no text by hand. I asked for the check and set the rule that the documents follow what was really done.
