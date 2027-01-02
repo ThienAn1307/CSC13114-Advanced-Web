@@ -137,7 +137,7 @@ A source rejected for its size is not a submission and does not count as one. Th
 
 ### 4.3 Response
 
-**`202 Accepted`**, with `Location: /v1/submissions/{id}` and the submission receipt (section 3) as the body. 202, not 201: the submission is stored, but judging has not happened yet. The client follows `Location` for the result.
+**`202 Accepted`**, with `Location: /v1/submissions/{id}` and the submission receipt (section 3) as the body. 202, not 201: the submission is stored, but judging has not happened yet. The client follows `Location` for the status; the verdicts are in `GET /v1/submissions` and `GET /v1/submissions/{id}/tests`.
 
 A replayed response (section 4.5) also carries `Idempotent-Replayed: true`. The first response does not carry that header.
 
@@ -193,7 +193,7 @@ A client that gets no answer (a timeout, a dropped connection) sends the same re
 
 ### 4.7 When queueing fails
 
-The submission is stored first, then put on the judging queue. If putting it on the queue fails, the client **still gets the 202**: the submission is stored with `status: "queued"`, and the server queues it later on its own. The client sees no difference and does not retry. A submission received on time is never lost and never turns into `lab-closed` on a retry.
+The stored submission is the job itself (decisions.md D11): the judge worker takes `queued` rows from the database. If the worker is down, the client **still gets the 202**: the submission is stored with `status: "queued"`, and it is judged when the worker is back. The client sees no difference and does not retry. A submission received on time is never lost and never turns into `lab-closed` on a retry.
 
 ## 5. Versions
 

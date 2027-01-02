@@ -55,7 +55,9 @@ export function LabForm({
         New lab
       </button>
       <dialog ref={dialog} aria-labelledby="new-lab-title">
-        <h2 id="new-lab-title">New lab</h2>
+        <div className="dialog-head">
+          <h2 id="new-lab-title">New lab</h2>
+        </div>
         <form className="stack" onSubmit={submit} onReset={() => setConstraintTexts([])}>
           <label>
             Title

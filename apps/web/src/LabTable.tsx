@@ -65,19 +65,25 @@ export function LabDialog({
   lab: Lab | undefined;
   /** Shown next to the dates. */
   facts: Record<string, string>;
+  /** Directly under the head, so that the mark of a student joins it. */
   children?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useCloseOnLeave(dialog);
   useEffect(() => {
-    if (opened) dialog.current?.showModal();
+    if (!opened) return;
+    dialog.current?.showModal();
+    // The browser would focus the first control, which scrolls a mark at the top out of view.
+    dialog.current?.querySelector('h2')?.focus();
   }, [opened]);
   return (
     <dialog ref={dialog} aria-labelledby="lab-title" className="lab">
       {lab && (
         <div key={lab.id}>
-          <h2 id="lab-title">{lab.title}</h2>
-          <div className="part-status">
+          <div className="dialog-head">
+            <h2 id="lab-title" tabIndex={-1}>
+              {lab.title}
+            </h2>
             <dl className="facts">
               <div>
                 <dt>Opens</dt>
@@ -95,6 +101,7 @@ export function LabDialog({
               ))}
             </dl>
           </div>
+          {children}
           {lab.statement && (
             <>
               <h3>Problem statement</h3>
@@ -127,7 +134,6 @@ export function LabDialog({
               ))}
             </details>
           )}
-          {children}
         </div>
       )}
       <div className="dialog-actions">

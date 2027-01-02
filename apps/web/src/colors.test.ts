@@ -51,6 +51,13 @@ it.each([
   ['ok-ink', 'ok'],
   ['waiting-ink', 'waiting'],
   ['error-ink', 'error'],
+  ['header-muted', 'header'],
+  ['on-header', 'header-hover'],
+  ['ink', 'waiting'],
+  ['ink', 'error'],
+  ['ink', 'ok'],
+  ['ink', 'idle'],
+  ['action', 'code'],
 ])('--%s is readable on --%s', (text, background) => {
   expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
 });

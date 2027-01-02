@@ -55,8 +55,7 @@ evidence of PostgreSQL concurrency correctness.
 
 `listQueuedSubmissions(before, limit)` returns rows still `queued` with
 `receivedAt < before`, ordered by `receivedAt` then `id`, limited to `limit`.
-This is the interface for the later outbox sweep. Queue delivery must be
-idempotent because a sweep can enqueue the same still-queued row again.
+It was meant for an outbox sweep; D11 made the sweep unnecessary.
 
 ## Connecting Y's implementation
 
@@ -80,8 +79,8 @@ await bootstrap(submissionData, submissionQueue);
 
 `submissionData` must implement `SubmissionData`; `submissionQueue` must
 implement `SubmissionQueue`. Lifecycle ownership for database and queue clients
-belongs to that composition root. There is no standalone production start script
-until those real adapters are wired. The test fake is never installed as a
+belongs to that composition root. Since PA#2's data layer landed,
+`npm start --workspace @leetkob/api` runs `server.ts`, which wires the real adapters. The test fake is never installed as a
 production persistence fallback.
 
 Queue enqueue runs after the successful transaction. A queue failure preserves
