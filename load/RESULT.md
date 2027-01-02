@@ -7,7 +7,7 @@
 - Date and time: 2026-12-23, 06:35:45Z to 06:39:12Z (13:35 to 13:39 in Vietnam, UTC+07:00).
 - URL (`BASE_URL`): https://leetkob-team.koreacentral.cloudapp.azure.com
 - Lab (`LAB_ID`): `00000000-0000-4000-8000-0000000005ab`
-- Commit deployed on the VM: `fd0c5b0bc6b61f3381991e5593a69fd1dc0ae8cc` (`/v1/version` answered it just before the run). The `pa5` tag adds documents only: `git diff --stat fd0c5b0 pa5`.
+- Commit deployed on the VM: `fd0c5b0bc6b61f3381991e5593a69fd1dc0ae8cc` (`/v1/version` answered it just before the run). The `pa5` tag changes no code of the API, the workers or the web app, only documents, the Grafana dashboard file with its test, and `.gitignore`: `git diff --stat fd0c5b0 pa5`.
 - Commit of the load script: the same.
 - VM: 2 vCPU, 3.9 GiB of memory, no swap. One judge process with two loops (`JUDGE_CONCURRENCY=2`, [D27](../docs/decisions.md#d27-the-vm-runs-two-judge-loops)), one check worker.
 - The sandbox was on, with the limits of brief section 5; the run used the deployment as it stands.

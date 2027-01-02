@@ -157,7 +157,7 @@ The highlight is a plain background behind words or a line of code, with straigh
 | Yellow | `--waiting` | A person still has to act       | the number in the large line, a count on a tab, "n not reviewed", a pending verdict or appeal, the evidence of a verdict that waits for a TA |
 | Rose   | `--error`   | This breaks a rule, or is wrong | the evidence and the decision of a confirmed violation, the points deducted                                                                  |
 | Green  | `--ok`      | Accepted, or passed             | an accepted result, a pass                                                                                                                   |
-| Grey   | `--idle`    | Nothing to do                   | a rejected proposal, "Unpublished"                                                                                                           |
+| Grey   | `--idle`    | Nothing to do                   | a rejected proposal, "Not published", "Closed", "Not submitted"                                                                              |
 
 While a verdict waits for a TA, its evidence is yellow, because rose would say that the student is already wrong. A verdict outside the review queue has no tone: its evidence is grey, and only a line of code that the TA selects there is yellow.
 
@@ -176,7 +176,7 @@ Every colour is a variable in `:root` of `src/style.css` and is used by its name
 - **Action** (`--action`, hover `--action-hover`): primary buttons, the outline and text of secondary ones, and the focus ring.
 - **Header** (`--header`, text `--on-header`): the slab at the top of a page and of a dialog. **Header muted** (`--header-muted`) for its small text, **Header line** (`--header-line`) for its rule, **Header hover** (`--header-hover`) for a control under the pointer.
 - **Brand mark** (`--brand-mark`): the border of a button on the slab and its focus ring, on the slab only.
-- **Soft** (`--soft`, hover `--soft-hover`, text `--soft-ink`): a chosen entry of a list, and a label that is not a result: an Open lab, or a submission without a result (Queued, Judging, Judged, Could not be judged).
+- **Soft** (`--soft`, text `--soft-ink`): a chosen entry of a list, and a label that is not a result: a lab that is not closed, or a submission without a result (Queued, Judging, Judged, Could not be judged).
 
 ### Neutral
 
@@ -212,7 +212,7 @@ The content security policy of the deployment allows only files from our own hos
 - **Label** (600, 0.9375rem, Label): the caption above a control, the head of a column.
 - **Small** (0.875rem at least, Muted): ids, dates and counts.
 
-Three weights: 400, 600 and, for the brand, 700. No spaced capitals.
+Three weights: 400, 600 and, for the brand and the number of a selected code line, 700. No spaced capitals.
 
 ## Layout
 
@@ -226,7 +226,7 @@ Flat. The sheet lies on the pale ground, separated by a 1px border and the chang
 
 ## Shapes
 
-Two radii: 2px for a highlight and a label, 4px for controls, panels and dialogs. A sheet has square corners. Borders are 1px, and 2px only around the selected class of the administrator and for the Ink rules under a table head, under the pressed view and between two verdicts. Evidence and test data wrap instead of scrolling sideways (`white-space: pre-wrap`, `overflow-wrap: anywhere`).
+Two radii: 2px for a highlight and a label, 4px for controls, panels and dialogs; the band of a decision has 3px on its top corners. A sheet has square corners. Borders are 1px, and 2px only around the selected class of the administrator and for the Ink rules under a table head, under the pressed view and between two verdicts. Evidence and test data wrap instead of scrolling sideways (`white-space: pre-wrap`, `overflow-wrap: anywhere`).
 
 ## Components
 
@@ -265,7 +265,7 @@ A slab with the title, and on white what it is about, over `--backdrop`. The but
 
 ### Sheets
 
-White, 1px Line border, no radius, 2rem padding. A sheet holds one page: the labs, the review queue, the appeals or the students. A sheet or a panel is never inside another sheet with its own border, except the decision panel of a review.
+White, 1px Line border, no radius, 1.75rem padding above and 2rem on the other sides. A sheet holds one page: the labs, the review queue, the appeals or the students. A sheet or a panel is never inside another sheet with its own border, except the decision panel of a review.
 
 ### Decision panel
 
