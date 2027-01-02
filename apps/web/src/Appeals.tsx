@@ -29,7 +29,7 @@ interface AppealRow extends AppealView {
   }[];
 }
 
-const points = (amount: number) => (amount / 100).toFixed(2);
+export const points = (amount: number) => (amount / 100).toFixed(2);
 export const formatDeduction = (amount: number) => `−${points(amount)} points`;
 
 function problem(cause: unknown) {
@@ -166,8 +166,11 @@ const REFRESH_MS = 10_000;
 interface TaProps {
   token: string;
   classId: string;
-  /** Hears how many appeals are pending, null when the list cannot load. Must keep its identity. */
-  onPending?: (count: number | null) => void;
+  /**
+   * Hears how many appeals are pending, null when the list cannot load, undefined while it loads.
+   * Must keep its identity.
+   */
+  onPending?: (count: number | null | undefined) => void;
 }
 export function TaAppeals(props: TaProps) {
   return <Queue key={props.classId} {...props} />;
@@ -177,6 +180,8 @@ function Queue({ token, classId, onPending }: TaProps) {
   const [rows, setRows] = useState<AppealRow[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  /** Stays true during a refresh, when the rows on screen still count. */
+  const [loaded, setLoaded] = useState(false);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState('');
@@ -217,6 +222,7 @@ function Queue({ token, classId, onPending }: TaProps) {
         if (!Array.isArray(appeals)) throw new Error('Unable to load the appeal list.');
         // The server groups pending first. Keep its creation order and tie-breaks on refresh.
         setRows(appeals);
+        setLoaded(true);
         setError('');
       })
       .catch((cause: unknown) => {
@@ -246,9 +252,9 @@ function Queue({ token, classId, onPending }: TaProps) {
 
   const pending = rows.filter((row) => row.status === 'pending').length;
   useEffect(() => {
-    onPending?.(error ? null : pending);
-    return () => onPending?.(0);
-  }, [pending, error, onPending]);
+    onPending?.(error ? null : loaded ? pending : undefined);
+    return () => onPending?.(undefined);
+  }, [pending, error, loaded, onPending]);
 
   async function decide(appealId: string, action: Action, reason: string) {
     if (loading || saving || !reason.trim()) return;
@@ -345,7 +351,7 @@ function Queue({ token, classId, onPending }: TaProps) {
             {onPage.map((row) => (
               <tr key={row.appealId}>
                 <th scope="row">{row.studentName}</th>
-                <td>{row.labTitle}</td>
+                <td className="lab-title">{row.labTitle}</td>
                 <td className="wide text">
                   <span title={row.constraintText}>{row.constraintText}</span>
                 </td>
@@ -434,10 +440,10 @@ function TaItem({
   }
 
   return (
-    <article className="review-item">
+    <article className={`review-item ${row.status}`}>
       <div className="review-head">
         <h3 className="preformatted">{row.constraintText}</h3>
-        <p className={`review-status ${row.status}`} aria-live="polite">
+        <p className="review-status" aria-live="polite">
           {labels[row.status]}
         </p>
       </div>
@@ -471,7 +477,7 @@ function TaItem({
       </section>
       <section className="part-source">
         <h4>Student reason</h4>
-        <p className="preformatted">{row.reason}</p>
+        <p className="preformatted student-reason">{row.reason}</p>
         {row.evidence.length > 0 && (
           <>
             <h5>Evidence</h5>
@@ -479,7 +485,7 @@ function TaItem({
           </>
         )}
       </section>
-      <section className="part-decision">
+      <section className="stack part-decision">
         <h4>TA answer</h4>
         {row.decisionReason && <p className="preformatted">{row.decisionReason}</p>}
         {row.status !== 'accepted' && (
@@ -508,11 +514,21 @@ function TaItem({
                 </>
               )}
             </div>
+            {!reason.trim() && (
+              <p>
+                <small>
+                  Write a reason first.{' '}
+                  {row.status === 'rejected'
+                    ? 'It stays in the decision history.'
+                    : 'The student reads it.'}
+                </small>
+              </p>
+            )}
           </div>
         )}
       </section>
       {row.history && row.history.length > 0 && (
-        <section className="part-evidence">
+        <section className="part-history">
           <details className="fold">
             <summary>
               Decision history <ShowHide />

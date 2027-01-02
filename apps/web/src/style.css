@@ -1,30 +1,58 @@
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-vietnamese-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+20, U+A0, U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301,
+    U+303-304, U+306, U+308-309, U+31B, U+323, U+329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Source Serif 4';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('./fonts/source-serif-4-latin-wght-normal.woff2') format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-FF, U+131, U+152-153, U+1D5-1D8, U+1DB-1DC, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
+    U+300-304, U+308-309, U+323, U+329, U+1EA0-1EA1, U+1EA4-1EAD, U+1EB8-1EB9, U+1EBE-1EC7,
+    U+1ECC-1ECD, U+1ED0-1ED9, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022,
+    U+2026, U+202F, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
 :root {
-  /* Indigo acts, green is accepted, amber waits, red is wrong. Pairs are checked in colors.test.ts. */
+  /* Indigo acts, green is accepted, yellow waits, rose is wrong, grey is idle.
+     Pairs are checked in colors.test.ts. */
   --header: #312e81;
   --on-header: #ffffff;
-  --brand-mark: #a5b4fc;
-  --action: #4f46e5;
-  --action-hover: #4338ca;
+  --header-muted: #dfdef6;
+  --header-line: #5d5aa6;
+  --header-hover: #433fa0;
+  --brand-mark: #a9a7d8;
+  --action: #3a34a0;
+  --action-hover: #2b2778;
   --on-action: #ffffff;
-  --page: #eef2ff;
+  --page: #eceef7;
   --card: #ffffff;
-  --code: #f5f7ff;
-  --ink: #0f172a;
-  --label: #334155;
-  --muted: #475569;
-  --line: #c7d2fe;
-  --field-line: #64748b;
-  --soft: #e0e7ff;
-  --soft-hover: #c7d2fe;
-  --soft-ink: #3730a3;
-  --ok: #dcfce7;
-  --ok-ink: #166534;
-  --waiting: #fef3c7;
-  --waiting-ink: #92400e;
-  --error: #fee2e2;
-  --error-ink: #991b1b;
-  --shadow: rgb(15 23 42 / 0.08);
-  --backdrop: rgb(15 23 42 / 0.5);
+  --code: #f4f5fb;
+  --ink: #1c1b3a;
+  --label: #3d3f5c;
+  --muted: #555770;
+  --line: #d8daea;
+  --field-line: #777a99;
+  --soft: #dcdff5;
+  --soft-hover: #c9cdec;
+  --soft-ink: #2b2778;
+  --ok: #bfe2c9;
+  --ok-ink: #14462a;
+  --waiting: #f6dc90;
+  --waiting-ink: #4a3200;
+  --error: #f3c0c7;
+  --error-ink: #7d1830;
+  --idle: #e6e7ef;
+  --shadow: rgb(28 27 58 / 0.08);
+  --backdrop: rgb(28 27 58 / 0.5);
+  --serif: 'Source Serif 4', Georgia, serif;
   font-family: system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -37,66 +65,132 @@ body {
   margin: 0;
 }
 header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem max(1.5rem, calc((100vw - 1200px) / 2));
+  padding: 0 max(1.5rem, calc((100% - 1200px) / 2));
   background: var(--header);
   color: var(--on-header);
 }
+.bar,
+.account {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.bar {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--header-line);
+}
+.account {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
 .brand {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 1.5rem;
+  font-weight: 700;
   color: var(--header);
 }
 header .brand {
   color: var(--on-header);
 }
-.brand span {
-  color: var(--brand-mark);
-}
 main {
-  max-width: 1200px;
-  margin: auto;
-  padding: 2rem 1.5rem 4rem;
+  padding: 1.5rem max(1.5rem, calc((100% - 1200px) / 2)) 2rem;
+}
+/* The first sheet, or the message above it, joins the tab that is open. */
+.workspace {
+  padding-top: 0;
+}
+.workspace > .error,
+.workspace > .notice {
+  margin: 0 1px;
+  border: solid var(--card);
+  border-width: 1.25rem 2rem 0;
+  border-radius: 0;
 }
 .login {
   max-width: 440px;
   margin: 12vh auto;
   background: var(--card);
   padding: 2.5rem;
-  border-radius: 1rem;
-  box-shadow: 0 12px 40px var(--shadow);
+  border: 1px solid var(--line);
 }
 .login .brand {
   margin-bottom: 2.5rem;
 }
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--serif);
+}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+}
 h1 {
   margin: 0.2rem 0;
   font-size: 2.2rem;
-  letter-spacing: -0.04em;
 }
 h2 {
   margin-top: 0;
-  font-size: 1.2rem;
+  font-size: 1.875rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 h3 {
   margin: 1rem 0 0;
-  font-size: 1rem;
+  font-size: 1.3125rem;
+}
+h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 p {
+  max-width: 64ch;
   color: var(--muted);
   line-height: 1.5;
+  overflow-wrap: break-word;
 }
-.eyebrow {
-  font-size: 0.75rem;
-  color: var(--action);
-  letter-spacing: 0.14em;
-  font-weight: 700;
+header h1,
+.classes h2 {
+  margin: 0;
+  color: var(--header-muted);
+  font:
+    400 1rem system-ui,
+    sans-serif;
 }
-.intro {
-  margin-bottom: 2rem;
+header h1 {
+  padding-left: 1rem;
+  border-left: 1px solid var(--brand-mark);
+}
+header p {
+  color: var(--header-muted);
+}
+.intro,
+.workspace-head {
+  padding: 1.75rem 0;
+}
+/* A fixed height: the text arrives after the page, and must not push it down. */
+.large-line {
+  min-height: clamp(2.52rem, 5.28vw, 3.9rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--on-header);
+  font: 600 clamp(2.1rem, 4.4vw, 3.25rem) / 1.2 var(--serif);
+  letter-spacing: -0.015em;
+}
+.large-line.failed {
+  display: grid;
+  align-content: center;
+  font-size: clamp(1.45rem, 3vw, 2.25rem);
+}
+mark {
+  padding: 0.02em 0.16em;
+  border-radius: 2px;
+  background: var(--waiting);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .layout {
   display: grid;
@@ -117,22 +211,17 @@ p {
   white-space: nowrap;
 }
 .workspace-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem 1.5rem;
 }
 .classes {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.75rem;
-}
-.classes h2 {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--label);
 }
 .classes p {
   margin: 0;
@@ -149,57 +238,58 @@ p {
 .pages {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.75rem;
-  margin: 1rem 0 1.25rem;
+  gap: 0 0.25rem;
 }
 .pages a {
-  padding: 0.6rem 0.1rem;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font-weight: 500;
+  padding: 0.75rem 1.5rem;
+  border-radius: 4px 4px 0 0;
+  color: var(--on-header);
+  font-weight: 600;
   text-decoration: none;
 }
 .pages a:hover {
-  color: var(--header);
-  border-color: var(--field-line);
+  background: var(--header-hover);
 }
 .pages a[aria-current] {
-  color: var(--header);
-  border-color: var(--action);
-  font-weight: 700;
+  background: var(--card);
+  color: var(--ink);
 }
 .count {
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--soft);
-  color: var(--soft-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-[aria-current] .count {
-  background: var(--action);
-  color: var(--on-action);
+  margin-left: 0.3rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 2px;
+  background: var(--waiting);
+  color: var(--ink);
 }
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  padding: 1.4rem;
+  padding: 1.75rem 2rem 2rem;
+}
+.workspace .card:first-child {
+  border-top: 0;
+}
+.card > h2:last-child {
+  margin-bottom: 0;
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 /* The workspaces with pages only: sign-in and administration keep wide buttons. */
-.pages ~ * .stack > button {
+.workspace .stack > button {
   justify-self: start;
 }
 label {
   display: grid;
   gap: 0.35rem;
   color: var(--label);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 600;
+}
+small {
+  font-size: 0.875rem;
 }
 input,
 select,
@@ -211,27 +301,33 @@ input,
 textarea,
 select {
   width: 100%;
-  padding: 0.7rem;
+  min-height: 2.625rem;
+  padding: 0.45rem 0.65rem;
   border: 1px solid var(--field-line);
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--card);
   color: var(--ink);
+  font-weight: 400;
 }
 button {
-  border: 0;
-  border-radius: 0.4rem;
+  min-height: 2.625rem;
+  border: 1px solid var(--action);
+  border-radius: 4px;
   background: var(--action);
   color: var(--on-action);
-  padding: 0.7rem 1rem;
-  font-weight: 700;
+  padding: 0.4rem 1.1rem;
+  font-weight: 600;
   cursor: pointer;
 }
 button:hover {
   background: var(--action-hover);
 }
-button:disabled {
+button:disabled,
+button:disabled:hover {
+  border-color: var(--line);
+  background: var(--idle);
+  color: var(--muted);
   cursor: not-allowed;
-  opacity: 0.5;
 }
 button:focus-visible,
 input:focus-visible,
@@ -242,26 +338,42 @@ summary:focus-visible {
   outline: 3px solid var(--action);
   outline-offset: 2px;
 }
+header a:focus-visible,
 header button:focus-visible {
   outline-color: var(--brand-mark);
 }
+.pages a[aria-current]:focus-visible {
+  outline-color: var(--action);
+  outline-offset: -4px;
+}
 .secondary {
-  background: var(--soft);
-  color: var(--soft-ink);
+  background: var(--card);
+  color: var(--action);
   margin-right: 0.5rem;
 }
 .secondary:hover {
-  background: var(--soft-hover);
+  background: var(--code);
 }
 .preformatted,
 pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.quiet {
-  background: transparent;
+.quiet,
+.classes button {
   border: 1px solid var(--brand-mark);
-  margin-left: 1rem;
+  background: transparent;
+  color: var(--on-header);
+}
+.quiet,
+.data-table button,
+.data-table .tag {
+  white-space: nowrap;
+}
+.quiet:hover,
+.classes button:hover {
+  background: var(--header-hover);
+  color: var(--on-header);
 }
 .class-list,
 .labs {
@@ -277,8 +389,10 @@ pre {
   text-align: left;
   display: block;
   width: 100%;
+  border-color: var(--field-line);
   background: var(--code);
   color: var(--header);
+  overflow-wrap: anywhere;
 }
 .class-button:hover,
 .selected,
@@ -286,51 +400,61 @@ pre {
   background: var(--soft);
   color: var(--header);
 }
-.selected {
-  border-inline-start: 4px solid var(--action);
-}
-.login .brand span {
-  color: var(--action);
+/* One pixel less padding, so the thicker border does not move the text. */
+.card .selected {
+  padding: calc(0.4rem - 1px) calc(1.1rem - 1px);
+  border: 2px solid var(--action);
 }
 .class-list small,
 .labs span {
   display: block;
   margin-top: 0.25rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 400;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.labs .tag,
-.submission-row summary .tag {
+/* Without another tone a label is green: accepted. */
+.tag,
+.data-table .waiting,
+.review-status {
   display: inline-block;
-  margin: 0 0 0 0.5rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 2px;
   background: var(--ok);
-  color: var(--ok-ink);
+  color: var(--ink);
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-.labs .waiting,
-.submission-row summary .waiting {
-  background: var(--waiting);
-  color: var(--waiting-ink);
-}
-.labs .wrong,
-.submission-row summary .wrong {
-  background: var(--error);
-  color: var(--error-ink);
-}
-.labs .neutral,
-.submission-row summary .neutral {
+.tag.neutral {
   background: var(--soft);
   color: var(--soft-ink);
 }
-.labs strong.tag {
-  margin-left: 0;
+.tag.unpublished,
+.tag.rejected {
+  background: var(--idle);
 }
-.class-list small {
-  color: var(--muted);
+.tag.wrong {
+  background: var(--error);
+}
+.tag.pending,
+.tag.waiting,
+.data-table .waiting {
+  background: var(--waiting);
+}
+.tag:not(:last-child) {
+  margin-right: 0.4rem;
+}
+.classes button {
+  max-width: 18rem;
+}
+.classes .selected,
+.classes .selected:hover {
+  background: var(--card);
+  color: var(--ink);
+}
+.classes .class-button small {
+  color: var(--header-muted);
 }
 .labs-head {
   display: flex;
@@ -341,17 +465,93 @@ pre {
 .labs-head h3 {
   margin: 0;
 }
+/* --side is the padding that the head, the mark and the row of buttons reach across. */
 dialog {
+  --side: 2rem;
   width: min(44rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 4rem);
-  padding: 1.4rem 1.4rem 0;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  padding: 0 var(--side);
+  border: 0;
+  border-radius: 4px;
   background: var(--card);
   color: var(--ink);
 }
 dialog.lab {
-  width: min(56rem, calc(100vw - 2rem));
+  width: min(64rem, calc(100vw - 2rem));
+}
+.dialog-head {
+  margin: 0 calc(-1 * var(--side));
+  padding: 1.5rem var(--side);
+  background: var(--header);
+  color: var(--on-header);
+}
+.dialog-head h2 {
+  margin: 0;
+}
+.dialog-head .facts {
+  margin-top: 1rem;
+}
+.dialog-head p,
+.dialog-head .facts dt {
+  margin: 0;
+  color: var(--header-muted);
+}
+/* One pixel over the head, or a scaled screen shows a line between the two. */
+.mark-head {
+  margin-top: -1px;
+  padding-top: 0;
+}
+.large-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin-bottom: 0.6rem;
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+.large-mark b {
+  color: var(--on-header);
+  font: 600 clamp(3.5rem, 7vw, 4.75rem) / 1 var(--serif);
+  letter-spacing: -0.02em;
+}
+dialog > form {
+  margin-top: 1.5rem;
+}
+/* What one constraint took from the mark, and why. */
+.deduction {
+  --tone: var(--error);
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.75rem 1.5rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.deduction.pass {
+  --tone: var(--ok);
+}
+.deduction .stack {
+  gap: 0.75rem;
+}
+.deduction p:not(.error) {
+  margin: 0;
+}
+.deduction strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.deduction mark {
+  padding: 0.1em 0.28em;
+  background: var(--tone);
+  font: 600 1.75rem/1.2 var(--serif);
+}
+.deduction.pass mark {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+.deduction small {
+  display: block;
+  margin: 0.5rem 0 0 0.5rem;
 }
 dialog.lab .constraints li {
   padding: 1rem 0;
@@ -379,13 +579,61 @@ dialog::backdrop {
   bottom: 0;
   display: flex;
   gap: 0.75rem;
-  padding: 1rem 0;
+  margin-inline: calc(-1 * var(--side));
+  padding: 1rem var(--side);
   border-top: 1px solid var(--line);
   background: var(--card);
 }
 .labs li {
   padding: 0.8rem 0;
   border-bottom: 1px solid var(--line);
+}
+/* One submission: its state, then the lab over the time, then the button. */
+@media (min-width: 721px) {
+  .labs > li {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr) auto;
+    gap: 0.25rem 1.5rem;
+    align-items: baseline;
+    padding: 1rem 0;
+  }
+  .labs .tag {
+    justify-self: start;
+    margin: 0;
+  }
+  .labs span {
+    grid-area: 2 / 2;
+    margin: 0;
+  }
+  .labs .tag + span {
+    grid-area: 1 / 2;
+    color: var(--ink);
+    font: 600 1.25rem/1.3 var(--serif);
+  }
+  .labs small {
+    grid-area: 2 / 1;
+    color: var(--muted);
+  }
+  /* The button and the verdicts that it opens take their own places in the row. */
+  .labs div {
+    display: contents;
+  }
+  .labs button {
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+    margin: 0;
+  }
+  .labs div > :not(button) {
+    grid-column: 2 / -1;
+    margin: 0.5rem 0 0;
+  }
+  .labs ul {
+    padding-left: 1.25rem;
+  }
+  .labs li li {
+    padding: 0.15rem 0;
+    border: 0;
+  }
 }
 /* A word instead of the browser's arrow. */
 .fold summary {
@@ -424,12 +672,12 @@ dialog::backdrop {
 }
 .case p {
   margin: 0 0 0.25rem;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 .case pre {
   margin: 0;
   padding: 0.5rem 0.7rem;
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--code);
 }
 /* The rule on the left; on the right its deduction, and below that what checks it. */
@@ -448,6 +696,7 @@ dialog::backdrop {
 }
 .constraints div {
   grid-row: 1 / span 2;
+  max-width: 64ch;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -466,51 +715,68 @@ dialog::backdrop {
   overflow: auto;
   padding: 0.5rem 0;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--code);
 }
+/* As in .evidence-lines, the number hangs in the padding and the code stays inline. */
 .source button {
-  display: flex;
-  gap: 0.9rem;
+  display: block;
   width: 100%;
-  min-height: 1.5rem;
-  padding: 0.1rem 0.8rem;
+  min-height: 1.75rem;
+  border: 0;
+  padding: 0 0.8rem 0 calc(0.5rem + 5.5ch);
   border-radius: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 0.85rem;
-  font-weight: 400;
+  font:
+    400 0.9375rem/1.75rem ui-monospace,
+    Consolas,
+    monospace;
   text-align: left;
 }
 .source button:hover {
   background: var(--soft);
 }
-.source button[aria-pressed='true'] {
-  background: var(--soft);
-  box-shadow: inset 4px 0 var(--action);
-}
 .source button:focus-visible {
   outline-offset: -3px;
 }
 .source span {
-  flex: none;
-  min-width: 1.6rem;
+  display: inline-block;
+  min-width: 4ch;
+  margin: 0 0.5ch 0 -5.5ch;
   color: var(--label);
   text-align: right;
 }
+.source [aria-pressed='true'] span {
+  color: var(--ink);
+  font-weight: 700;
+}
 .source code {
+  font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* An empty line has no text to mark. */
+.source [aria-pressed='true'] code:empty::before {
+  content: '  ';
+}
 /* Two views of one page: the pressed one is where the TA is. */
 .views {
-  margin-bottom: 1rem;
-}
-.views [aria-pressed='false'] {
+  padding: 1rem 2rem 0;
+  border: solid var(--line);
+  border-width: 0 1px 1px;
   background: var(--card);
 }
+.views button {
+  margin-right: 1.5rem;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+}
 .views [aria-pressed='true'] {
-  box-shadow: inset 0 -3px var(--action);
+  border-bottom: 2px solid var(--ink);
+  color: var(--ink);
 }
 .submission-row {
   padding: 0.8rem 0;
@@ -518,25 +784,76 @@ dialog::backdrop {
 }
 .submission-row summary {
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 pre.source {
   padding: 0.8rem;
 }
-/* One verdict: what its state is, the evidence of both sides, then the code beside the decision. */
+/* One verdict or appeal: what its state is, then the evidence and the code beside the decision.
+   --tone is the colour of that state. */
 .review-item {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2rem;
   align-items: start;
   margin-top: 1.4rem;
-  padding-top: 1.4rem;
+  padding-top: 1.75rem;
   border-top: 1px solid var(--line);
 }
-/* A hard rule can name a hundred lines; the form must stay within reach. */
+.review-item + .review-item {
+  margin-top: 2.5rem;
+  border-top: 2px solid var(--ink);
+}
+.review-item:has(> form),
+.review-item.rejected {
+  --tone: var(--idle);
+}
+.review-item.waiting,
+.review-item.pending {
+  --tone: var(--waiting);
+}
+.review-item.violation {
+  --tone: var(--error);
+}
+.review-item.pass,
+.review-item.accepted {
+  --tone: var(--ok);
+}
+/* The deduction stands until the appeal is accepted. */
+.review-item:is(.pending, .rejected) .evidence-lines {
+  --tone: var(--error);
+}
+/* Grey does not show on the code; a line picked here still has to be saved. */
+.review-item:not(.waiting, .violation, .pass) .source {
+  --tone: var(--waiting);
+}
+@media (min-width: 1001px) {
+  /* The last row takes the rest, so a long form does not stretch the evidence. */
+  .review-item {
+    grid-template: auto auto auto 1fr / minmax(0, 1fr) 22rem;
+  }
+  .review-head,
+  .part-status,
+  .part-history {
+    grid-column: 1 / -1;
+  }
+  .part-evidence,
+  .part-source {
+    grid-column: 1;
+  }
+  .part-decision {
+    position: sticky;
+    top: 1rem;
+    grid-area: 3 / 2 / span 2;
+  }
+}
+/* A hard rule can name a hundred lines; the form must stay within reach. Seven lines fit. The text
+   wraps, so it scrolls only down: a line wider by a rounding error made a paragraph a Tab stop. */
 .evidence-sides p,
 .review-item ul {
-  max-height: 9rem;
-  overflow: auto;
+  max-height: 14rem;
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
 }
 .review-head {
   display: flex;
@@ -548,65 +865,49 @@ pre.source {
 .review-head p {
   margin: 0;
 }
-.review-head .review-status {
+.review-head h3 {
+  min-width: 0;
+  max-width: 62ch;
+  overflow-wrap: anywhere;
+}
+.review-status {
   flex: none;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--ok);
-  color: var(--ok-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.review-head .review-status.rejected {
-  background: var(--soft);
-  color: var(--soft-ink);
-}
-.review-head .review-status.pending,
-.review-head .review-status.waiting {
-  background: var(--waiting);
-  color: var(--waiting-ink);
-}
-.review-head,
-.part-status,
-.part-evidence {
-  grid-column: 1 / -1;
+  background: var(--tone, var(--ok));
 }
 .part-status {
-  overflow: hidden;
-  padding: 1rem 1.25rem;
-  border-radius: 0.4rem;
-  background: var(--page);
+  padding: 0.8rem 0;
+  border-block: 1px solid var(--line);
 }
-.part-source,
 .part-decision {
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
+  padding: 0 1.1rem 1.1rem;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
 }
 .review-item h4 {
   margin: 0 0 0.6rem;
-  font-size: 1rem;
+}
+.part-decision h4 {
+  margin: 0 -1.1rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 3px 3px 0 0;
+  background: var(--tone);
+  font-size: 1.0625rem;
 }
 .review-item h5 {
   margin: 0 0 0.35rem;
   color: var(--label);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-/* Equal columns over the whole width. The line before the first one of each row is cut off by the
-   edge of the bar, so it needs no exception when the facts wrap. */
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.8rem 0;
-  margin: 0 -1.25rem 0 calc(-1.25rem - 1px);
-}
-.facts div {
-  padding: 0 1.25rem;
-  border-left: 1px solid var(--line);
+  gap: 0.8rem 1rem;
+  margin: 0;
 }
 .facts dt {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 .facts dd {
   margin: 0.15rem 0 0;
@@ -615,7 +916,7 @@ pre.source {
 }
 .evidence-sides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 1rem 1.5rem;
 }
 .evidence-sides > div + div {
@@ -623,27 +924,53 @@ pre.source {
   border-left: 1px solid var(--line);
 }
 .evidence-sides p {
-  margin: 0 0 0.5rem;
+  max-width: 62ch;
+  margin: 0 0 0.75rem;
+  color: var(--ink);
+  font-size: 1.125rem;
 }
-.review-item .evidence-lines {
+.evidence-sides p:last-child,
+.part-decision p {
   margin: 0;
-  padding: 0.5rem 0.7rem;
+}
+.evidence-lines {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  border-radius: 0.4rem;
-  background: var(--code);
-  font-size: 0.85rem;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+/* The number hangs in the padding, so the code stays inline: only then is each wrapped line marked. */
+.evidence-lines li {
+  padding: 0 0.28em 0 5rem;
 }
 .evidence-lines span {
-  margin-right: 0.6rem;
-  color: var(--label);
+  display: inline-block;
+  min-width: 4.5rem;
+  margin-left: -5rem;
+  color: var(--muted);
 }
 .evidence-lines code {
+  font-size: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.part-source p,
-.part-decision p {
-  margin: 0 0 1rem;
+.evidence-lines code,
+.source [aria-pressed='true'] code {
+  margin: 0 -0.28em;
+  padding: 0.1em 0.28em;
+  border-radius: 2px;
+  background: var(--tone, var(--error));
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.part-source .student-reason {
+  max-width: 42ch;
+  margin: 0 0 1.5rem;
+  color: var(--ink);
+  font: 400 1.375rem/1.45 var(--serif);
 }
 .part-evidence .fold {
   margin-top: 0.8rem;
@@ -665,6 +992,7 @@ pre.source {
 }
 .search-bar select {
   width: auto;
+  max-width: 20rem;
   margin: 0;
 }
 .search-bar p {
@@ -700,70 +1028,50 @@ pre.source {
 }
 .data-table th,
 .data-table td {
-  padding: 0.7rem;
+  padding: 0.85rem 1rem 0.85rem 0;
   border-bottom: 1px solid var(--line);
   text-align: left;
 }
 .data-table thead th {
+  border-bottom: 2px solid var(--ink);
   color: var(--label);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
-/* The short columns are centred, so that a name stands right above its values. */
-.data-table tr > :not(:first-child) {
-  text-align: center;
+.data-table tbody th {
+  font: 600 1.25rem/1.3 var(--serif);
+}
+/* A name without spaces breaks, so that it does not widen the page. */
+.data-table tbody th,
+.data-table .lab-title {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 721px) {
+  .data-table .lab-title {
+    min-width: 8rem;
+  }
+}
+.data-table tbody tr:hover {
+  background: var(--code);
 }
 .data-table tr > :last-child {
+  padding-right: 0;
   text-align: right;
 }
 .data-table button {
   margin: 0;
-  padding: 0.4rem 0.8rem;
 }
-.data-table .tag {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--soft);
-  color: var(--soft-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
+/* One line of a long text; the whole is in the details. With max-width 0 the text does not widen
+   its column, so the column takes 30% of the table, or less when the others need the room. */
+.data-table .text {
+  width: 30%;
+  max-width: 0;
 }
-.data-table .tag + .tag {
-  margin-left: 0.4rem;
-}
-.data-table .tag.accepted {
-  background: var(--ok);
-  color: var(--ok-ink);
-}
-.data-table .tag.wrong {
-  background: var(--error);
-  color: var(--error-ink);
-}
-.data-table .tag.pending {
-  background: var(--waiting);
-  color: var(--waiting-ink);
-}
-/* One line of a long text; the whole is in the details. */
 .data-table .text span {
   display: block;
-  max-width: 22rem;
-  margin: 0 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.data-table .tag.unpublished {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--muted);
-}
-.data-table .waiting {
-  padding: 0.1rem 0.5rem;
-  border-radius: 0.4rem;
-  background: var(--waiting);
-  color: var(--waiting-ink);
-  font-weight: 700;
 }
 /* A field to search in, over a list that scrolls instead of growing with the number of labs. */
 .picker-row {
@@ -797,7 +1105,7 @@ pre.source {
   left: 0;
   margin-top: 0.25rem;
   border: 1px solid var(--line);
-  border-radius: 0.4rem;
+  border-radius: 4px;
   background: var(--card);
   box-shadow: 0 0.5rem 1.5rem var(--shadow);
 }
@@ -818,6 +1126,7 @@ pre.source {
 }
 .picker-list li {
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
 .picker-list li:hover {
   background: var(--page);
@@ -827,7 +1136,7 @@ pre.source {
 }
 .picker-list li[aria-selected='true'] {
   color: var(--soft-ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 .pager {
   display: flex;
@@ -848,7 +1157,8 @@ pre.source {
 .detail-title h2 {
   margin: 0;
 }
-.detail-title h2:focus {
+.detail-title h2:focus,
+.dialog-head h2:focus {
   outline: none;
 }
 .detail-title > span {
@@ -856,7 +1166,7 @@ pre.source {
 }
 .detail-title strong {
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 /* The arrow itself, not its padding, lines up with the text below. */
 .detail-title .back {
@@ -864,6 +1174,7 @@ pre.source {
   padding: 0.4rem;
 }
 .back:not(:hover) {
+  border-color: transparent;
   background: none;
 }
 .back svg {
@@ -891,10 +1202,12 @@ pre.source {
 }
 .publish-row > .error {
   flex-basis: 100%;
+  margin: 0.75rem 0;
 }
 .error,
 .notice {
-  border-radius: 0.4rem;
+  max-width: none;
+  border-radius: 4px;
   padding: 0.8rem;
 }
 .error {
@@ -904,7 +1217,7 @@ pre.source {
 .published {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 .notice {
   color: var(--ok-ink);
@@ -917,17 +1230,81 @@ pre.source {
   .search-bar select {
     flex: 1 1 40%;
     min-width: 0;
+    max-width: none;
   }
   /* What these columns say is also in the details; without them a table fits a phone. */
   .data-table .wide {
     display: none;
   }
-  .data-table th,
-  .data-table td {
-    padding: 0.6rem 0.25rem;
+  /* The name has a line of its own, in the head too, so each column name stays above its values. */
+  .data-table,
+  .data-table thead,
+  .data-table tbody {
+    display: block;
   }
-  .review-item,
+  .data-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 7.5rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .data-table thead tr {
+    border-bottom: 2px solid var(--ink);
+  }
+  .data-table tr > th,
+  .data-table tr > td {
+    padding: 0;
+    border: 0;
+  }
+  .data-table tr > :first-child {
+    grid-column: 1 / -1;
+  }
+  .data-table button {
+    padding-inline: 0.7rem;
+  }
+  .data-table .tag {
+    margin-block: 0.15rem;
+    white-space: normal;
+  }
+  dialog,
+  dialog.lab {
+    --side: 1rem;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+  .large-mark {
+    gap: 0.5rem;
+    font-size: 1.0625rem;
+  }
+  .deduction {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deduction small {
+    display: inline;
+    margin: 0;
+  }
+  .review-head {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+  .evidence-sides > div + div {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .publish-row {
+    row-gap: 0.75rem;
+  }
   .layout,
+  .workspace-head,
   .constraints li {
     grid-template-columns: 1fr;
   }
@@ -940,21 +1317,64 @@ pre.source {
     border-left: 0;
   }
   header {
-    padding: 1rem;
+    padding: 0 1rem;
   }
   main {
-    padding: 1.5rem 1rem;
+    padding: 1.5rem 0;
+  }
+  .card {
+    padding: 1.25rem 1rem 1.5rem;
+    border-inline: 0;
+  }
+  button,
+  input,
+  select {
+    min-height: 2.75rem;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .bar h1 {
+    flex: 1 1 0;
+  }
+  .account {
+    display: contents;
+  }
+  .account span {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .quiet {
+    margin-left: auto;
+  }
+  .classes {
+    justify-content: flex-start;
+  }
+  .classes button {
+    padding-inline: 0.7rem;
+  }
+  .workspace > .error,
+  .workspace > .notice {
+    margin: 0;
+    border-inline-width: 1rem;
+  }
+  .views {
+    padding-inline: 1rem;
+    border-inline: 0;
   }
   .login {
     margin: 3rem 1rem;
   }
   .pages {
-    gap: 0 0.9rem;
+    gap: 0;
+  }
+  .pages a {
+    padding: 0.75rem 0.5rem;
   }
 }
 footer.version {
-  padding: 1rem max(1.5rem, calc((100vw - 1200px) / 2));
-  font-size: 0.8rem;
+  padding: 1rem 1.5rem 2rem;
+  font-size: 0.875rem;
   color: var(--muted);
   text-align: center;
 }

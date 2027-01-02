@@ -8,7 +8,8 @@ credentials produce `401 unauthenticated`, and another role produces
 
 A successful response is `200 application/json` with `id`, `labId`, `status`,
 `receivedAt` (UTC ISO 8601), and `sizeBytes`. It does not include source code.
-`status` reflects the current submission status and may change after acceptance.
+`status` is `queued`, `judging`, `judged` or `failed`, and may change after
+acceptance. The verdict is not in this answer.
 
 The type `https://leetkob.example/problems/submission-not-found` has status 404
 and title `Submission not found`. Other problem responses follow the rules in

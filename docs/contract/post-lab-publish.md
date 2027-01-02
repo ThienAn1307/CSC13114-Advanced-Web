@@ -13,7 +13,7 @@ LeeTKOB, CSC13114 PA#4. A TA publishes a lab. From then on the lab takes no new 
 1. The token is missing or invalid: `401 unauthenticated`.
 2. The role is not `ta`: `403 forbidden-role`.
 3. No lab with that id in a class the TA belongs to: `404 lab-not-found`.
-4. The server locks the lab row. If `published_at` is set, the answer is `200` with the body of the first success. Nothing is written, so a retry is safe.
+4. The server locks the lab row. If `published_at` is set, the answer is `200` with the first `publishedAt` and the current counts: an appeal accepted after Publish lowers `deductedConstraints`. Nothing is written, so a retry is safe.
 5. If any of `pending.unreviewed` and `pending.pipeline` (section 3) is above 0: `409 publish-blocked`.
 6. Otherwise the server sets `published_at` to the time it does so, and answers `200`.
 
@@ -64,9 +64,9 @@ Counts cover the **latest submission of each student** in the lab, the one that 
 
 ## 5. Problem types
 
-| Slug              | Status | Title           | When                                                                                                                         | The client                                            |
-| ----------------- | ------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `publish-blocked` | 409    | Publish blocked | section 2, step 5; the body has `pending`                                                                                    | reviews what is left, then calls again                |
-| `lab-published`   | 409    | Lab published   | a TA changes a decision (`POST /v1/classes/{classId}/reviews/{proposalId}/decision`) on a verdict of a lab that is published | does not retry; a published lab's decisions are final |
+| Slug              | Status | Title           | When                                                                                                                         | The client                                                                       |
+| ----------------- | ------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `publish-blocked` | 409    | Publish blocked | section 2, step 5; the body has `pending`                                                                                    | reviews what is left, then calls again                                           |
+| `lab-published`   | 409    | Lab published   | a TA changes a decision (`POST /v1/classes/{classId}/reviews/{proposalId}/decision`) on a verdict of a lab that is published | does not retry; after Publish a decision changes only through an accepted appeal |
 
 Every other error is in post-lab-submissions.md, section 2. Neither type appears in a v1 response before this endpoint exists, so adding them follows section 5 of that file.

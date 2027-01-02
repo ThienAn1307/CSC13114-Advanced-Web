@@ -324,6 +324,7 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Kept:** the contract and D18 in their own commit, red tests, then the code. The queue still decides alone what holds back Publish. The assistant went through it in a browser on a local copy: a `pass` outside the sample became a violation, and the student's mark fell from 10 to 8.5 after Publish.
 - **Changed:** the review found that a save that ended after the TA had changed the lab showed the old lab under the new lab's name, and that the view did not follow decisions made in the queue. Both are fixed, with red tests first.
 - **Rejected:** putting every pass in the queue. FAQ-10 keeps the queue short on purpose, and Publish would then wait for all of them.
+- **By hand:** I wrote no code by hand. I approved the plan, with the contract change and the older test to edit, before any code.
 
 ## 2026-12-29: The smaller gaps with the FAQ (Thiên Ân)
 
@@ -351,3 +352,40 @@ Codex also ran the [six-step Chromium walkthrough](https://github.com/ThienAn130
 - **Changed:** the footer shows the version of the package and no longer the commit; `GET /v1/version` still answers the commit. The review found six faults in the assistant's code, among them a student's typed appeal lost on opening another lab, and a lab still shown as "Open" after Publish. Each has a test that was red before the fix (`lab-dialogs`, `appeal-table` and `student-labs`). Most of the other code was written before its tests.
 - **Rejected:** Thiên Ân refused the first layout of an opened appeal, the search bar on All submissions, the Student filter on Appeals, the arrows on the folded parts, and submission ids where a TA has no use for them. An API for the list of students was proposed and left out, because no rubric row asks for it.
 - **By hand:** I wrote no code by hand. I chose what to change on each page, tried the result in the browser, and agreed to stop here before the oral.
+
+## 2027-01-01: A new look for the web app (Thiên Ân)
+
+- **Tool:** Claude Code with `builder` and `reviewer` subagents, and the `impeccable` scanner on screenshots
+- **Asked for:** a look that does not seem made by an AI, without losing a function or breaking a rule of the rubric. The assistant built clickable mock-ups; Thiên Ân chose one before any code of the app changed.
+- **Kept:** the mark behind the words: waiting work in yellow, the cited line of code in the colour of its verdict. The names of the buttons, the API and the older tests did not change.
+- **Changed:** Thiên Ân liked the first version of this direction but found it too childish for TAs over thirty. The assistant made a calmer one, and that is the one in the code. The review of the header found a real bug: the name of a class under the mouse was indigo on indigo, a contrast of 1.34:1. Screenshots do not show a hover, so the assistant then measured the hover of every control on 29 screens; that was the only one. The screenshots at 390px found a second one: a long word pushed the "Not reviewed" label off the screen. Both were fixed before the commit. On the review page the reviewer found that a line of code picked by the TA was almost invisible when the verdict was outside the queue, grey on grey at 1.13:1; it is yellow now. In a published lab the new title "Final decision" stood above an empty list, so the title now says which decision it was. On the Appeals page the new hint "The student reads it." also stood under "Reopen", where it is false: the server keeps that reason in the history of the TA only. The reviewer found it in the code of the server; the hint now says where the reason goes. The submissions of a student, the sign-in card and the administrator's page follow the same rules. There the reviewer asked about a long name without spaces: it pushed a table out of the page, which the old pages did too; names now break over more lines. While tidying the CSS after that review the assistant removed a rule that looked double, and the name of the selected class of the administrator became unreadable under the mouse (1.10:1). The same hover measure, by then on 47 screens, caught it before the commit.
+- **Rejected:** the other directions. The mock-up coloured the decision panel as soon as the TA picked a value; the app does that only after the decision is saved, so that an unsaved choice never looks like a saved one. Thiên Ân left the phone out: the new pages were drawn and checked for a computer only.
+- **By hand:** I wrote no code by hand. I chose this direction among the mock-ups, sent it back once because it was too childish for a TA, chose the calmer version before any code of the app changed, and decided to leave the phone out.
+
+## 2027-01-02: The new look, tried on the running app (Thiên Ân)
+
+- **Tool:** Claude Code, with Chrome driven by a script
+- **Asked for:** walk the whole demo with the new look on the real API, database, judge sandbox and workers, not on mocked answers, and record it.
+- **Kept:** every page. The 14 steps of the demo and the failure cases (attacks on the sandbox, an injected comment, Publish while work waits, an appeal before Publish, the screens of another role) all gave the expected answer.
+- **Changed:** one thing the mocked pages had not shown. The box around the evidence lines was as tall as before while the new lines are taller, so the last of five lines was cut, and the keyboard stopped on a paragraph that had nothing to scroll. The box is taller now and scrolls only down.
+- **Rejected:** verdicts of the model on film. The model was off in this run, because its key stays with Thiên Ân, so the constraint it judges shows "Unsure" and the TA decides.
+- **By hand:** I wrote no code by hand. I agreed to a temporary database with sample accounts for this run, and asked for the recording.
+
+## 2027-01-02: The steps and decisions we kept for ourselves (Thiên Ân, for the team)
+
+- **Tool:** none for the steps under "What I did". Claude Code wrote the scripts and gave the commands; those parts have their own entries.
+- **What I did:**
+  - I started the measured runs that use the real key from my own terminal: the dev set (23 November, 25 November and 2 December), 12 prompt-injection calls (26 November), the final load test and the six-step script (23 December).
+  - On 22 December I created the Grafana Cloud account and its token, put the endpoint and the token in `deploy/.env` on the VM, and replaced the first token, which was in the wrong form.
+- **Why not the assistant:** these steps need the values in `.env`, and a secret that has been in a prompt cannot be taken back. The runs also spend our free quota, and the last two act on the live site, so a person decides when they start.
+- **What the team decided together:** the scope, the stack, the design decisions in `docs/decisions.md` and who builds which part. Here the assistant did help: it asked questions and proposed options, and the three of us made the choice.
+- **Written later:** this entry was written on 2 January 2027 from the entries of those days.
+
+## 2027-01-02: The documents match the code again (Thiên Ân)
+
+- **Tool:** Claude Code, with two read-only subagents
+- **Asked for:** find where the documents disagree with each other or with what was built, make them agree, and fill what was left open.
+- **Kept:** the submitted records as they were: PA3.md, PA5.md, PA4.md, the postmortems and the older entries of this log.
+- **Changed:** the README still said that the checker was not connected to the queue and that there was no Publish; both were true only in PA#3. `docs/decisions.md` still promised real-time updates, and said that a TA sees why judging failed, which no page shows. Two contracts said that a decision is final after Publish, but an accepted appeal changes it. No code changed; the unused `REDIS_URL` left `.env.example`.
+- **Rejected:** nothing was taken from a subagent's list without opening the code first. The line that Phú Dinh and Hoàng Hải still had to confirm D11 to D20 now names the two pull requests that show it, not a confirmation we have no record of.
+- **By hand:** I wrote no text by hand. I asked for the check and set the rule that the documents follow what was really done.

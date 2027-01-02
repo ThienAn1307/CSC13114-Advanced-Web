@@ -7,7 +7,7 @@ import { LabTable } from './LabTable.js';
 import type { Lab } from './LabTable.js';
 import { StudentLabs } from './StudentLabs.js';
 import { AllSubmissions } from './AllSubmissions.js';
-import { ReviewQueue } from './ReviewQueue.js';
+import { ReviewQueue, plural } from './ReviewQueue.js';
 import { statusTone, submissionLabels } from './submission-status.js';
 import { SubmissionResults } from './SubmissionResults.js';
 import { VersionFooter } from './VersionFooter.js';
@@ -41,8 +41,11 @@ function ActionFeedback({ feedback }: { feedback: CardFeedback | undefined }) {
   );
 }
 
-/** The number next to a page's name, null when unknown. A screen reader also hears what it counts. */
-function WaitingCount({ count = 0, word = '' }: { count?: number | null; word?: string }) {
+/** Null when the list could not load, undefined while it loads. */
+type Count = { count?: number | null | undefined };
+
+/** The number next to a page's name. A screen reader also hears what it counts. */
+function WaitingCount({ count = 0, word = '' }: Count & { word?: string }) {
   if (count === 0) return null;
   return (
     <>
@@ -52,6 +55,23 @@ function WaitingCount({ count = 0, word = '' }: { count?: number | null; word?: 
         <span className="visually-hidden">{count === null ? 'could not load' : word}</span>
       </span>
     </>
+  );
+}
+
+/** What waits for the TA. Empty while the list loads, so it never says "No verdicts" too early. */
+function LargeLine({
+  count,
+  word,
+  action,
+  list,
+}: Record<'word' | 'action' | 'list', string> & Count) {
+  if (count === null) return <p className="large-line failed">The {list} could not load</p>;
+  return (
+    <p className="large-line">
+      {count === 0 && `No ${word}s to ${action}`}
+      {!!count && <mark>{plural(count, word)}</mark>}
+      {!!count && ` to ${action}`}
+    </p>
   );
 }
 
@@ -96,9 +116,9 @@ export function App() {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const page = usePage(session?.role);
   const [allSubmissions, setAllSubmissions] = useState(false);
-  /** Verdicts without a TA decision, per lab id; null when the queue cannot load. */
-  const [waiting, setWaiting] = useState<Record<string, number> | null>({});
-  const [pendingAppeals, setPendingAppeals] = useState<number | null>(0);
+  /** Verdicts without a TA decision, per lab id; null when the queue cannot load, undefined while it loads. */
+  const [waiting, setWaiting] = useState<Record<string, number> | null>();
+  const [pendingAppeals, setPendingAppeals] = useState<number | null>();
   const [file, setFile] = useState<File | null>(null);
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const [submitLab, setSubmitLab] = useState('');
@@ -260,9 +280,7 @@ export function App() {
     return (
       <>
         <main className="login">
-          <div className="brand">
-            LEE<span>TKOB</span>
-          </div>
+          <div className="brand">LeeTKOB</div>
           <h1>Welcome back</h1>
           <p>Sign in to manage your C++ labs.</p>
           {error && (
@@ -460,7 +478,7 @@ export function App() {
               statusOf={(labId) => latestSubmission(submissions, labId)?.status}
             />
           ) : (
-            <LabTable key={classId} labs={labs} waiting={waiting} />
+            <LabTable key={classId} labs={labs} waiting={waiting ?? null} />
           )}
         </>
       )}
@@ -572,27 +590,35 @@ export function App() {
   return (
     <>
       <header>
-        <div className="brand">
-          LEE<span>TKOB</span>
+        <div className="bar">
+          <div className="brand">LeeTKOB</div>
+          {session.role === 'ta' && <h1>Teaching workspace</h1>}
+          <div className="account">
+            <span>
+              {session.role.toUpperCase()} · {session.email}
+            </span>{' '}
+            <button className="quiet" onClick={() => clearSession()}>
+              Sign out
+            </button>
+          </div>
         </div>
-        <div>
-          {session.role.toUpperCase()} · {session.email}{' '}
-          <button className="quiet" onClick={() => clearSession()}>
-            Sign out
-          </button>
-        </div>
-      </header>
-      <main>
         {session.role === 'admin' ? (
           <div className="intro">
-            <p className="eyebrow">{session.email}</p>
-            <h1>Administration</h1>
+            <h1 className="large-line">Administration</h1>
             <p>Classes, labs and submissions in one place.</p>
           </div>
         ) : (
           <>
             <div className="workspace-head">
-              <h1>{session.role === 'ta' ? 'Teaching workspace' : 'My labs'}</h1>
+              {session.role === 'student' ? (
+                <h1 className="large-line">My labs</h1>
+              ) : !classId ? (
+                <p className="large-line">No class selected</p>
+              ) : page === 'appeals' ? (
+                <LargeLine {...appeals} word="appeal" action="answer" list="appeals" />
+              ) : (
+                <LargeLine {...reviews} word="verdict" action="review" list="review queue" />
+              )}
               {classList}
             </div>
             <nav className="pages" aria-label="Pages">
@@ -607,6 +633,8 @@ export function App() {
             </nav>
           </>
         )}
+      </header>
+      <main className={session.role === 'admin' ? undefined : 'workspace'}>
         {error && (
           <p className="error" role="alert">
             {error}

@@ -42,7 +42,7 @@ A TA opens every counted submission of a lab, not only those in the review queue
 
 | Field         | Type                         | Meaning                                                                                                                                            |
 | ------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publishedAt` | string, ISO 8601 UTC or null | when the lab was published; null before. After it, decisions are final                                                                             |
+| `publishedAt` | string, ISO 8601 UTC or null | when the lab was published; null before. After it, a decision changes only through an accepted appeal                                              |
 | `submissions` | array                        | the latest submission of each student, the one that counts, whatever its status; by student name. A student without a submission is not listed     |
 | `status`      | string                       | the judge's result (`AC`, `WA`, `CE`, `RE`, `MLE`, `TLE`), or `queued`, `judging` or `failed` when there is none                                   |
 | `verdicts`    | array                        | one per constraint, in lab order; `[]` when the submission was not checked, because it is not Accepted or its check has not finished               |
