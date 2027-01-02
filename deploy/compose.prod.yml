@@ -166,7 +166,7 @@ networks:
           ip_range: 172.31.251.128/25
   public: {}
   egress: {}
-  # Only alloy is on both telemetry and egress; judge still reaches nothing outside the VM (D12).
+  # Only alloy and check are on both telemetry and egress; judge still reaches nothing outside the VM (D12).
   telemetry: { internal: true }
 
 volumes:
