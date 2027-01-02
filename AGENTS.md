@@ -9,6 +9,25 @@ TypeScript, strict, ES modules, in npm workspaces (D1, D2). NestJS 12, PostgreSQ
 - Tests use Vitest. Do not add Jest. [Jest could not load NestJS 12, which ships only as ES modules, without an experimental Node flag; see decisions.md D3.]
 - Keep `typescript` at `~6.0` until typescript-eslint supports 7. [TypeScript 7.0 is out, but typescript-eslint 8.72 accepts only `<6.1.0`, so installing the latest breaks lint; see the pin in package.json, commit 153240b.]
 
+## Ports
+
+[The PA#6 rubric, W3.1, asks for ports and business rules here.]
+
+| Port    | What                                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3000    | The API, unless `PORT` is set. In production only Caddy reaches it. `apps/web/vite.config.ts`, `deploy/Caddyfile` and `deploy/compose.prod.yml` name 3000 too. |
+| 5173    | The web dev server (Vite's default); it passes `/v1` to 3000.                                                                                                  |
+| 5432    | PostgreSQL. `docker-compose.yml` publishes it on 127.0.0.1 only; in production it is not published.                                                            |
+| 80, 443 | Caddy in production, the only published ports (D16).                                                                                                           |
+
+## Business rules
+
+- A verdict, from a hard rule or the model, is a proposal. Only a TA's decision changes a grade (D18, FAQ-08).
+- Before Publish a student sees only the judge's result for each test, never a constraint verdict (D18, FAQ-02).
+- Publish is refused while a queued verdict has no TA decision; once accepted, it closes the lab (D26, FAQ-12).
+- When in doubt, `unsure`, not `violation`: a violation is asked twice (D24), and a `pass` for a submission that talks to the grader becomes `unsure` (D23).
+- A lab's own cap on model calls can only lower the deployment's (D28).
+
 ## Commands
 
 | What                         | Command                                    |
